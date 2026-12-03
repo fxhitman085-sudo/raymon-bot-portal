@@ -6,6 +6,16 @@ const galleryByDb=new WeakMap();
 const {randomInt}=require('node:crypto');
 
 const PAIR_CODE_WAIT=75_000;
+function safePairDiagnostic(error){
+  const statusCode=Number(error?.statusCode||error?.output?.statusCode);
+  const name=typeof error?.name==='string'&&/^[A-Za-z][A-Za-z0-9]{0,59}$/.test(error.name)?error.name:'Error';
+  const raw=typeof error?.message==='string'?error.message:'';
+  const message=raw.replace(/\+?\d{7,15}/g,'[number]')
+    .replace(/[A-Fa-f0-9]{32,}/g,'[redacted]')
+    .replace(/(token|password|secret|authorization)\s*[:=]\s*\S+/ig,'$1=[redacted]')
+    .replace(/[\r\n\t]+/g,' ').slice(0,160);
+  return {name,...(Number.isInteger(statusCode)&&statusCode>0&&statusCode<1000?{statusCode}:{}),...(message?{message}:{})};
+}
 const validId=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
 function samePhone(jid,phone){
   return typeof jid==='string'&&jid.split('@')[1]==='s.whatsapp.net'&&jid.split('@')[0].split(':')[0]===phone.slice(1);
@@ -31,7 +41,7 @@ class Worker {
       return {id:e.task.id,generation:e.task.generation,restart:e.task.restart,
         status:e.failure||(noCode?'pair_no_code':e.verified&&e.bot?.connected?'online':code?'code':'connecting'),
         ...(e.communityResult?{community:e.communityResult}:{}),
-        ...(code?{code}:{}),...(e.groupResult?{groups:e.groupResult}:{}),...(e.bot?.portalUpdates&&!e.failure?{settings:{
+        ...(code?{code}:{}),...(e.failureDetail?{diagnostic:e.failureDetail}:{}),...(e.groupResult?{groups:e.groupResult}:{}),...(e.bot?.portalUpdates&&!e.failure?{settings:{
           appliedRevision:e.bot.db.get('portal.settingsRevision'),values:settings.read(e.bot)
         }}:{})};
     });
@@ -267,11 +277,19 @@ class Worker {
         if(!entry.verified)entry.failure=entry.task.intent==='pair'?'pair_failed':'needs_pairing';
       };
       bot.onLoggedOut=async()=>{entry.failure='needs_pairing';entry.code=null;};
-      bot.onPairError=async()=>{entry.failure='pair_failed';entry.code=null;};
+      bot.onPairError=async error=>{
+        entry.failure='pair_failed';entry.code=null;
+        entry.failureDetail=safePairDiagnostic(error);
+        console.warn('[pairing] WhatsApp rejected or failed the pairing-code request:',JSON.stringify(entry.failureDetail));
+      };
       await bot.start();
       if(bot.loggedOut)entry.failure='needs_pairing';
-    }catch{
+    }catch(error){
       entry.failure=task.intent==='pair'?'pair_failed':'needs_pairing';
+      if(task.intent==='pair'){
+        entry.failureDetail=safePairDiagnostic(error);
+        console.warn('[pairing] Worker startup failed:',JSON.stringify(entry.failureDetail));
+      }
     }
   }
   async stopEntry(id,entry){
