@@ -1,5 +1,5 @@
 name: Sync RAYMON BOT
-# Triggered on portal updates and latest bot source sync
+# Triggered on portal updates and latest bot source sync; validates and packages each bot revision
 on:
   push:
     branches: [main]
