@@ -1,5 +1,5 @@
 name: Sync RAYMON BOT
-# Triggered on portal updates
+# Triggered on portal updates and latest bot source sync
 on:
   push:
     branches: [main]
