@@ -22,9 +22,11 @@ For an existing two-service deployment, set `PORTAL_RUN_WORKER=0` on the website
 | Data variable | `PORTAL_DATA_DIR=/data/portal` | `WORKER_DATA_DIR=/data/worker` |
 | Control token | `WORKER_TOKEN=<long random secret>` | Same `WORKER_TOKEN` |
 | Portal address | `PUBLIC_ORIGIN=https://<portal-domain>` | `PORTAL_INTERNAL_URL=http://<portal-private-domain>:<portal-PORT>` |
-| Other | Optional `MAX_BOTS` (default 8, supported 1–30) | Optional `GEMINI_API_KEY` dedicated to this project |
+| Other | `GROQ_API_KEY` for RAYMON AI SUPPORT; optional `GROQ_MODEL` (default `openai/gpt-oss-120b`) and `MAX_BOTS` (default 8, supported 1–30) | Optional `GEMINI_API_KEY` is only for the separate bundled WhatsApp bot runtime; it is not used by portal AI Support |
 
 Set the portal service's health check to `/health`. Configure the worker's internal address with the exact private DNS name and port shown by Railway. Generate the shared control token with `openssl rand -hex 32`. Store both tokens in Railway service variables, outside Git. Consider starting with `MAX_BOTS=2` while testing host capacity.
+
+RAYMON AI SUPPORT uses Groq's OpenAI-compatible API. Add `GROQ_API_KEY` to the portal service variables in Railway; optionally set `GROQ_MODEL`. The support module does not use Gemini. The bundled WhatsApp bot runtime has its own separate provider configuration.
 
 The Founder is the existing account pinned in the SQLite `owner` table. Public signup creates regular accounts only. For an existing installation, retain the current database when deploying Version 3.0. The server no longer reads `OWNER_SIGNUP_TOKEN`.
 
