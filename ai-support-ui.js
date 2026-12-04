@@ -30,7 +30,8 @@
   };
   function scrollMessages(){const host=$('ai-support-messages');host.scrollTop=host.scrollHeight;}
   function addMessage(role,content,created){
-    if(role==='assistant')content=cleanAssistantText(content);\n    const item=node('article',undefined,'ai-chat-message '+(role==='user'?'is-user':'is-assistant'));
+    if(role==='assistant')content=cleanAssistantText(content);
+    const item=node('article',undefined,'ai-chat-message '+(role==='user'?'is-user':'is-assistant'));
     const label=node('span',role==='user'?'YOU':'RAYMON AI SUPPORT','ai-chat-role');
     const bubble=node('div',undefined,'ai-chat-bubble');
     bubble.append(node('p',content));
