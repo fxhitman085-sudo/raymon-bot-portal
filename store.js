@@ -148,6 +148,7 @@ class Store {
       }
     });
     this.v3=new PortalV3(this,PortalError);
+    this.aiSupport=new (require('./ai-support').AiSupport)(this,PortalError);
     this.recruitment=new (require('./recruitment').Recruitment)(this);
     this.summons=new (require('./summons').Summons)(this);
     this.vip=new Vip(this,PortalError);
