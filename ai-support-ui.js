@@ -12,13 +12,25 @@
   const node=(tag,text,className)=>{
     const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;return el;
   };
+  const cleanAssistantText=value=>String(value||'')
+    .replace(/^\s{0,3}#{1,6}\s*/gm,'')
+    .replace(/\*\*(.*?)\*\*/g,'$1')
+    .replace(/__(.*?)__/g,'$1')
+    .replace(/\*(.*?)\*/g,'$1')
+    .replace(/~~(.*?)~~/g,'$1')
+    .replace(/`{1,3}/g,'')
+    .replace(/^\s*[-*•]\s+/gm,'')
+    .replace(/^\s*[-_]{3,}\s*$/gm,'')
+    .replace(/[ \t]+$/gm,'')
+    .replace(/\n{3,}/g,'\n\n')
+    .trim();
   const dateLabel=value=>{
     if(!value)return '';
     const date=new Date(value);return Number.isNaN(date.getTime())?'':date.toLocaleDateString();
   };
   function scrollMessages(){const host=$('ai-support-messages');host.scrollTop=host.scrollHeight;}
   function addMessage(role,content,created){
-    const item=node('article',undefined,'ai-chat-message '+(role==='user'?'is-user':'is-assistant'));
+    if(role==='assistant')content=cleanAssistantText(content);\n    const item=node('article',undefined,'ai-chat-message '+(role==='user'?'is-user':'is-assistant'));
     const label=node('span',role==='user'?'YOU':'RAYMON AI SUPPORT','ai-chat-role');
     const bubble=node('div',undefined,'ai-chat-bubble');
     bubble.append(node('p',content));
