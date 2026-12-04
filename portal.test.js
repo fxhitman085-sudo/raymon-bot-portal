@@ -1504,7 +1504,7 @@ test('RAYMON AI SUPPORT streams Groq text deltas and saves the complete assistan
     'data: '+JSON.stringify({choices:[{delta:{content:'Streaming '}}]}),
     'data: '+JSON.stringify({choices:[{delta:{content:'works.'}}]}),
     'data: [DONE]',''
-  ].join('\\n\\n');
+  ].join('\n\n');
   let captured;
   global.fetch=async(url,options)=>{
     captured={url:String(url),options};
