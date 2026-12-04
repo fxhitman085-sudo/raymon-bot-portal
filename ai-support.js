@@ -130,6 +130,7 @@ class AiSupport {
     this.s.requireActive(userId);
     const pending=this.s.get('SELECT bot_id,created FROM ai_support_pending WHERE bot_id=? AND user_id=?',botId,userId);
     if(pending){
+      if(this.s.clock()-pending.created>180_000){this.s.run('DELETE FROM ai_support_pending WHERE bot_id=? AND user_id=?',botId,userId);return {pending:false,expired:true,usage:this.usage(userId)};}
       const bot=this.s.get('SELECT state FROM deployments WHERE id=? AND user_id=?',botId,userId);
       if(bot?.state==='online')this.s.tx(()=>{
         const current=this.s.get('SELECT bot_id FROM ai_support_pending WHERE bot_id=? AND user_id=?',botId,userId);
