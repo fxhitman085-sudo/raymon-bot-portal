@@ -12,7 +12,7 @@ const lagosDay=stamp=>{
 class AiSupport {
   constructor(store,ErrorType){
     this.s=store;this.Error=ErrorType;
-    store.db.exec(\`
+    store.db.exec(`
       CREATE TABLE IF NOT EXISTS ai_support_settings (
         singleton INTEGER PRIMARY KEY CHECK(singleton=1), enabled INTEGER NOT NULL DEFAULT 1,
         daily_limit INTEGER NOT NULL DEFAULT 2
@@ -36,7 +36,7 @@ class AiSupport {
       CREATE TABLE IF NOT EXISTS ai_support_audit (
         id TEXT PRIMARY KEY,actor TEXT NOT NULL,target TEXT NOT NULL,action TEXT NOT NULL,amount INTEGER NOT NULL,created INTEGER NOT NULL
       );
-    \`);
+    `);
   }
   fail(status,message){throw new this.Error(status,message);}
   settings(){
@@ -183,10 +183,10 @@ class AiSupport {
   founderOverview(userId){
     this.s.v3.permit(userId,'founder');
     const day=lagosDay(this.s.clock());
-    const users=this.s.all(\`SELECT u.id,u.name,u.email,COALESCE(x.repairs_used,0) AS used,
+    const users=this.s.all(`SELECT u.id,u.name,u.email,COALESCE(x.repairs_used,0) AS used,
       COALESCE(x.bonus,0) AS bonus,? AS day
       FROM users u LEFT JOIN ai_support_usage x ON x.user_id=u.id AND x.day=?
-      WHERE u.banned=0 ORDER BY u.created DESC LIMIT 200\`,day,day);
+      WHERE u.banned=0 ORDER BY u.created DESC LIMIT 200`,day,day);
     return {settings:this.settings(),users};
   }
 }
