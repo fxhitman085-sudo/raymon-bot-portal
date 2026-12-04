@@ -10,11 +10,38 @@ if(location.hash.startsWith('#reset='))history.replaceState(null,'',location.pat
 const referral=new URLSearchParams(location.search).get('ref');
 let authOpen=!!recoveryId,profileUser=null;
 const numberFormat=new Intl.NumberFormat();
-const note=(message,error=false)=>{
-  $('notice').textContent=message;
-  $('notice').classList.toggle('error',error);
-  $('notice').hidden=!message;
+let noticeTimer=null;
+const dismissNotice=()=>{
+  if(noticeTimer!==null){clearTimeout(noticeTimer);noticeTimer=null;}
+  $('notice').hidden=true;
+  $('notice').classList.remove('swiping');
 };
+const note=(message,error=false)=>{
+  const notice=$('notice');
+  if(noticeTimer!==null){clearTimeout(noticeTimer);noticeTimer=null;}
+  $('notice-message').textContent=message||'';
+  notice.classList.toggle('error',error);
+  notice.hidden=!message;
+  notice.setAttribute('aria-live',error?'assertive':'polite');
+  notice.classList.remove('swiping');
+  if(message)noticeTimer=setTimeout(dismissNotice,error?12000:6500);
+};
+$('notice-dismiss').addEventListener('click',dismissNotice);
+let noticePointer=null;
+$('notice').addEventListener('pointerdown',event=>{
+  if(event.target.closest('button'))return;
+  noticePointer={x:event.clientX,y:event.clientY};
+});
+$('notice').addEventListener('pointerup',event=>{
+  if(!noticePointer)return;
+  const dx=event.clientX-noticePointer.x,dy=event.clientY-noticePointer.y;
+  noticePointer=null;
+  if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.3){
+    $('notice').classList.add('swiping');
+    dismissNotice();
+  }
+});
+$('notice').addEventListener('pointercancel',()=>{noticePointer=null;});
 async function request(path,data){
   const options=data===undefined?{cache:'no-store'}:data instanceof Blob?{method:'POST',body:data}:
     {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)};
