@@ -10,38 +10,76 @@ if(location.hash.startsWith('#reset='))history.replaceState(null,'',location.pat
 const referral=new URLSearchParams(location.search).get('ref');
 let authOpen=!!recoveryId,profileUser=null;
 const numberFormat=new Intl.NumberFormat();
-let noticeTimer=null;
+let noticeTimer=null,noticeGesture=null;
 const dismissNotice=()=>{
   if(noticeTimer!==null){clearTimeout(noticeTimer);noticeTimer=null;}
-  $('notice').hidden=true;
-  $('notice').classList.remove('swiping');
+  const notice=$('notice');
+  notice.hidden=true;
+  notice.classList.remove('notice-dragging','notice-swipe-away','swiping');
+  notice.style.removeProperty('transform');
+  notice.style.removeProperty('opacity');
 };
 const note=(message,error=false)=>{
   const notice=$('notice');
   if(noticeTimer!==null){clearTimeout(noticeTimer);noticeTimer=null;}
+  notice.classList.remove('notice-dragging','notice-swipe-away','swiping');
+  notice.style.removeProperty('transform');
+  notice.style.removeProperty('opacity');
   $('notice-message').textContent=message||'';
   notice.classList.toggle('error',error);
   notice.hidden=!message;
   notice.setAttribute('aria-live',error?'assertive':'polite');
-  notice.classList.remove('swiping');
   if(message)noticeTimer=setTimeout(dismissNotice,error?12000:6500);
 };
 $('notice-dismiss').addEventListener('click',dismissNotice);
-let noticePointer=null;
-$('notice').addEventListener('pointerdown',event=>{
-  if(event.target.closest('button'))return;
-  noticePointer={x:event.clientX,y:event.clientY};
+const notice=$('notice');
+notice.addEventListener('pointerdown',event=>{
+  if(event.target.closest('button')||!event.isPrimary||event.button!==0)return;
+  noticeGesture={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastTime:performance.now(),velocity:0,horizontal:false};
+  notice.setPointerCapture?.(event.pointerId);
 });
-$('notice').addEventListener('pointerup',event=>{
-  if(!noticePointer)return;
-  const dx=event.clientX-noticePointer.x,dy=event.clientY-noticePointer.y;
-  noticePointer=null;
-  if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.3){
-    $('notice').classList.add('swiping');
-    dismissNotice();
+notice.addEventListener('pointermove',event=>{
+  const g=noticeGesture;
+  if(!g||g.pointerId!==event.pointerId)return;
+  const dx=event.clientX-g.startX,dy=event.clientY-g.startY;
+  if(!g.horizontal){
+    if(Math.abs(dx)<8&&Math.abs(dy)<8)return;
+    if(Math.abs(dy)>Math.abs(dx)*1.15){noticeGesture=null;return;}
+    if(Math.abs(dx)<Math.abs(dy)*1.15)return;
+    g.horizontal=true;
+    notice.classList.add('notice-dragging');
   }
+  event.preventDefault();
+  const now=performance.now(),elapsed=Math.max(1,now-g.lastTime);
+  g.velocity=(event.clientX-g.lastX)/elapsed;
+  g.lastX=event.clientX;g.lastTime=now;
+  notice.style.transform=`translate3d(${dx}px,0,0)`;
+  notice.style.opacity=String(Math.max(.25,1-Math.abs(dx)/(notice.offsetWidth*1.25)));
 });
-$('notice').addEventListener('pointercancel',()=>{noticePointer=null;});
+const finishNoticeSwipe=(event,cancelled=false)=>{
+  const g=noticeGesture;
+  if(!g||g.pointerId!==event.pointerId)return;
+  noticeGesture=null;
+  if(!g.horizontal)return;
+  const dx=event.clientX-g.startX;
+  const threshold=Math.max(85,notice.offsetWidth*.28);
+  if(!cancelled&&(Math.abs(dx)>threshold||(Math.abs(dx)>42&&Math.abs(g.velocity)>.65))){
+    notice.classList.remove('notice-dragging');
+    notice.classList.add('notice-swipe-away');
+    notice.style.transform=`translate3d(${dx<0?-110:110}vw,0,0)`;
+    notice.style.opacity='0';
+  }else{
+    notice.classList.remove('notice-dragging');
+    notice.style.removeProperty('transform');
+    notice.style.removeProperty('opacity');
+  }
+};
+notice.addEventListener('pointerup',event=>finishNoticeSwipe(event));
+notice.addEventListener('pointercancel',event=>finishNoticeSwipe(event,true));
+notice.addEventListener('lostpointercapture',event=>finishNoticeSwipe(event,true));
+notice.addEventListener('transitionend',event=>{
+  if(event.target===notice&&event.propertyName==='transform'&&notice.classList.contains('notice-swipe-away'))dismissNotice();
+});
 async function request(path,data){
   const options=data===undefined?{cache:'no-store'}:data instanceof Blob?{method:'POST',body:data}:
     {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)};
