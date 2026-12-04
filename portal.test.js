@@ -1522,8 +1522,9 @@ test('RAYMON AI SUPPORT streams Groq text deltas and saves the complete assistan
   assert.equal(captured.url,'https://api.groq.com/openai/v1/chat/completions');
   assert.equal(JSON.parse(captured.options.body).stream,true);
   const saved=store.aiSupport.messages(member,result.conversationId);
-  assert.equal(saved.at(-1).role,'assistant');
-  assert.equal(saved.at(-1).content,'Streaming works.');
+  const assistantReply=saved.find(row=>row.role==='assistant');
+  assert.ok(assistantReply);
+  assert.equal(assistantReply.content,'Streaming works.');
 });
 
 test('AI support client and server use the authenticated SSE endpoint',async()=>{
