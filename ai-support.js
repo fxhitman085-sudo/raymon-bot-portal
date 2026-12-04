@@ -52,7 +52,51 @@ class AiSupport {
     const conversations=this.s.all('SELECT id,bot_id,status,created,updated FROM ai_support_conversations WHERE user_id=? ORDER BY updated DESC LIMIT 20',userId);
     const bots=this.s.all('SELECT id,phone,state,linked,intent,last_seen FROM deployments WHERE user_id=? ORDER BY requested DESC',userId)
       .map(bot=>({id:bot.id,phone:bot.phone,state:bot.state,linked:!!bot.linked,intent:bot.intent,lastSeen:bot.last_seen}));
-    return {usage:this.usage(userId),conversations,bots,configured:!!process.env.GROQ_API_KEY};
+    return {usage:this.usage(userId),conversations,bots,account:this.accountContext(userId),configured:!!process.env.GROQ_API_KEY};
+  }
+  accountContext(userId){
+    const member=this.s.requireActive(userId);
+    const dashboard=this.s.dashboard(member);
+    const vip=dashboard.user.vip||{};
+    const tickets=this.s.v3.ticketInbox(userId,false).slice(0,10).map(ticket=>({
+      id:ticket.id,subject:ticket.subject,status:ticket.closed?'closed':'open',
+      created:ticket.created,updated:ticket.updated,assignee:ticket.assignee||null
+    }));
+    const deployments=this.s.all(
+      'SELECT id,phone,state,linked,intent,last_seen,paid_until,requested FROM deployments WHERE user_id=? AND state<>? ORDER BY requested DESC',
+      userId,'cancelled'
+    ).map(bot=>({
+      id:bot.id,phoneSuffix:String(bot.phone||'').slice(-4),state:bot.state,
+      linked:!!bot.linked,intent:bot.intent,lastSeen:bot.last_seen||null,
+      paidUntil:bot.paid_until||null,requested:bot.requested||null
+    }));
+    return {
+      account:{
+        name:member.name,email:member.email,status:member.banned?'banned':member.closed_at?'closed':'active',
+        role:member.is_owner?'Founder':(dashboard.user.staff?.level?'Adm Lvl '+dashboard.user.staff.level:'Customer'),
+        coins:member.coins,created:member.created,
+        vip:{tier:vip.tier||'normal',expires:vip.expires||null,autoRenew:!!vip.autoRenew,
+          duration:vip.duration||null,slotLimit:vip.slotLimit||null},
+        capacity:{used:vip.activeSlots||0,limit:vip.slotLimit||this.s.maxBots}
+      },
+      portal:{
+        workerAvailable:!!dashboard.workerAvailable,botHostingRate:dashboard.price,
+        dailyBonus:dashboard.dailyBonus?{enabled:!!dashboard.dailyBonus.enabled,
+          amount:dashboard.dailyBonus.amount,claimed:!!dashboard.dailyBonus.claimed,
+          nextReset:dashboard.dailyBonus.nextReset}:null,
+        referrals:dashboard.referralProgram?{
+          enabled:!!dashboard.referralProgram.enabled,code:member.referral_code||null,
+          invited:(dashboard.referralProgram.pending||0)+(dashboard.referralProgram.completed||0),
+          completed:dashboard.referralProgram.completed||0,
+          earned:dashboard.referralProgram.earned||0,pending:dashboard.referralProgram.pending||0
+        }:null
+      },
+      deployments,
+      recentTransactions:this.s.history(userId).slice(0,20).map(row=>({
+        delta:row.delta,kind:row.kind,reason:row.reason,created:row.created
+      })),
+      supportTickets:tickets
+    };
   }
   messages(userId,conversationId){
     const conversation=this.s.get('SELECT id FROM ai_support_conversations WHERE id=? AND user_id=?',conversationId,userId);
@@ -78,22 +122,29 @@ class AiSupport {
     const now=this.s.clock();
     this.s.run('INSERT INTO ai_support_messages VALUES (?,?,?,?,?)',randomUUID(),conversationId,'user',text,now);
     const history=this.messages(userId,conversationId).slice(-20);
-    const member=this.s.user(userId);
-    const bot=botId?this.s.get('SELECT id,phone,state,linked,intent,last_seen,paid_until FROM deployments WHERE id=? AND user_id=?',botId,userId):null;
-    const context={
-      account:{name:member.name,plan:this.s.vip.membership(userId)?.tier||'normal',coins:member.coins},
-      bot:bot?{id:bot.id,phoneSuffix:String(bot.phone||'').slice(-4),state:bot.state,linked:!!bot.linked,intent:bot.intent,lastSeen:bot.last_seen,paidUntil:bot.paid_until}:null,
-      repairAllowance:this.usage(userId)
-    };
+    const context=this.accountContext(userId);
+    const bot=context.deployments.find(item=>item.id===botId)||null;
+    context.selectedBot=bot;
+    context.repairAllowance=this.usage(userId);
     const systemPrompt=[
-      'You are RAYMON AI SUPPORT for the authenticated customer of the RAYMON BOT portal.',
-      'Help diagnose portal and bot issues in concise, friendly language. Use only the supplied account context; never guess account facts.',
-      'Never request or reveal passwords, one-time codes, API keys, session files, tokens, or private information. Account IDs alone never verify identity.',
-      'You cannot run shell commands, access other accounts, change billing, change passwords, or perform destructive actions.',
-      'For a bot that is disconnected, explain that the customer may use the portal safe reconnect action. Never claim a repair is complete unless the portal verifies it.',
-      'If you cannot resolve the issue safely, recommend opening an admin support ticket and summarize the diagnosis.',
-      'The user can receive unlimited guidance. Only the separate safe reconnect operation consumes a repair allowance.',
-      'ACCOUNT CONTEXT: '+JSON.stringify(context)
+      'You are RAYMON AI SUPPORT, the official support assistant built into the RAYMON BOT hosting portal.',
+      'You understand the portal and should answer using the website guide and the authenticated customer context below. Be concise, calm, practical and step-by-step.',
+      'WEBSITE GUIDE:',
+      '1. Accounts: customers sign in with their registered email/username and password. Account recovery is an administrator-approved workflow using a request ID; customers must never share passwords or one-time reset codes with support.',
+      '2. Bot deployment: users create a deployment, enter their WhatsApp number and pair using the code shown in their own dashboard. Pairing codes are temporary and must never be repeated in chat.',
+      '3. Hosting and coins: active bots use the shared coin balance. The standard hosting charge is 10 coins per 24 hours per bot; active VIP discounts can change the effective rate. Charges are recorded in the wallet ledger. If balance is insufficient, a bot may pause until funded.',
+      '4. Bot management: customers can view their own bot state, WhatsApp link state, renewal time, events and settings. Explain safe reconnect only when suitable; never ask them to delete sessions or share auth files.',
+      '5. VIP: Silver, Gold and Diamond are time-limited memberships with tier-specific discounts, slots, daily bonuses, themes, analytics, backups and other benefits. The live account context is authoritative for tier and expiry.',
+      '6. Wallet: coin purchases, hosting deductions, bonuses, referrals and adjustments appear in transaction history. Never invent a payment or balance; use the supplied records.',
+      '7. Referrals and rewards: customers can view their referral code, rewards and daily bonus status in their account. Eligibility and amounts depend on current portal settings.',
+      '8. Support: customers can create support tickets, review their own tickets and escalate this AI conversation to an administrator. Never claim an escalation or repair succeeded until the portal confirms it.',
+      '9. Community and updates: the portal includes community chat, announcements, releases, notifications and a leaderboard. VIP-only features are controlled by the active membership and release permissions.',
+      '10. Staff and Founder areas: administrative actions are protected by server-side roles and permissions. Do not instruct customers to bypass permissions or imply the AI can grant coins, change VIP, reset passwords, ban users or edit another account.',
+      'ACCOUNT SECURITY:',
+      'Use only the supplied account context. It belongs to the signed-in customer. Never query or disclose another customer record. Never request or reveal passwords, one-time codes, API keys, session tokens, WhatsApp auth files, full private phone numbers or secrets.',
+      'You are advisory. You cannot change account data, perform billing actions, run shell commands or directly operate a customer deployment. The separate portal safe-reconnect button is the only repair action available here and is authorization-checked by the server.',
+      'If a fact is absent, say you cannot verify it rather than guessing. If unresolved, offer escalation to an administrator and summarize what was checked.',
+      'ACCOUNT CONTEXT (live, read-only): '+JSON.stringify(context)
     ].join('\\n\\n');
     let answer;
     try{
