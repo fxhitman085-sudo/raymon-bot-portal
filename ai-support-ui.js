@@ -42,7 +42,7 @@
     addMessage('user',text);addMessage('assistant',result.answer);renderUsage(result.usage);
     $('ai-support-escalate').hidden=false;
   }
-  $('support-button').addEventListener('click',async()=>{
+  $('ai-support-launch').addEventListener('click',async()=>{
     try{
       if(!(typeof current!=='undefined'&&current?.user))throw new Error('Sign in to use RAYMON AI SUPPORT.');
       conversationId=null;$('ai-support-messages').replaceChildren();
