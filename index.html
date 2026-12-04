@@ -453,7 +453,8 @@
     <dialog id="notifications-dialog" class="portal-dialog notification-drawer" aria-labelledby="notifications-heading"><div class="dialog-head"><h2 id="notifications-heading">Notifications</h2><form method="dialog"><button class="icon-button" aria-label="Close notifications"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form></div><div id="notifications-list" class="event-list" aria-live="polite"></div></dialog>
     <dialog id="support-dialog" class="portal-dialog ai-support-dialog" aria-labelledby="support-heading">
       <div class="ai-support-shell">
-        <aside class="ai-support-sidebar">
+        <button type="button" id="ai-support-sidebar-backdrop" class="ai-support-sidebar-backdrop" aria-label="Close conversation menu" tabindex="-1"></button>
+        <aside class="ai-support-sidebar" id="ai-support-sidebar" aria-label="Support conversations">
           <div class="ai-support-brand"><span class="ai-support-mark">R</span><div><strong>RAYMON</strong><small>AI SUPPORT</small></div></div>
           <button id="ai-support-new" class="ai-support-new" type="button">＋ New conversation</button>
           <div class="ai-support-history-heading">RECENT CONVERSATIONS</div>
@@ -461,7 +462,7 @@
           <div id="ai-support-account" class="ai-support-account"></div>
         </aside>
         <section class="ai-support-main">
-          <header class="ai-support-header"><div><p class="ai-support-eyebrow">RAYMON BOT · CUSTOMER CARE</p><h2 id="support-heading">How can I help?</h2><p id="support-message">Ask about your account, bots, coins or VIP.</p></div><form method="dialog"><button class="icon-button" type="submit" aria-label="Close support">×</button></form></header>
+          <header class="ai-support-header"><div class="ai-support-header-main"><button type="button" id="ai-support-sidebar-toggle" class="ai-support-sidebar-toggle" aria-label="Open conversation menu" aria-controls="ai-support-sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div><p class="ai-support-eyebrow">RAYMON BOT · CUSTOMER CARE</p><h2 id="support-heading">How can I help?</h2><p id="support-message">Ask about your account, bots, coins or VIP.</p></div></div><form method="dialog"><button class="icon-button" type="submit" aria-label="Close support">×</button></form></header>
           <div class="ai-support-toolbar"><label for="ai-support-bot">Troubleshoot bot</label><select id="ai-support-bot"><option value="">General portal support</option></select><span id="ai-support-usage" class="small"></span></div>
           <div id="ai-support-messages" class="ai-support-messages" aria-live="polite" aria-label="Conversation messages"></div>
           <div class="ai-support-actions"><button id="ai-support-repair" class="button subtle" type="button" hidden>Request safe reconnect</button><button id="ai-support-escalate" class="button subtle" type="button" hidden>Send conversation to admin</button><button id="support-inbox-button" class="button subtle" type="button" hidden>Open my tickets</button></div>
