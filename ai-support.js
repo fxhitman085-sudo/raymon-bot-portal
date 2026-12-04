@@ -103,7 +103,7 @@ class AiSupport {
     if(!conversation)this.fail(404,'Support conversation not found.');
     return this.s.all('SELECT role,content,created FROM ai_support_messages WHERE conversation_id=? ORDER BY created,id LIMIT 60',conversationId);
   }
-  async message(userId,data){
+  async message(userId,data,onChunk=null){
     this.s.requireActive(userId);
     const text=typeof data.text==='string'?data.text.trim():'';
     if(!text||text.length>4000)this.fail(400,'Write a message of up to 4,000 characters.');
@@ -156,7 +156,7 @@ class AiSupport {
           response=await fetch('https://api.groq.com/openai/v1/chat/completions',{
             method:'POST',
             headers:{Authorization:'Bearer '+process.env.GROQ_API_KEY,'Content-Type':'application/json'},
-            body:JSON.stringify({model,messages,temperature:0.3,max_tokens:1200}),
+            body:JSON.stringify({model,messages,temperature:0.3,max_tokens:1200,...(typeof onChunk==='function'?{stream:true}:{})}),
             signal:AbortSignal.timeout(20_000)
           });
         }catch(error){
@@ -164,7 +164,31 @@ class AiSupport {
           await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
           continue;
         }
-        if(response.ok){payload=await response.json();break;}
+        if(response.ok){
+          if(typeof onChunk==='function'){
+            const reader=response.body?.getReader();
+            if(!reader)throw new Error('Groq streaming response is unavailable');
+            const decoder=new TextDecoder();let buffer='',finished=false;
+            const consume=line=>{
+              const trimmed=line.trim();
+              if(!trimmed.startsWith('data:'))return;
+              const data=trimmed.slice(5).trim();
+              if(data==='[DONE]'){finished=true;return;}
+              let event;try{event=JSON.parse(data);}catch{return;}
+              const delta=event?.choices?.[0]?.delta?.content;
+              if(typeof delta==='string'&&delta){answer=(answer||'')+delta;onChunk(delta);}
+            };
+            while(!finished){
+              const part=await reader.read();
+              buffer+=decoder.decode(part.value||new Uint8Array(),{stream:!part.done});
+              const lines=buffer.split(/\r?\n/);buffer=lines.pop()||'';
+              for(const line of lines){consume(line);if(finished)break;}
+              if(part.done)break;
+            }
+            if(!finished&&buffer.trim())consume(buffer);
+          }else payload=await response.json();
+          break;
+        }
         const status=response.status;
         if(attempt<2&&(status===429||status>=500)){
           const retry=Number(response.headers.get('retry-after'));
@@ -176,8 +200,11 @@ class AiSupport {
         console.warn('RAYMON AI SUPPORT Groq request failed:',JSON.stringify({status,code:providerCode,model}));
         this.fail(503,status===401||status===403?'RAYMON AI SUPPORT could not authenticate with Groq. Please contact the Founder.':'RAYMON AI SUPPORT is temporarily unavailable. Your message was saved; please try again or open a support ticket.');
       }
-      const raw=payload?.choices?.[0]?.message?.content;
-      answer=(typeof raw==='string'?raw:Array.isArray(raw)?raw.map(part=>part?.text||'').join(''):'').trim().slice(0,5000);
+      if(typeof onChunk!=='function'){
+        const raw=payload?.choices?.[0]?.message?.content;
+        answer=typeof raw==='string'?raw:Array.isArray(raw)?raw.map(part=>part?.text||'').join(''):'';
+      }
+      answer=(answer||'').trim().slice(0,5000);
       if(!answer)throw new Error('Groq returned an empty response');
     }catch(error){
       console.warn('RAYMON AI SUPPORT Groq request failed:',error?.name||'provider error');
