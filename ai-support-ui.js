@@ -67,6 +67,10 @@
       const result=await request('/api/ai-support/repair',{botId:selectedBot});
       addMessage('assistant',result.message);
       renderUsage(result.usage);
+      if(result.pending){
+        const bot=selectedBot;
+        const poll=async()=>{await new Promise(resolve=>setTimeout(resolve,5000));try{const status=await request('/api/ai-support/repair-status?botId='+encodeURIComponent(bot));if(status.pending){poll();return;}renderUsage(status.usage);addMessage('assistant',status.expired?'The reconnect could not be verified in time, so no repair credit was used. You can try again or send this to an admin.':'Your bot is back online. One repair credit has been used.');}catch{}};poll();
+      }
     }catch(error){if(typeof note==='function')note(error.message,true);}
     finally{button.disabled=false;}
   });
