@@ -73,7 +73,7 @@ class AiSupport {
     return {
       account:{
         name:member.name,email:member.email,status:member.banned?'banned':member.closed_at?'closed':'active',
-        role:member.is_owner?'Founder':(dashboard.user.staff?.label||dashboard.user.staff?.role||'Customer'),
+        role:member.is_owner?'Founder':(dashboard.user.staff?.level?'Adm Lvl '+dashboard.user.staff.level:'Customer'),
         coins:member.coins,created:member.created,
         vip:{tier:vip.tier||'normal',expires:vip.expires||null,autoRenew:!!vip.autoRenew,
           duration:vip.duration||null,slotLimit:vip.slotLimit||null},
@@ -86,7 +86,7 @@ class AiSupport {
           nextReset:dashboard.dailyBonus.nextReset}:null,
         referrals:dashboard.referralProgram?{
           enabled:!!dashboard.referralProgram.enabled,code:member.referral_code||null,
-          invited:dashboard.referralProgram.total||dashboard.referralProgram.invited||0,
+          invited:(dashboard.referralProgram.pending||0)+(dashboard.referralProgram.completed||0),
           completed:dashboard.referralProgram.completed||0,
           earned:dashboard.referralProgram.earned||0,pending:dashboard.referralProgram.pending||0
         }:null
