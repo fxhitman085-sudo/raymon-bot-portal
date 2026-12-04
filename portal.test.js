@@ -1529,7 +1529,7 @@ test('RAYMON AI SUPPORT streams Groq text deltas and saves the complete assistan
 test('AI support client and server use the authenticated SSE endpoint',async()=>{
   const ui=await fs.readFile(path.join(__dirname,'ai-support-ui.js'),'utf8');
   const server=await fs.readFile(path.join(__dirname,'server.js'),'utf8');
-  assert.match(ui,/fetch\\('\\/api\\/ai-support\\/stream'/);
-  assert.match(server,/text\\/event-stream/);
-  assert.match(server,/store\\.aiSupport\\.message\\(user\\.id,data,delta=>/);
+  assert.ok(ui.includes("fetch('/api/ai-support/stream'"));
+  assert.ok(server.includes("'text/event-stream; charset=utf-8'"));
+  assert.ok(server.includes("store.aiSupport.message(user.id,data,delta=>"));
 });
