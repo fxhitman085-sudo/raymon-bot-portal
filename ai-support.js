@@ -32,6 +32,7 @@ class AiSupport {
         user_id TEXT NOT NULL REFERENCES users(id),day TEXT NOT NULL,repairs_used INTEGER NOT NULL DEFAULT 0,
         bonus INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,day)
       );
+      CREATE TABLE IF NOT EXISTS ai_support_pending (bot_id TEXT PRIMARY KEY REFERENCES deployments(id),user_id TEXT NOT NULL REFERENCES users(id),created INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS ai_support_audit (
         id TEXT PRIMARY KEY,actor TEXT NOT NULL,target TEXT NOT NULL,action TEXT NOT NULL,amount INTEGER NOT NULL,created INTEGER NOT NULL
       );
@@ -44,8 +45,8 @@ class AiSupport {
   }
   usage(userId){
     const day=lagosDay(this.s.clock()),row=this.s.get('SELECT repairs_used,bonus FROM ai_support_usage WHERE user_id=? AND day=?',userId,day)||{repairs_used:0,bonus:0};
-    const config=this.settings(),limit=config.dailyLimit+row.bonus;
-    return {day,used:row.repairs_used,bonus:row.bonus,dailyLimit:config.dailyLimit,limit,remaining:Math.max(0,limit-row.repairs_used),enabled:config.enabled};
+    const config=this.settings(),pending=this.s.get('SELECT count(*) AS n FROM ai_support_pending WHERE user_id=?',userId).n,limit=config.dailyLimit+row.bonus;
+    return {day,used:row.repairs_used,pending,bonus:row.bonus,dailyLimit:config.dailyLimit,limit,remaining:Math.max(0,limit-row.repairs_used-pending),enabled:config.enabled};
   }
   home(userId){
     this.s.requireActive(userId);
@@ -119,13 +120,28 @@ class AiSupport {
       if(!usage.enabled)this.fail(403,'AI repairs are temporarily disabled by the Founder. You can still request support guidance.');
       if(usage.remaining<=0)this.fail(429,'You have used today’s AI repair allowance. You can still chat for guidance or open an admin ticket.');
       if(!bot.linked||bot.intent!=='run')this.fail(409,'This bot is not linked and running. Pair or resume it before requesting a safe reconnect.');
+      if(this.s.get('SELECT bot_id FROM ai_support_pending WHERE bot_id=?',botId))this.fail(409,'A safe reconnect is already pending for this bot.');
       this.s.control(userId,'restart',botId);
-      const day=lagosDay(this.s.clock());
-      this.s.run('INSERT INTO ai_support_usage(user_id,day,repairs_used,bonus) VALUES(?,?,1,0) ON CONFLICT(user_id,day) DO UPDATE SET repairs_used=repairs_used+1',userId,day);
-      const updated=this.usage(userId);
-      this.s.run('INSERT INTO ai_support_audit VALUES (?,?,?,?,?,?)',randomUUID(),userId,userId,'safe-reconnect',1,this.s.clock());
-      return {ok:true,message:'The safe reconnect request was accepted. Watch your bot status; if it does not return online, open an admin ticket.',usage:updated};
+      this.s.run('INSERT INTO ai_support_pending VALUES (?,?,?)',botId,userId,this.s.clock());
+      return {ok:true,pending:true,message:'The safe reconnect request was accepted. The repair allowance is charged only after the portal verifies that your bot is online again.',usage:this.usage(userId)};
     });
+  }
+  status(userId,botId){
+    this.s.requireActive(userId);
+    const pending=this.s.get('SELECT bot_id,created FROM ai_support_pending WHERE bot_id=? AND user_id=?',botId,userId);
+    if(pending){
+      const bot=this.s.get('SELECT state FROM deployments WHERE id=? AND user_id=?',botId,userId);
+      if(bot?.state==='online')this.s.tx(()=>{
+        const current=this.s.get('SELECT bot_id FROM ai_support_pending WHERE bot_id=? AND user_id=?',botId,userId);
+        if(!current)return;
+        const day=lagosDay(this.s.clock());
+        this.s.run('INSERT INTO ai_support_usage(user_id,day,repairs_used,bonus) VALUES(?,?,1,0) ON CONFLICT(user_id,day) DO UPDATE SET repairs_used=repairs_used+1',userId,day);
+        this.s.run('DELETE FROM ai_support_pending WHERE bot_id=? AND user_id=?',botId,userId);
+        this.s.run('INSERT INTO ai_support_audit VALUES (?,?,?,?,?,?)',randomUUID(),userId,userId,'safe-reconnect-verified',1,this.s.clock());
+      });
+      else return {pending:true,usage:this.usage(userId)};
+    }
+    return {pending:false,usage:this.usage(userId)};
   }
   escalate(userId,data){
     this.s.requireActive(userId);
