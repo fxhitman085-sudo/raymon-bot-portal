@@ -12,7 +12,7 @@ const kdf={N:32768,r:8,p:3,maxmem:40*1024*1024};
 const dummySalt=randomBytes(16).toString('hex');
 
 const random=()=>randomBytes(32).toString('base64url');
-const staticFiles=new Map([['/',['index.html','text/html; charset=utf-8']],['/recruitment-ui.js',['recruitment-ui.js','text/javascript; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/portal-v3-ui.js',['portal-v3-ui.js','text/javascript; charset=utf-8']],['/vip-ui.js',['vip-ui.js','text/javascript; charset=utf-8']],['/cc4.js',['cc4.js','text/javascript; charset=utf-8']],['/community-v5-ui.js',['community-v5-ui.js','text/javascript; charset=utf-8']],['/vip-silver.svg',['vip-silver.svg','image/svg+xml']],['/vip-gold.svg',['vip-gold.svg','image/svg+xml']],['/vip-diamond.svg',['vip-diamond.svg','image/svg+xml']],['/style.css',['style.css','text/css; charset=utf-8']],['/portal-hero.jpg',['portal-hero.jpg','image/jpeg']],['/raymon-brand.jpg',['bot-runtime/assets/announcements.jpg','image/jpeg']]]);
+const staticFiles=new Map([['/',['index.html','text/html; charset=utf-8']],['/recruitment-ui.js',['recruitment-ui.js','text/javascript; charset=utf-8']],['/ai-support-ui.js',['ai-support-ui.js','text/javascript; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/portal-v3-ui.js',['portal-v3-ui.js','text/javascript; charset=utf-8']],['/vip-ui.js',['vip-ui.js','text/javascript; charset=utf-8']],['/cc4.js',['cc4.js','text/javascript; charset=utf-8']],['/community-v5-ui.js',['community-v5-ui.js','text/javascript; charset=utf-8']],['/vip-silver.svg',['vip-silver.svg','image/svg+xml']],['/vip-gold.svg',['vip-gold.svg','image/svg+xml']],['/vip-diamond.svg',['vip-diamond.svg','image/svg+xml']],['/style.css',['style.css','text/css; charset=utf-8']],['/portal-hero.jpg',['portal-hero.jpg','image/jpeg']],['/raymon-brand.jpg',['bot-runtime/assets/announcements.jpg','image/jpeg']]]);
 const equal=(left,right)=>typeof left==='string'&&typeof right==='string'&&Buffer.byteLength(left)===Buffer.byteLength(right)&&timingSafeEqual(Buffer.from(left),Buffer.from(right));
 const cookieValue=(req,name)=>req.headers.cookie?.split(';').map(part=>part.trim()).find(part=>part.startsWith(name+'='))?.slice(name.length+1);
 const json=(res,code,body)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(body));};
@@ -494,6 +494,34 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         const data=await body(req);
         rateLimit(req,user.id,'review-recovery');
         return json(res,200,store.recovery.review(user.id,data?.requestId,data?.action,data?.phone));
+      }
+      if(route==='/api/ai-support/home'&&method==='GET')return json(res,200,store.aiSupport.home(user.id));
+      if(route==='/api/ai-support/conversation'&&method==='GET'){
+        const id=url.searchParams.get('id')||'';
+        return json(res,200,{messages:store.aiSupport.messages(user.id,id)});
+      }
+      if(route==='/api/ai-support/message'&&method==='POST'){
+        rateLimit(req,user.id,'ai-support-message');
+        const data=await body(req);
+        return json(res,200,await store.aiSupport.message(user.id,data));
+      }
+      if(route==='/api/ai-support/repair'&&method==='POST'){
+        rateLimit(req,user.id,'ai-support-repair');
+        return json(res,202,store.aiSupport.repair(user.id,await body(req)));
+      }
+      if(route==='/api/ai-support/repair-status'&&method==='GET'){
+        const botId=url.searchParams.get('botId')||'';
+        return json(res,200,store.aiSupport.status(user.id,botId));
+      }
+      if(route==='/api/ai-support/escalate'&&method==='POST'){
+        rateLimit(req,user.id,'ai-support-escalate');
+        return json(res,201,store.aiSupport.escalate(user.id,await body(req)));
+      }
+      if(route==='/api/owner/ai-support'&&method==='GET')return json(res,200,store.aiSupport.founderOverview(user.id));
+      if(route==='/api/owner/ai-support'&&method==='POST'){
+        rateLimit(req,user.id,'ai-support-founder');
+        const data=await body(req);
+        return json(res,200,store.aiSupport.founder(user.id,data?.action,data));
       }
       if(route.startsWith('/api/v3/')){
         const fresh=()=>{if(store.session(session)?.id!==user.id)throw new PortalError(401,'Sign in to continue.');};

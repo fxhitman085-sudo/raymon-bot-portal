@@ -21,6 +21,7 @@ function renderV3Access(user){
     previousRole=roleKey;
   }
   $('founder-payments-panel').hidden=$('founder-packages-panel').hidden=!user.isOwner;
+  $('founder-ai-support-panel').hidden=!user.isOwner;
   $('view-owner').hidden=!canAdmin();
   $('view-owner').lastChild.textContent=user.isOwner?'Founder Dashboard':'Admin Dashboard';
   $('owner-heading').textContent=user.isOwner?'Founder Dashboard':'Adm Lvl '+user.staff?.level+' Dashboard';
@@ -31,6 +32,7 @@ function renderV3Access(user){
   $('founder-staff-panel').hidden=$('founder-audit-panel').hidden=!(user.isOwner||can('staff.manage.lower'));
   if(typeof cc4Access==='function')cc4Access(user);
   $('staff-inbox-panel').hidden=!can('tickets.view');
+  $('founder-ai-support-panel').hidden=!user.isOwner;
   $('staff-recovery-panel').hidden=!can('passwords.review');
   $('staff-promos-panel').hidden=!can('promos.view');
   $('staff-referrals-panel').hidden=!can('referrals.view');
