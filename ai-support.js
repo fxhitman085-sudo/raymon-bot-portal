@@ -151,7 +151,9 @@ class AiSupport {
     if(!conversation)this.fail(404,'Support conversation not found.');
     const messages=this.messages(userId,conversationId).slice(-20);
     const transcript=messages.map(item=>(item.role==='user'?'Customer':'RAYMON AI SUPPORT')+': '+item.content).join('\n');
-    const result=this.s.v3.ticketAction(userId,false,{action:'create',subject:'RAYMON AI Support escalation',message:'Customer requested admin help.\n\n'+transcript,deployment:conversation.bot_id||undefined},null);
+    const bot=conversation.bot_id?this.s.get('SELECT phone,state FROM deployments WHERE id=? AND user_id=?',conversation.bot_id,userId):null;
+    const context=bot?'\n\nRelated bot: '+bot.phone+' · '+bot.state:'';
+    const result=this.s.v3.ticketAction(userId,false,{action:'create',subject:'RAYMON AI Support escalation',message:'Customer requested admin help.'+context+'\n\n'+transcript},null);
     this.s.run("UPDATE ai_support_conversations SET status='escalated',updated=? WHERE id=?",this.s.clock(),conversationId);
     return result;
   }
