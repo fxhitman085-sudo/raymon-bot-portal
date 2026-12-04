@@ -81,6 +81,12 @@
   }
   async function openConversation(id){
     try{
+      const selected=home?.conversations?.find(item=>item.id===id);
+      if(selected){
+        selectedBot=selected.bot_id||'';
+        $('ai-support-bot').value=selectedBot;
+        renderUsage(home.usage);
+      }
       const result=await request('/api/ai-support/conversation?id='+encodeURIComponent(id));
       conversationId=id;$('ai-support-messages').replaceChildren();
       for(const message of result.messages)addMessage(message.role,message.content,message.created);
@@ -104,7 +110,8 @@
       $('ai-support-escalate').hidden=false;input.value='';
       home=await request('/api/ai-support/home');renderHistory(home.conversations);
     }catch(error){
-      indicator.remove();addMessage('assistant','I could not complete that reply: '+error.message+' Your message may have been saved. Please retry or send this conversation to an administrator.');
+      indicator.remove();addMessage('assistant','I could not complete that reply: '+error.message+' Your message may have been saved. Please check conversation history or send this conversation to an administrator.');
+      try{home=await request('/api/ai-support/home');renderHistory(home.conversations);}catch{}
       if(typeof note==='function')note(error.message,true);
     }finally{sending=false;button.disabled=false;input.focus();}
   }
