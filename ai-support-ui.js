@@ -98,19 +98,56 @@
     conversationId=null;$('ai-support-escalate').hidden=true;
     renderHistory(home?.conversations||[]);welcome();
   }
+  async function streamMessage(text,onDelta){
+    const response=await fetch('/api/ai-support/stream',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text,conversationId,botId:selectedBot||null}),
+      signal:AbortSignal.timeout(30000)
+    });
+    if(!response.ok){
+      let value={};try{value=await response.json();}catch{}
+      throw new Error(value.error||'Request failed.');
+    }
+    if(!response.body)throw new Error('Streaming is unavailable in this browser.');
+    const reader=response.body.getReader(),decoder=new TextDecoder();
+    let buffer='',result=null,streamError=null;
+    const consume=line=>{
+      const trimmed=line.trim();if(!trimmed.startsWith('data:'))return;
+      let event;try{event=JSON.parse(trimmed.slice(5).trim());}catch{return;}
+      if(typeof event.delta==='string')onDelta(event.delta);
+      if(event.done)result=event;
+      if(event.error)streamError=event.error;
+    };
+    while(true){
+      const part=await reader.read();
+      buffer+=decoder.decode(part.value||new Uint8Array(),{stream:!part.done});
+      const lines=buffer.split(/\\r?\\n/);buffer=lines.pop()||'';
+      for(const line of lines)consume(line);
+      if(part.done)break;
+    }
+    if(buffer.trim())consume(buffer);
+    if(streamError)throw new Error(streamError);
+    if(!result)throw new Error('The support stream ended before the reply was complete.');
+    return result;
+  }
   async function sendMessage(text){
     if(sending)return;sending=true;
     const input=$('ai-support-input'),button=$('ai-support-form').querySelector('button[type="submit"]');
     addMessage('user',text);
-    const indicator=typing();button.disabled=true;
+    const indicator=typing();let assistantItem=null,answerNode=null;button.disabled=true;
     try{
-      const result=await request('/api/ai-support/message',{text,conversationId,botId:selectedBot||null});
-      conversationId=result.conversationId;indicator.remove();
-      addMessage('assistant',result.answer);renderUsage(result.usage);
-      $('ai-support-escalate').hidden=false;input.value='';
+      const result=await streamMessage(text,delta=>{
+        if(!assistantItem){indicator.remove();assistantItem=addMessage('assistant','');answerNode=assistantItem.querySelector('p');}
+        answerNode.textContent+=delta;scrollMessages();
+      });
+      conversationId=result.conversationId;
+      if(!assistantItem){indicator.remove();assistantItem=addMessage('assistant','The assistant returned an empty reply.');}
+      renderUsage(result.usage);$('ai-support-escalate').hidden=false;input.value='';
       home=await request('/api/ai-support/home');renderHistory(home.conversations);
     }catch(error){
-      indicator.remove();addMessage('assistant','I could not complete that reply: '+error.message+' Your message may have been saved. Please check conversation history or send this conversation to an administrator.');
+      indicator.remove();
+      if(assistantItem)answerNode.textContent+='\\n\\nResponse interrupted: '+error.message;
+      else addMessage('assistant','I could not complete that reply: '+error.message+' Your message may have been saved. Please check conversation history or send this conversation to an administrator.');
       try{home=await request('/api/ai-support/home');renderHistory(home.conversations);}catch{}
       if(typeof note==='function')note(error.message,true);
     }finally{sending=false;button.disabled=false;input.focus();}
