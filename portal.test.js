@@ -1476,7 +1476,7 @@ test('RAYMON AI SUPPORT receives only the signed-in account context and safe por
   assert.equal(context.account.capacity.used,1);
   assert.ok(context.deployments.some(bot=>bot.phoneSuffix==='5678'));
   assert.ok(!context.deployments.some(bot=>bot.phoneSuffix==='5432'));
-  assert.ok(context.recentTransactions.some(row=>row.kind==='admin_grant'));
+  assert.ok(context.recentTransactions.some(row=>row.kind==='owner_adjustment'));
   assert.ok(Array.isArray(context.supportTickets));
   const serialized=JSON.stringify(context);
   assert.ok(!serialized.includes(store.user(owner).email));
