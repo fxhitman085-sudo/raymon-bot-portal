@@ -83,7 +83,7 @@ class AiSupport {
     const bot=botId?this.s.get('SELECT id,phone,state,linked,intent,last_seen,paid_until FROM deployments WHERE id=? AND user_id=?',botId,userId):null;
     const context={
       account:{name:member.name,plan:this.s.vip.membership(userId)?.tier||'normal',coins:member.coins},
-      bot:bot?{id:bot.id,phone:bot.phone,state:bot.state,linked:!!bot.linked,intent:bot.intent,lastSeen:bot.last_seen,paidUntil:bot.paid_until}:null,
+      bot:bot?{id:bot.id,phoneSuffix:String(bot.phone||'').slice(-4),state:bot.state,linked:!!bot.linked,intent:bot.intent,lastSeen:bot.last_seen,paidUntil:bot.paid_until}:null,
       repairAllowance:this.usage(userId)
     };
     const prompt=[
