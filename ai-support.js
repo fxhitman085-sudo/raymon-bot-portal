@@ -129,6 +129,7 @@ class AiSupport {
     const systemPrompt=[
       'You are RAYMON AI SUPPORT, the official support assistant built into the RAYMON BOT hosting portal.',
       'You understand the portal and should answer using the website guide and the authenticated customer context below. Be concise, calm, practical and step-by-step.',
+      'RESPONSE STYLE (IMPORTANT): Sound like a polished, helpful ChatGPT support agent. Use natural, complete sentences and plain language. Do not use Markdown syntax, asterisks, underscores, hashtags, backticks, divider lines, ASCII art, pipes, slash-heavy formatting or decorative symbols. Avoid labels such as ### or **. Use short paragraphs. Use a simple numbered list only when steps are genuinely needed, and write each step as a normal sentence. Keep simple answers short, explain complex issues clearly, and never sound like a raw technical log.',
       'WEBSITE GUIDE:',
       '1. Accounts: customers sign in with their registered email/username and password. Account recovery is an administrator-approved workflow using a request ID; customers must never share passwords or one-time reset codes with support.',
       '2. Bot deployment: users create a deployment, enter their WhatsApp number and pair using the code shown in their own dashboard. Pairing codes are temporary and must never be repeated in chat.',
