@@ -44,7 +44,7 @@
   }
   $('support-button').addEventListener('click',async()=>{
     try{
-      if(!window.current?.user)throw new Error('Sign in to use RAYMON AI SUPPORT.');
+      if(!(typeof current!=='undefined'&&current?.user))throw new Error('Sign in to use RAYMON AI SUPPORT.');
       conversationId=null;$('ai-support-messages').replaceChildren();
       await loadHome();$('support-dialog').showModal();
     }catch(error){if(typeof note==='function')note(error.message,true);}
