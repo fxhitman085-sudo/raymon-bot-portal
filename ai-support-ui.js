@@ -121,7 +121,7 @@
     while(true){
       const part=await reader.read();
       buffer+=decoder.decode(part.value||new Uint8Array(),{stream:!part.done});
-      const lines=buffer.split(/\\r?\\n/);buffer=lines.pop()||'';
+      const lines=buffer.split(/\r?\n/);buffer=lines.pop()||'';
       for(const line of lines)consume(line);
       if(part.done)break;
     }
@@ -146,7 +146,7 @@
       home=await request('/api/ai-support/home');renderHistory(home.conversations);
     }catch(error){
       indicator.remove();
-      if(assistantItem)answerNode.textContent+='\\n\\nResponse interrupted: '+error.message;
+      if(assistantItem)answerNode.textContent+='\n\nResponse interrupted: '+error.message;
       else addMessage('assistant','I could not complete that reply: '+error.message+' Your message may have been saved. Please check conversation history or send this conversation to an administrator.');
       try{home=await request('/api/ai-support/home');renderHistory(home.conversations);}catch{}
       if(typeof note==='function')note(error.message,true);
