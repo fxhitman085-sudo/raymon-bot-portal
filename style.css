@@ -753,3 +753,27 @@ button[aria-busy="true"]::after {
   background: url("/portal-hero.jpg") center 40% / cover no-repeat;
   mask-image: radial-gradient(ellipse closest-side, black 60%, transparent);
 }
+
+
+/* Dismissible, touch-friendly portal feedback notices */
+#notice {
+  display:flex; align-items:flex-start; gap:12px; justify-content:space-between;
+  position:fixed; inset:auto 24px 76px auto; margin:0;
+  max-width:min(420px,calc(100% - 48px)); z-index:20;
+  touch-action:pan-y; transition:opacity .16s ease,transform .16s ease;
+}
+#notice[hidden] { display:none; }
+#notice.error { position:fixed; inset:auto 24px 76px auto; margin:0; max-width:min(420px,calc(100% - 48px)); z-index:20; }
+#notice-message { min-width:0; flex:1; white-space:pre-wrap; overflow-wrap:anywhere; }
+.notice-dismiss {
+  flex:0 0 auto; width:30px; height:30px; margin:-5px -7px 0 0;
+  display:grid; place-items:center; border:0; border-radius:8px;
+  color:inherit; background:transparent; font:inherit; font-size:1.45rem;
+  line-height:1; cursor:pointer; opacity:.8;
+}
+.notice-dismiss:hover,.notice-dismiss:focus-visible { opacity:1; background:var(--surface); outline:2px solid var(--line); }
+#notice.swiping { opacity:0; transform:translateX(24px); }
+@media(max-width:680px) {
+  #notice,#notice.error { inset:auto 18px calc(76px + env(safe-area-inset-bottom)) 18px; max-width:none; }
+}
+@media(prefers-reduced-motion:reduce) { #notice { transition:none; } }
