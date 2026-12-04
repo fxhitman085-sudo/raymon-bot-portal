@@ -832,3 +832,38 @@ button[aria-busy="true"]::after {
 .ai-support-send:disabled{opacity:.45;cursor:wait}
 .ai-support-composer p{grid-column:1/-1;margin:0 8px 2px;font-size:10px;color:var(--muted)}
 @media(max-width:700px){.ai-support-dialog{width:calc(100vw - 12px);height:calc(100dvh - 12px);max-height:calc(100dvh - 12px);border-radius:14px}.ai-support-shell{grid-template-columns:1fr}.ai-support-sidebar{display:none}.ai-support-header{padding:15px}.ai-support-toolbar{padding:10px 15px}.ai-support-messages{padding:18px 12px}.ai-chat-message{width:94%}.ai-support-actions{padding:0 14px 8px}.ai-support-composer{margin:0 10px 10px}.ai-support-toolbar .small{width:100%;margin-left:0}}
+
+
+/* Phone-first RAYMON AI SUPPORT, including browsers using a desktop-width viewport */
+@media (max-width: 1024px) {
+  .ai-support-dialog {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .ai-support-shell { grid-template-columns: minmax(0, 1fr); }
+  .ai-support-sidebar { display: none; }
+  .ai-support-main { min-width: 0; min-height: 0; }
+  .ai-support-header { padding: 14px 16px; }
+  .ai-support-toolbar { padding: 10px 14px; }
+  .ai-support-toolbar select { flex: 1; min-width: 0; max-width: none; }
+  .ai-support-toolbar .small { width: 100%; margin: 0; }
+  .ai-support-messages { padding: 18px 14px; }
+  .ai-chat-message { width: min(94%, 720px); }
+  .ai-chat-bubble p { font-size: 15px; line-height: 1.65; }
+  .ai-support-actions { padding: 0 14px 8px; }
+  .ai-support-composer { margin: 0 10px calc(10px + env(safe-area-inset-bottom)); }
+  .ai-support-composer textarea { font-size: 16px; }
+}
+@media (max-width: 420px) {
+  .ai-support-header h2 { font-size: 18px; }
+  .ai-support-toolbar { gap: 7px; }
+  .ai-support-toolbar label { width: 100%; }
+  .ai-chat-message { width: 98%; }
+}
