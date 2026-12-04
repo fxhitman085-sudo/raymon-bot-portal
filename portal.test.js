@@ -1461,3 +1461,36 @@ test('RAYMON AI SUPPORT uses Groq chat completions and reports configured from G
   assert.equal(request.messages[0].role,'system');
   assert.equal(request.messages.at(-1).content,'My bot is offline.');
 });
+
+
+test('RAYMON AI SUPPORT receives only the signed-in account context and safe portal facts',t=>{
+  const {store,owner,member}=fixture(t);
+  store.admin(owner,member,{action:'grant',amount:15,reason:'Support context test'});
+  store.vip.grant(owner,{userId:member,tier:'gold',days:1});
+  store.pair(member,phone);
+  store.pair(owner,phone2);
+  const context=store.aiSupport.accountContext(member);
+  assert.equal(context.account.coins,25);
+  assert.equal(context.account.vip.tier,'gold');
+  assert.ok(context.account.vip.expires>Date.now()-1000);
+  assert.equal(context.account.capacity.used,1);
+  assert.ok(context.deployments.some(bot=>bot.phoneSuffix==='5678'));
+  assert.ok(!context.deployments.some(bot=>bot.phoneSuffix==='5432'));
+  assert.ok(context.recentTransactions.some(row=>row.kind==='admin_grant'));
+  assert.ok(Array.isArray(context.supportTickets));
+  const serialized=JSON.stringify(context);
+  assert.ok(!serialized.includes(store.user(owner).email));
+  assert.ok(!serialized.includes(phone2));
+  assert.ok(!serialized.includes('password'));
+});
+
+test('AI support chat markup keeps customer messages left and assistant messages right',async()=>{
+  const html=await fs.readFile(path.join(__dirname,'index.html'),'utf8');
+  const ui=await fs.readFile(path.join(__dirname,'ai-support-ui.js'),'utf8');
+  const css=await fs.readFile(path.join(__dirname,'style.css'),'utf8');
+  assert.match(html,/id="ai-support-history"/);
+  assert.match(ui,/is-user/);
+  assert.match(ui,/is-assistant/);
+  assert.match(css,/\.ai-chat-message\.is-user\{align-self:flex-start/);
+  assert.match(css,/\.ai-chat-message\.is-assistant\{align-self:flex-end/);
+});
