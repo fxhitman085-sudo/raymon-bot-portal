@@ -952,3 +952,66 @@ button[aria-busy="true"]::after {
     bottom: calc(82px + env(safe-area-inset-bottom));
   }
 }
+
+
+/* ChatGPT-style mobile conversation drawer */
+.ai-support-sidebar-toggle {
+  display: none;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ai-support-sidebar-toggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.ai-support-header-main { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.ai-support-sidebar-backdrop { display: none; }
+@media (max-width: 1024px) {
+  .ai-support-sidebar-toggle { display: inline-flex; }
+  .ai-support-shell { position: relative; overflow: hidden; }
+  .ai-support-sidebar-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    border: 0;
+    padding: 0;
+    background: rgba(0,0,0,.48);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .2s ease, visibility .2s ease;
+  }
+  .ai-support-sidebar {
+    display: flex;
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 21;
+    width: min( min(320px, 86vw), 320px);
+    max-width: 86vw;
+    height: 100%;
+    padding: max(18px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
+    border-right: 1px solid var(--line);
+    box-shadow: 16px 0 42px rgba(0,0,0,.24);
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition: transform .22s ease, visibility .22s ease;
+  }
+  .ai-support-dialog.ai-sidebar-open .ai-support-sidebar { transform: translateX(0); visibility: visible; }
+  .ai-support-dialog.ai-sidebar-open .ai-support-sidebar-backdrop {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .ai-support-sidebar .ai-support-history { min-height: 100px; }
+  .ai-support-header-main > div { min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-support-sidebar, .ai-support-sidebar-backdrop { transition: none !important; }
+}

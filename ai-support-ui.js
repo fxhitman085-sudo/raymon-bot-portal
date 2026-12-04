@@ -172,7 +172,32 @@
       await loadHome();$('support-dialog').showModal();
     }catch(error){if(typeof note==='function')note(error.message,true);}
   });
-  $('ai-support-new').addEventListener('click',newConversation);
+  const supportDialog=$('support-dialog');
+  const sidebarToggle=$('ai-support-sidebar-toggle');
+  const sidebarBackdrop=$('ai-support-sidebar-backdrop');
+  function closeSidebar(){
+    supportDialog.classList.remove('ai-sidebar-open');
+    sidebarToggle.setAttribute('aria-expanded','false');
+    sidebarToggle.setAttribute('aria-label','Open conversation menu');
+  }
+  function toggleSidebar(){
+    const opening=!supportDialog.classList.contains('ai-sidebar-open');
+    supportDialog.classList.toggle('ai-sidebar-open',opening);
+    sidebarToggle.setAttribute('aria-expanded',String(opening));
+    sidebarToggle.setAttribute('aria-label',opening?'Close conversation menu':'Open conversation menu');
+  }
+  sidebarToggle.addEventListener('click',toggleSidebar);
+  sidebarBackdrop.addEventListener('click',closeSidebar);
+  $('ai-support-history').addEventListener('click',event=>{
+    if(event.target.closest('.ai-history-item'))closeSidebar();
+  });
+  $('ai-support-new').addEventListener('click',()=>{newConversation();closeSidebar();});
+  supportDialog.addEventListener('close',closeSidebar);
+  supportDialog.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&supportDialog.classList.contains('ai-sidebar-open')){
+      event.stopPropagation();closeSidebar();
+    }
+  });
   $('ai-support-bot').addEventListener('change',event=>{
     selectedBot=event.target.value;renderUsage(home.usage);newConversation();
   });
