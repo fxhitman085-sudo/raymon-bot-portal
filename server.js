@@ -495,6 +495,34 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         rateLimit(req,user.id,'review-recovery');
         return json(res,200,store.recovery.review(user.id,data?.requestId,data?.action,data?.phone));
       }
+      if(route==='/api/ai-support/home'&&method==='GET')return json(res,200,store.aiSupport.home(user.id));
+      if(route==='/api/ai-support/conversation'&&method==='GET'){
+        const id=url.searchParams.get('id')||'';
+        return json(res,200,{messages:store.aiSupport.messages(user.id,id)});
+      }
+      if(route==='/api/ai-support/message'&&method==='POST'){
+        rateLimit(req,user.id,'ai-support-message');
+        const data=await body(req);
+        return json(res,200,await store.aiSupport.message(user.id,data));
+      }
+      if(route==='/api/ai-support/repair'&&method==='POST'){
+        rateLimit(req,user.id,'ai-support-repair');
+        return json(res,202,store.aiSupport.repair(user.id,await body(req)));
+      }
+      if(route==='/api/ai-support/repair-status'&&method==='GET'){
+        const botId=url.searchParams.get('botId')||'';
+        return json(res,200,store.aiSupport.status(user.id,botId));
+      }
+      if(route==='/api/ai-support/escalate'&&method==='POST'){
+        rateLimit(req,user.id,'ai-support-escalate');
+        return json(res,201,store.aiSupport.escalate(user.id,await body(req)));
+      }
+      if(route==='/api/owner/ai-support'&&method==='GET')return json(res,200,store.aiSupport.founderOverview(user.id));
+      if(route==='/api/owner/ai-support'&&method==='POST'){
+        rateLimit(req,user.id,'ai-support-founder');
+        const data=await body(req);
+        return json(res,200,store.aiSupport.founder(user.id,data?.action,data));
+      }
       if(route.startsWith('/api/v3/')){
         const fresh=()=>{if(store.session(session)?.id!==user.id)throw new PortalError(401,'Sign in to continue.');};
         if(await v3Route({store,req,res,url,user,fresh,rateLimit}))return;
