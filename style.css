@@ -777,3 +777,8 @@ button[aria-busy="true"]::after {
   #notice,#notice.error { inset:auto 18px calc(76px + env(safe-area-inset-bottom)) 18px; max-width:none; }
 }
 @media(prefers-reduced-motion:reduce) { #notice { transition:none; } }
+
+/* Native-feeling notification swipe: track the finger, then dismiss or snap back */
+#notice { will-change:transform,opacity; }
+#notice.notice-dragging { transition:none!important; cursor:grabbing; }
+#notice.notice-swipe-away { transition:transform .22s cubic-bezier(.2,.75,.25,1),opacity .18s ease!important; }
