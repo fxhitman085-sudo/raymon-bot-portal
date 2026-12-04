@@ -29,7 +29,7 @@
     for(const bot of home.bots)select.append(new Option(bot.phone+' · '+bot.state,bot.id));
     select.value=home.bots.some(bot=>bot.id===prior)?prior:'';
     selectedBot=select.value;renderUsage(home.usage);
-    if(!home.configured){$('support-message').textContent='AI is awaiting Gemini configuration. You can still contact the admin support team.';$('ai-support-form').hidden=true;$('ai-support-escalate').hidden=true;$('support-inbox-button').hidden=false;$('support-inbox-button').textContent='Open a support ticket';}
+    if(!home.configured){$('support-message').textContent='AI is awaiting Groq configuration. You can still contact the admin support team.';$('ai-support-form').hidden=true;$('ai-support-escalate').hidden=true;$('support-inbox-button').hidden=false;$('support-inbox-button').textContent='Open a support ticket';}
     else {$('support-message').textContent='Tell us what is wrong. I can guide you through fixes and request approved safe repairs.';$('ai-support-form').hidden=false;$('support-inbox-button').hidden=true;}
     if(!conversationId){
       $('ai-support-messages').replaceChildren();

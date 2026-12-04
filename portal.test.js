@@ -1433,3 +1433,31 @@ test('Chief Admin with VIP permissions cannot grant or revoke Founder VIP',t=>{
   store.vip.revoke(owner,owner);
   assert.equal(store.vip.membership(owner),null);
 });
+
+
+test('RAYMON AI SUPPORT uses Groq chat completions and reports configured from Groq key',async t=>{
+  const {store,member}=fixture(t);
+  const oldKey=process.env.GROQ_API_KEY,oldModel=process.env.GROQ_MODEL,oldFetch=global.fetch;
+  process.env.GROQ_API_KEY='test-groq-key';
+  process.env.GROQ_MODEL='openai/gpt-oss-120b';
+  let captured;
+  global.fetch=async(url,options)=>{
+    captured={url:String(url),options};
+    return new Response(JSON.stringify({choices:[{message:{content:'I can help troubleshoot that.'}}]}),
+      {status:200,headers:{'Content-Type':'application/json'}});
+  };
+  t.after(()=>{
+    global.fetch=oldFetch;
+    if(oldKey===undefined)delete process.env.GROQ_API_KEY;else process.env.GROQ_API_KEY=oldKey;
+    if(oldModel===undefined)delete process.env.GROQ_MODEL;else process.env.GROQ_MODEL=oldModel;
+  });
+  assert.equal(store.aiSupport.home(member).configured,true);
+  const result=await store.aiSupport.message(member,{text:'My bot is offline.'});
+  assert.equal(result.answer,'I can help troubleshoot that.');
+  assert.equal(captured.url,'https://api.groq.com/openai/v1/chat/completions');
+  assert.equal(captured.options.headers.Authorization,'Bearer test-groq-key');
+  const request=JSON.parse(captured.options.body);
+  assert.equal(request.model,'openai/gpt-oss-120b');
+  assert.equal(request.messages[0].role,'system');
+  assert.equal(request.messages.at(-1).content,'My bot is offline.');
+});
