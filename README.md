@@ -28,7 +28,7 @@ Set the portal service's health check to `/health`. Configure the worker's inter
 
 RAYMON AI SUPPORT uses Groq's OpenAI-compatible API. Add `GROQ_API_KEY` to the portal service variables in Railway; optionally set `GROQ_MODEL`. The support module does not use Gemini. The bundled WhatsApp bot runtime has its own separate provider configuration.
 
-The Founder is the existing account pinned in the SQLite `owner` table. Public signup creates regular accounts only. For an existing installation, retain the current database when deploying Version 3.0. The server no longer reads `OWNER_SIGNUP_TOKEN`.
+RAYMON AI SUPPORT uses Groq's OpenAI-compatible API. Add `GROQ_API_KEY` to the portal service variables in Railway; optionally set `GROQ_MODEL`. The support module does not use Gemini. The bundled WhatsApp bot runtime has its own separate provider configuration.\n\nThe Founder is the existing account pinned in the SQLite `owner` table. Public signup creates regular accounts only. For an existing installation, retain the current database when deploying Version 3.0. The server no longer reads `OWNER_SIGNUP_TOKEN`.
 
 The migration preserves account IDs, balances, bot deployments, and valid sessions on the existing database. A user still signed in from the old system can set a password in their dashboard. Password recovery is available for accounts with password sign-in configured.
 
