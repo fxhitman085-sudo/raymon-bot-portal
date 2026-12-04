@@ -512,15 +512,15 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
           'Cache-Control':'no-cache, no-transform','Connection':'keep-alive','X-Accel-Buffering':'no'});
         try{
           const result=await store.aiSupport.message(user.id,data,delta=>{
-            if(!res.destroyed)res.write('data: '+JSON.stringify({delta})+'\\n\\n');
+            if(!res.destroyed)res.write('data: '+JSON.stringify({delta})+'\n\n');
           });
           if(!res.destroyed){
-            res.write('data: '+JSON.stringify({done:true,conversationId:result.conversationId,usage:result.usage})+'\\n\\n');
+            res.write('data: '+JSON.stringify({done:true,conversationId:result.conversationId,usage:result.usage})+'\n\n');
             res.end();
           }
         }catch(error){
           if(!res.destroyed){
-            res.write('data: '+JSON.stringify({error:error.status?error.message:'RAYMON AI SUPPORT is temporarily unavailable.'})+'\\n\\n');
+            res.write('data: '+JSON.stringify({error:error.status?error.message:'RAYMON AI SUPPORT is temporarily unavailable.'})+'\n\n');
             res.end();
           }
         }
