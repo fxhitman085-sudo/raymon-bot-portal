@@ -1,6 +1,5 @@
 'use strict';
 
-const {GoogleGenAI}=require('@google/genai');
 const {randomUUID}=require('node:crypto');
 
 const lagosDay=stamp=>{
@@ -53,7 +52,7 @@ class AiSupport {
     const conversations=this.s.all('SELECT id,bot_id,status,created,updated FROM ai_support_conversations WHERE user_id=? ORDER BY updated DESC LIMIT 20',userId);
     const bots=this.s.all('SELECT id,phone,state,linked,intent,last_seen FROM deployments WHERE user_id=? ORDER BY requested DESC',userId)
       .map(bot=>({id:bot.id,phone:bot.phone,state:bot.state,linked:!!bot.linked,intent:bot.intent,lastSeen:bot.last_seen}));
-    return {usage:this.usage(userId),conversations,bots,configured:!!process.env.GEMINI_API_KEY};
+    return {usage:this.usage(userId),conversations,bots,configured:!!process.env.GROQ_API_KEY};
   }
   messages(userId,conversationId){
     const conversation=this.s.get('SELECT id FROM ai_support_conversations WHERE id=? AND user_id=?',conversationId,userId);
@@ -64,7 +63,7 @@ class AiSupport {
     this.s.requireActive(userId);
     const text=typeof data.text==='string'?data.text.trim():'';
     if(!text||text.length>4000)this.fail(400,'Write a message of up to 4,000 characters.');
-    if(!process.env.GEMINI_API_KEY)this.fail(503,'RAYMON AI SUPPORT is not connected yet. Please open a support ticket while the Founder configures the AI service.');
+    if(!process.env.GROQ_API_KEY)this.fail(503,'RAYMON AI SUPPORT is not connected yet. Please open a support ticket while the Founder configures Groq.');
     let conversationId=typeof data.conversationId==='string'?data.conversationId:'';
     let botId=typeof data.botId==='string'?data.botId:null;
     if(botId&&!this.s.get('SELECT id FROM deployments WHERE id=? AND user_id=?',botId,userId))this.fail(404,'That bot was not found in your account.');
@@ -86,7 +85,7 @@ class AiSupport {
       bot:bot?{id:bot.id,phoneSuffix:String(bot.phone||'').slice(-4),state:bot.state,linked:!!bot.linked,intent:bot.intent,lastSeen:bot.last_seen,paidUntil:bot.paid_until}:null,
       repairAllowance:this.usage(userId)
     };
-    const prompt=[
+    const systemPrompt=[
       'You are RAYMON AI SUPPORT for the authenticated customer of the RAYMON BOT portal.',
       'Help diagnose portal and bot issues in concise, friendly language. Use only the supplied account context; never guess account facts.',
       'Never request or reveal passwords, one-time codes, API keys, session files, tokens, or private information. Account IDs alone never verify identity.',
@@ -94,16 +93,43 @@ class AiSupport {
       'For a bot that is disconnected, explain that the customer may use the portal safe reconnect action. Never claim a repair is complete unless the portal verifies it.',
       'If you cannot resolve the issue safely, recommend opening an admin support ticket and summarize the diagnosis.',
       'The user can receive unlimited guidance. Only the separate safe reconnect operation consumes a repair allowance.',
-      'ACCOUNT CONTEXT: '+JSON.stringify(context),
-      'CONVERSATION:\n'+history.map(item=>item.role.toUpperCase()+': '+item.content).join('\n')
-    ].join('\n\n');
+      'ACCOUNT CONTEXT: '+JSON.stringify(context)
+    ].join('\\n\\n');
     let answer;
     try{
-      const ai=new GoogleGenAI({apiKey:process.env.GEMINI_API_KEY});
-      const result=await ai.models.generateContent({model:process.env.GEMINI_MODEL||'gemini-2.5-flash',contents:prompt});
-      answer=String(result.text||'I could not produce a response just now. Please try again or open a support ticket.').trim().slice(0,5000);
+      const messages=[{role:'system',content:systemPrompt},...history.map(item=>({role:item.role,content:item.content}))];
+      const model=process.env.GROQ_MODEL||'openai/gpt-oss-120b';
+      let response,payload;
+      for(let attempt=0;attempt<3;attempt++){
+        try{
+          response=await fetch('https://api.groq.com/openai/v1/chat/completions',{
+            method:'POST',
+            headers:{Authorization:'Bearer '+process.env.GROQ_API_KEY,'Content-Type':'application/json'},
+            body:JSON.stringify({model,messages,temperature:0.3,max_tokens:1200}),
+            signal:AbortSignal.timeout(20_000)
+          });
+        }catch(error){
+          if(attempt===2)throw error;
+          await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
+          continue;
+        }
+        if(response.ok){payload=await response.json();break;}
+        const status=response.status;
+        if(attempt<2&&(status===429||status>=500)){
+          const retry=Number(response.headers.get('retry-after'));
+          await new Promise(resolve=>setTimeout(resolve,Number.isFinite(retry)&&retry>0?Math.min(retry*1000,1500):350*(attempt+1)));
+          continue;
+        }
+        let providerCode='unknown';
+        try{const failure=await response.json();providerCode=String(failure?.error?.code||failure?.error?.type||'unknown').slice(0,80);}catch{}
+        console.warn('RAYMON AI SUPPORT Groq request failed:',JSON.stringify({status,code:providerCode,model}));
+        this.fail(503,status===401||status===403?'RAYMON AI SUPPORT could not authenticate with Groq. Please contact the Founder.':'RAYMON AI SUPPORT is temporarily unavailable. Your message was saved; please try again or open a support ticket.');
+      }
+      const raw=payload?.choices?.[0]?.message?.content;
+      answer=(typeof raw==='string'?raw:Array.isArray(raw)?raw.map(part=>part?.text||'').join(''):'').trim().slice(0,5000);
+      if(!answer)throw new Error('Groq returned an empty response');
     }catch(error){
-      console.warn('RAYMON AI SUPPORT request failed:',error?.name||'provider error');
+      console.warn('RAYMON AI SUPPORT Groq request failed:',error?.name||'provider error');
       this.fail(503,'RAYMON AI SUPPORT is temporarily unavailable. Your message was saved; please try again or open a support ticket.');
     }
     this.s.run('INSERT INTO ai_support_messages VALUES (?,?,?,?,?)',randomUUID(),conversationId,'assistant',answer,this.s.clock());
