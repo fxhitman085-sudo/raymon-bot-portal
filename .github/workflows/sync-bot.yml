@@ -1,10 +1,8 @@
 name: Sync RAYMON BOT
-# Triggered on portal updates and latest bot source sync; validates and packages each bot revision
+# Immediate sync on portal pushes and scheduled safety net only
 on:
   push:
     branches: [main]
-  schedule:
-    - cron: '2-59/5 * * * *'
   workflow_dispatch:
   repository_dispatch:
     types: [raymon-bot-updated]
