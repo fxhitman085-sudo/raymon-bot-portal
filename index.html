@@ -451,7 +451,24 @@
       <div class="actions"><button id="guide-back" type="button" class="button subtle">Back</button><button id="guide-next" type="button" class="button primary">Next</button><button id="guide-skip" type="button" class="button subtle">Skip guide</button></div>
     </dialog>
     <dialog id="notifications-dialog" class="portal-dialog notification-drawer" aria-labelledby="notifications-heading"><div class="dialog-head"><h2 id="notifications-heading">Notifications</h2><form method="dialog"><button class="icon-button" aria-label="Close notifications"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form></div><div id="notifications-list" class="event-list" aria-live="polite"></div></dialog>
-    <dialog id="support-dialog" class="portal-dialog" aria-labelledby="support-heading"><div class="dialog-head"><h2 id="support-heading">RAYMON AI SUPPORT</h2><form method="dialog"><button class="icon-button" aria-label="Close support">×</button></form></div><p id="support-message" class="muted"></p><div id="ai-support-usage" class="small"></div><label for="ai-support-bot">Bot to troubleshoot</label><select id="ai-support-bot"><option value="">General portal support</option></select><div id="ai-support-messages" class="event-list" aria-live="polite"></div><form id="ai-support-form"><label for="ai-support-input">Message RAYMON AI SUPPORT</label><textarea id="ai-support-input" maxlength="4000" rows="3" required placeholder="Describe the issue you are facing…"></textarea><div class="actions"><button class="button primary" type="submit">Send message</button><button id="ai-support-repair" class="button subtle" type="button" hidden>Request safe reconnect · uses 1 repair</button><button id="ai-support-escalate" class="button subtle" type="button" hidden>Send to admin</button></div></form><button id="support-inbox-button" class="button subtle" type="button" hidden>Open my tickets</button><a id="support-link" class="button subtle" target="_blank" rel="noopener noreferrer" hidden>Contact support</a></dialog>
+    <dialog id="support-dialog" class="portal-dialog ai-support-dialog" aria-labelledby="support-heading">
+      <div class="ai-support-shell">
+        <aside class="ai-support-sidebar">
+          <div class="ai-support-brand"><span class="ai-support-mark">R</span><div><strong>RAYMON</strong><small>AI SUPPORT</small></div></div>
+          <button id="ai-support-new" class="ai-support-new" type="button">＋ New conversation</button>
+          <div class="ai-support-history-heading">RECENT CONVERSATIONS</div>
+          <div id="ai-support-history" class="ai-support-history" aria-label="Support conversation history"></div>
+          <div id="ai-support-account" class="ai-support-account"></div>
+        </aside>
+        <section class="ai-support-main">
+          <header class="ai-support-header"><div><p class="ai-support-eyebrow">RAYMON BOT · CUSTOMER CARE</p><h2 id="support-heading">How can I help?</h2><p id="support-message">Ask about your account, bots, coins or VIP.</p></div><form method="dialog"><button class="icon-button" type="submit" aria-label="Close support">×</button></form></header>
+          <div class="ai-support-toolbar"><label for="ai-support-bot">Troubleshoot bot</label><select id="ai-support-bot"><option value="">General portal support</option></select><span id="ai-support-usage" class="small"></span></div>
+          <div id="ai-support-messages" class="ai-support-messages" aria-live="polite" aria-label="Conversation messages"></div>
+          <div class="ai-support-actions"><button id="ai-support-repair" class="button subtle" type="button" hidden>Request safe reconnect</button><button id="ai-support-escalate" class="button subtle" type="button" hidden>Send conversation to admin</button><button id="support-inbox-button" class="button subtle" type="button" hidden>Open my tickets</button></div>
+          <form id="ai-support-form" class="ai-support-composer"><textarea id="ai-support-input" maxlength="4000" rows="2" required placeholder="Message RAYMON AI SUPPORT…"></textarea><button class="ai-support-send" type="submit" aria-label="Send message">↑</button><p>AI guidance is informational. Never share passwords, reset codes or API keys.</p></form>
+        </section>
+      </div>
+    </dialog>
     <dialog id="events-dialog" class="portal-dialog" aria-labelledby="events-heading"><div class="dialog-head"><h2 id="events-heading">Deployment Logs</h2><form method="dialog"><button class="icon-button" aria-label="Close logs"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form></div><div id="events-list" class="event-list"></div></dialog>
     <footer id="site-footer">RAYMON BOT <span>WhatsApp automation portal</span></footer>
   </main>
