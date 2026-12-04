@@ -1494,3 +1494,42 @@ test('AI support chat markup keeps customer messages left and assistant messages
   assert.match(css,/\.ai-chat-message\.is-user\{align-self:flex-start/);
   assert.match(css,/\.ai-chat-message\.is-assistant\{align-self:flex-end/);
 });
+
+test('RAYMON AI SUPPORT streams Groq text deltas and saves the complete assistant reply',async t=>{
+  const {store,member}=fixture(t);
+  const oldKey=process.env.GROQ_API_KEY,oldModel=process.env.GROQ_MODEL,oldFetch=global.fetch;
+  process.env.GROQ_API_KEY='test-groq-stream-key';
+  process.env.GROQ_MODEL='openai/gpt-oss-120b';
+  const frames=[
+    'data: '+JSON.stringify({choices:[{delta:{content:'Streaming '}}]}),
+    'data: '+JSON.stringify({choices:[{delta:{content:'works.'}}]}),
+    'data: [DONE]',''
+  ].join('\\n\\n');
+  let captured;
+  global.fetch=async(url,options)=>{
+    captured={url:String(url),options};
+    return new Response(frames,{status:200,headers:{'Content-Type':'text/event-stream'}});
+  };
+  t.after(()=>{
+    global.fetch=oldFetch;
+    if(oldKey===undefined)delete process.env.GROQ_API_KEY;else process.env.GROQ_API_KEY=oldKey;
+    if(oldModel===undefined)delete process.env.GROQ_MODEL;else process.env.GROQ_MODEL=oldModel;
+  });
+  const chunks=[];
+  const result=await store.aiSupport.message(member,{text:'Can you stream?'},delta=>chunks.push(delta));
+  assert.deepEqual(chunks,['Streaming ','works.']);
+  assert.equal(result.answer,'Streaming works.');
+  assert.equal(captured.url,'https://api.groq.com/openai/v1/chat/completions');
+  assert.equal(JSON.parse(captured.options.body).stream,true);
+  const saved=store.aiSupport.messages(member,result.conversationId);
+  assert.equal(saved.at(-1).role,'assistant');
+  assert.equal(saved.at(-1).content,'Streaming works.');
+});
+
+test('AI support client and server use the authenticated SSE endpoint',async()=>{
+  const ui=await fs.readFile(path.join(__dirname,'ai-support-ui.js'),'utf8');
+  const server=await fs.readFile(path.join(__dirname,'server.js'),'utf8');
+  assert.match(ui,/fetch\\('\\/api\\/ai-support\\/stream'/);
+  assert.match(server,/text\\/event-stream/);
+  assert.match(server,/store\\.aiSupport\\.message\\(user\\.id,data,delta=>/);
+});
