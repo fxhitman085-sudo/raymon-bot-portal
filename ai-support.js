@@ -77,7 +77,7 @@ class AiSupport {
         coins:member.coins,created:member.created,
         vip:{tier:vip.tier||'normal',expires:vip.expires||null,autoRenew:!!vip.autoRenew,
           duration:vip.duration||null,slotLimit:vip.slotLimit||null},
-        capacity:{used:dashboard.capacity.accountUsed,limit:vip.slotLimit||this.s.maxBots}
+        capacity:{used:vip.activeSlots||0,limit:vip.slotLimit||this.s.maxBots}
       },
       portal:{
         workerAvailable:!!dashboard.workerAvailable,botHostingRate:dashboard.price,
