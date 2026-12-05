@@ -184,6 +184,31 @@ class AiSupport {
 
       const model=process.env.GROQ_MODEL||'openai/gpt-oss-120b';
       let response,payload;
+      if(adminEnabled){
+        const adminMessages=[...messages];let completed=false;
+        for(let round=0;round<4;round++){
+          response=await fetch('https://api.groq.com/openai/v1/chat/completions',{
+            method:'POST',headers:{Authorization:'Bearer '+process.env.GROQ_API_KEY,'Content-Type':'application/json'},
+            body:JSON.stringify({model,messages:adminMessages,temperature:0.2,max_tokens:1200,tools:adminTools,tool_choice:'auto'}),
+            signal:AbortSignal.timeout(20000)
+          });
+          if(!response.ok)this.fail(503,'RAYMON AI ADMIN is temporarily unavailable. Please try again.');
+          payload=await response.json();
+          const choice=payload?.choices?.[0]?.message;
+          if(!choice)throw new Error('Empty AI response');
+          if(choice.tool_calls?.length){
+            adminMessages.push(choice);
+            for(const call of choice.tool_calls){
+              let result;
+              try{result=this.executeAdminTool(userId,call.function.name,JSON.parse(call.function.arguments||'{}'));}
+              catch(error){result={ok:false,error:error.status?error.message:'Action unavailable.'};}
+              adminMessages.push({role:'tool',tool_call_id:call.id,content:JSON.stringify(result)});
+            }
+          }else{answer=typeof choice.content==='string'?choice.content:'';completed=true;break;}
+        }
+        if(!completed&&!answer)throw new Error('AI Admin response incomplete.');
+        if(typeof onChunk==='function'&&answer)onChunk(answer);
+      }else{
       for(let attempt=0;attempt<3;attempt++){
         try{
           response=await fetch('https://api.groq.com/openai/v1/chat/completions',{
@@ -233,7 +258,8 @@ class AiSupport {
         console.warn('RAYMON AI SUPPORT Groq request failed:',JSON.stringify({status,code:providerCode,model}));
         this.fail(503,status===401||status===403?'RAYMON AI SUPPORT could not authenticate with Groq. Please contact the Founder.':'RAYMON AI SUPPORT is temporarily unavailable. Your message was saved; please try again or open a support ticket.');
       }
-      if(typeof onChunk!=='function'){
+      }
+      if(typeof onChunk!=='function'&&!adminEnabled){
         const raw=payload?.choices?.[0]?.message?.content;
         answer=typeof raw==='string'?raw:Array.isArray(raw)?raw.map(part=>part?.text||'').join(''):'';
       }
@@ -316,7 +342,7 @@ class AiSupport {
     if(!allowed.has(type))return {recorded:false};
     const now=this.s.clock(),clean=String(detail||'').replace(/[\\r\\n]/g,' ').slice(0,180);
     this.s.run('INSERT INTO ai_security_events VALUES (?,?,?,?,?)',randomUUID(),userId,type,clean,now);
-    const recent=this.s.all('SELECT event_type FROM ai_security_events WHERE user_id=? AND created>? ORDER BY created DESC LIMIT 30',userId,now-15*60_000);
+    const recent=this.s.all('SELECT event_type,detail FROM ai_security_events WHERE user_id=? AND created>? ORDER BY created DESC LIMIT 30',userId,now-15*60_000);
     const categories=new Set(recent.map(item=>item.detail));
     const highConfidence=recent.length>=8&&categories.size>=3;
     const config=this.adminConfig();
