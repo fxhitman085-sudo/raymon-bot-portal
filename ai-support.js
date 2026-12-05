@@ -153,6 +153,21 @@ class AiSupport {
     const bot=context.deployments.find(item=>item.id===botId)||null;
     context.selectedBot=bot;
     context.repairAllowance=this.usage(userId);
+    if(context.account.role==='Founder'&&this.adminConfig().enabled&&/^confirm$/i.test(text)){
+      const pending=this.s.get('SELECT id FROM ai_admin_pending_actions WHERE founder_id=? AND used=0 AND expires>? ORDER BY created DESC LIMIT 1',userId,this.s.clock());
+      if(pending){
+        let result;
+        try{result=this.confirmPendingAdminAction(userId);}
+        catch(error){result={ok:false,error:error.status?error.message:'The pending action could not be confirmed.'};}
+        const answer=result.ok
+          ? 'Confirmed. The portal completed '+result.action+' for '+result.target.email+'.'
+          : 'I could not complete the pending action: '+(result.error||'Please review the pending request.');
+        this.s.run('INSERT INTO ai_support_messages VALUES (?,?,?,?,?)',randomUUID(),conversationId,'assistant',answer,this.s.clock());
+        this.s.run('UPDATE ai_support_conversations SET updated=? WHERE id=?',this.s.clock(),conversationId);
+        if(typeof onChunk==='function')onChunk(answer);
+        return {conversationId,answer,usage:this.usage(userId)};
+      }
+    }
     const systemPrompt=[
       'You are RAYMON AI SUPPORT, the official support assistant built into the RAYMON BOT hosting portal.',
       'You understand the portal and should answer using the website guide and the authenticated customer context below. Be concise, calm, practical and step-by-step.',
@@ -343,6 +358,7 @@ class AiSupport {
     const confirmationId=typeof args.confirmationId==='string'?args.confirmationId:'';
     if(!confirmationId){
       const id=randomUUID(),now=this.s.clock();
+      this.s.run('UPDATE ai_admin_pending_actions SET used=1 WHERE founder_id=? AND used=0',founderId);
       this.s.run('INSERT INTO ai_admin_pending_actions(id,founder_id,target_id,action,amount,reason,created,expires) VALUES(?,?,?,?,?,?,?,?)',
         id,founderId,target.id,action,['grant','remove'].includes(action)?amount:action==='suspend'?durationMinutes:0,reason,now,now+5*60_000);
       return {needsConfirmation:true,confirmationId:id,action,target:{email:target.email,name:target.name},
@@ -373,6 +389,20 @@ class AiSupport {
           durationMinutes:action==='suspend'?durationMinutes:null,confirmationId}),this.s.clock());
     });
     return {ok:true,action,target:{id:target.id,email:target.email},message:'The portal confirmed the action.'};
+  }
+  confirmPendingAdminAction(founderId){
+    this.s.v3.permit(founderId,'founder');
+    const config=this.adminConfig();
+    if(!config.enabled)this.fail(403,'AI Admin is disabled by the Founder.');
+    const pending=this.s.get(`SELECT p.*,u.email FROM ai_admin_pending_actions p
+      JOIN users u ON u.id=p.target_id
+      WHERE p.founder_id=? AND p.used=0 AND p.expires>?
+      ORDER BY p.created DESC LIMIT 1`,founderId,this.s.clock());
+    if(!pending)this.fail(404,'There is no active AI Admin action awaiting confirmation.');
+    const args={emailOrName:pending.email,action:pending.action,reason:pending.reason,confirmationId:pending.id};
+    if(pending.action==='grant'||pending.action==='remove')args.amount=pending.amount;
+    if(pending.action==='suspend')args.durationMinutes=pending.amount;
+    return this.executeAdminTool(founderId,'account_action',args,'confirm');
   }
   recordSecuritySignal(userId,type,detail=''){
     if(typeof userId!=='string'||!userId||!this.s.user(userId))return {recorded:false};
