@@ -180,7 +180,7 @@ class AiSupport {
     try{
       const messages=[{role:'system',content:systemPrompt},...history.map(item=>({role:item.role,content:item.content}))];
       const adminEnabled=context.account.role==='Founder'&&this.adminConfig().enabled;
-      const adminTools=[{type:'function',function:{name:'lookup_user',description:'Find a portal account by exact email only.',parameters:{type:'object',properties:{email:{type:'string'}},required:['email'],additionalProperties:false}}},{type:'function',function:{name:'account_action',description:'Execute one permission-checked account action. The Founder must explicitly confirm the exact target and action in the conversation first.',parameters:{type:'object',properties:{email:{type:'string'},action:{type:'string',enum:['grant','remove','ban','unban','pause']},amount:{type:'integer',minimum:1,maximum:100000},reason:{type:'string',maxLength:180},confirmationId:{type:'string'}},required:['email','action','reason'],additionalProperties:false}}}];
+      const adminTools=[{type:'function',function:{name:'lookup_user',description:'Find a portal account by exact email only.',parameters:{type:'object',properties:{email:{type:'string'}},required:['email'],additionalProperties:false}}},{type:'function',function:{name:'account_action',description:'Execute one permission-checked account action. The Founder must explicitly confirm the exact target and action in the conversation first.',parameters:{type:'object',properties:{email:{type:'string'},action:{type:'string',enum:['grant','remove','suspend','ban','unban','pause']},amount:{type:'integer',minimum:1,maximum:100000},reason:{type:'string',maxLength:180},durationMinutes:{type:'integer',minimum:5,maximum:1440},confirmationId:{type:'string'}},required:['email','action','reason'],additionalProperties:false}}}];
 
       const model=process.env.GROQ_MODEL||'openai/gpt-oss-120b';
       let response,payload;
@@ -301,7 +301,7 @@ class AiSupport {
     this.s.v3.permit(founderId,'founder');
     const config=this.adminConfig();
     if(!config.enabled)this.fail(403,'AI Admin is disabled by the Founder.');
-    const permissionByAction={grant:'coins.adjust',remove:'coins.adjust',ban:'users.moderate',unban:'users.moderate',pause:'deployments.manage'};
+    const permissionByAction={grant:'coins.adjust',remove:'coins.adjust',suspend:'users.moderate',ban:'users.moderate',unban:'users.moderate',pause:'deployments.manage'};
     if(tool==='lookup_user'){
       const email=typeof args.email==='string'?args.email.trim().toLowerCase():'';
     const matches=this.s.all(`SELECT u.id,u.email,EXISTS(SELECT 1 FROM owner o WHERE o.user_id=u.id) AS is_owner,p.closed_at
@@ -318,14 +318,14 @@ class AiSupport {
     if(!confirmationId){
       const id=randomUUID(),now=this.s.clock();
       this.s.run('INSERT INTO ai_admin_pending_actions(id,founder_id,target_id,action,amount,reason,created,expires) VALUES(?,?,?,?,?,?,?,?)',
-        id,founderId,target.id,action,['grant','remove'].includes(action)?amount:0,reason,now,now+5*60_000);
+        id,founderId,target.id,action,['grant','remove'].includes(action)?amount:action==='suspend'?durationMinutes:0,reason,now,now+5*60_000);
       return {needsConfirmation:true,confirmationId:id,action,target:{email:target.email,name:target.name||null},
         summary:'Confirmation required. Ask the Founder to explicitly confirm this exact action within five minutes.'};
     }
     if(!/^\\s*confirm\\s*$/i.test(String(confirmationText||'')))this.fail(403,'The Founder must send the exact word confirm as a separate message before this action can run.');
     const pending=this.s.get('SELECT * FROM ai_admin_pending_actions WHERE id=? AND founder_id=? AND target_id=? AND action=? AND used=0 AND expires>?',
       confirmationId,founderId,target.id,action,this.s.clock());
-    if(!pending||pending.reason!==reason||pending.amount!==(['grant','remove'].includes(action)?amount:0))
+    if(!pending||pending.reason!==reason||pending.amount!==(['grant','remove'].includes(action)?amount:action==='suspend'?durationMinutes:0))
       this.fail(409,'The confirmation is missing, expired, or does not match this exact action. Ask the Founder to request it again.');
     const actionData={action,reason};
     if(['grant','remove'].includes(action))actionData.amount=amount;
@@ -333,7 +333,7 @@ class AiSupport {
       this.s.admin(founderId,target.id,actionData);
       this.s.run('UPDATE ai_admin_pending_actions SET used=1 WHERE id=?',confirmationId);
       this.s.run('INSERT INTO ai_admin_audit VALUES (?,?,?,?,?,?)',randomUUID(),founderId,target.id,action,
-        JSON.stringify({reason,amount:Number.isSafeInteger(amount)?amount:null,assignedLevel:config.level,confirmationId}),this.s.clock());
+        JSON.stringify({reason,amount:Number.isSafeInteger(amount)?amount:null,assignedLevel:config.level,durationMinutes:action==='suspend'?durationMinutes:null,confirmationId}),this.s.clock());
     });
     return {ok:true,action,target:{id:target.id,email:target.email},message:'The portal confirmed the action.'};
   }
