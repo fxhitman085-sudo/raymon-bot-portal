@@ -304,7 +304,51 @@ class Worker {
   }
 }
 
+let runtimeVersionPatchReady=false;
+async function prepareRuntimeBot(){
+  if(runtimeVersionPatchReady)return;
+  const fetchLatest=require('@whiskeysockets/baileys').fetchLatestWaWebVersion;
+  if(typeof fetchLatest!=='function')throw new Error('Baileys version lookup is unavailable.');
+  if(!globalThis.__raymonFetchLatestWaWebVersion){
+    let cached=null,cachedAt=0,inFlight=null,nextAttemptAt=0,failures=0;
+    globalThis.__raymonFetchLatestWaWebVersion=async options=>{
+      const now=Date.now();
+      if(cached&&now-cachedAt<20*60*1000)return cached;
+      if(inFlight)return inFlight;
+      if(now<nextAttemptAt)return cached&&now-cachedAt<2*60*60*1000?cached:{isLatest:false,error:new Error('WhatsApp Web version lookup is cooling down after a failed request.')};
+      inFlight=(async()=>{
+        try{
+          const result=await fetchLatest(options);
+          const version=result?.version;
+          if(result?.isLatest===true&&Array.isArray(version)&&version.length===3&&version.every(n=>Number.isInteger(n)&&n>0)){
+            cached=result;cachedAt=Date.now();failures=0;nextAttemptAt=0;return result;
+          }
+          failures++;
+          nextAttemptAt=Date.now()+Math.min(10*60*1000,30*1000*2**Math.min(failures,5));
+          return cached&&Date.now()-cachedAt<2*60*60*1000?cached:result;
+        }catch(error){
+          failures++;
+          nextAttemptAt=Date.now()+Math.min(10*60*1000,30*1000*2**Math.min(failures,5));
+          return cached&&Date.now()-cachedAt<2*60*60*1000?cached:{isLatest:false,error};
+        }finally{inFlight=null;}
+      })();
+      return inFlight;
+    };
+  }
+  const file=path.join(__dirname,'bot-runtime/lib/bot.js');
+  let source=await fs.readFile(file,'utf8');
+  const original="const {makeWASocket,useMultiFileAuthState,DisconnectReason,jidNormalizedUser,Browsers,fetchLatestWaWebVersion}=require('@whiskeysockets/baileys');";
+  const replacement="const {makeWASocket,useMultiFileAuthState,DisconnectReason,jidNormalizedUser,Browsers}=require('@whiskeysockets/baileys');\nconst fetchLatestWaWebVersion=globalThis.__raymonFetchLatestWaWebVersion||require('@whiskeysockets/baileys').fetchLatestWaWebVersion;";
+  if(source.includes(original)){
+    source=source.replace(original,replacement);
+    await fs.writeFile(file,source,{mode:0o600});
+  }else if(!source.includes('globalThis.__raymonFetchLatestWaWebVersion')){
+    throw new Error('Could not safely install the shared WhatsApp Web version lookup.');
+  }
+  runtimeVersionPatchReady=true;
+}
 async function createRuntimeBot({dir,authDir,phone,id}){
+  await prepareRuntimeBot();
   const config=require('./bot-runtime/config');
   const {RaymonBot}=require('./bot-runtime/lib/bot');
   const {Database}=require('./bot-runtime/lib/database');
@@ -380,7 +424,11 @@ async function createRuntimeBot({dir,authDir,phone,id}){
   commandMap.set('vv',{...(vvCmd||{name:'vv',description:'Save quoted media to your DM',usage:'.vv',category:'Tools'}),name:'vv',execute:(ctx,args)=>forwardAvailableMedia(ctx,args)});
   const db=await new Database(path.join(dir,'raymon.sqlite')).init();
   // The web deployment begins in private mode and never receives host-wide commands.
-  if(!db.get('release.public-status-v1',false))db.set('release.public-status-v1',true);
+  if(!db.get('release.public-status-v1',false)){
+    db.set('statusReact',true);
+    db.set('statusView',true);
+    db.set('release.public-status-v1',true);
+  }
   const bot=new RaymonBot({...config,ownerNumber:phone.slice(1),pairingNumber:phone.slice(1),
     get prefix(){return db.get('prefix',config.prefix);},
     dataDir:dir,authDir,tempDir:path.join(dir,'tmp'),sessionLabel:'portal-'+id.slice(0,8),maxMediaBytes:16*1024*1024},db);
