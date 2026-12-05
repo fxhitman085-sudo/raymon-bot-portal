@@ -547,6 +547,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         rateLimit(req,user.id,'ai-admin-founder');
         const data=await body(req);
         if(data?.action==='restore')return json(res,200,store.aiSupport.securityRestore(user.id,data.userId));
+        if(data?.action==='restore-profile')return json(res,200,store.aiSupport.restoreAccountProfile(user.id,data.snapshotId));
         return json(res,200,store.aiSupport.adminSettings(user.id,data||{}));
       }
       if(route==='/api/owner/ai-support'&&method==='GET')return json(res,200,store.aiSupport.founderOverview(user.id));
