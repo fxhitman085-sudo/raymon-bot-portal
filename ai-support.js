@@ -50,7 +50,11 @@ class AiSupport {
         id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),action TEXT NOT NULL,
         reason TEXT NOT NULL,expires INTEGER,created INTEGER NOT NULL,actor TEXT NOT NULL
       );
-      CREATE TABLE IF NOT EXISTS ai_admin_pending_actions (\n        id TEXT PRIMARY KEY,founder_id TEXT NOT NULL REFERENCES users(id),target_id TEXT NOT NULL REFERENCES users(id),\n        action TEXT NOT NULL,amount INTEGER NOT NULL,reason TEXT NOT NULL,created INTEGER NOT NULL,expires INTEGER NOT NULL,used INTEGER NOT NULL DEFAULT 0\n      );\n      CREATE TABLE IF NOT EXISTS ai_admin_audit (
+      CREATE TABLE IF NOT EXISTS ai_admin_pending_actions (
+        id TEXT PRIMARY KEY,founder_id TEXT NOT NULL REFERENCES users(id),target_id TEXT NOT NULL REFERENCES users(id),
+        action TEXT NOT NULL,amount INTEGER NOT NULL,reason TEXT NOT NULL,created INTEGER NOT NULL,expires INTEGER NOT NULL,used INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE IF NOT EXISTS ai_admin_audit (
         id TEXT PRIMARY KEY,founder_id TEXT NOT NULL,target_id TEXT NOT NULL,action TEXT NOT NULL,
         detail TEXT NOT NULL,created INTEGER NOT NULL
       );
