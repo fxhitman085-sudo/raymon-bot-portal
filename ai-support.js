@@ -388,8 +388,10 @@ class AiSupport {
   }
   securityRestore(userId,targetId){
     this.s.v3.permit(userId,'founder');
-    const latest=this.s.get("SELECT id FROM ai_security_enforcement WHERE user_id=? AND action='temporary_suspend' ORDER BY created DESC LIMIT 1",targetId);
-    if(!latest)this.fail(404,'No automated suspension record was found.');
+    const latest=this.s.get("SELECT id,created,expires FROM ai_security_enforcement WHERE user_id=? AND action='temporary_suspend' ORDER BY created DESC LIMIT 1",targetId);
+    if(!latest||latest.expires<=this.s.clock())this.fail(404,'No active automated suspension was found.');
+    if(this.s.get("SELECT 1 FROM audit WHERE user_id=? AND action='ban' AND created>? LIMIT 1",targetId,latest.created))
+      this.fail(409,'A later manual ban is in place. The automated suspension cannot override it.');
     this.s.tx(()=>{
       this.s.run('UPDATE users SET banned=0 WHERE id=? AND id NOT IN (SELECT user_id FROM owner)',targetId);
       this.s.run("UPDATE ai_security_enforcement SET action='restored' WHERE id=?",latest.id);
