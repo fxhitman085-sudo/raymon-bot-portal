@@ -22,6 +22,7 @@ function renderV3Access(user){
   }
   $('founder-payments-panel').hidden=$('founder-packages-panel').hidden=!user.isOwner;
   $('founder-ai-support-panel').hidden=!user.isOwner;
+  $('founder-ai-admin-panel').hidden=!user.isOwner;
   $('view-owner').hidden=!canAdmin();
   $('view-owner').lastChild.textContent=user.isOwner?'Founder Dashboard':'Admin Dashboard';
   $('owner-heading').textContent=user.isOwner?'Founder Dashboard':'Adm Lvl '+user.staff?.level+' Dashboard';
