@@ -287,6 +287,22 @@
       enforcement.append(row);
     }
     if(!data.security.enforcement.length)enforcement.append(node('p','No automatic enforcement actions.','muted'));
+    const resets=$('ai-account-reset-history');
+    if(resets){
+      resets.replaceChildren();
+      for(const item of data.security.resets||[]){
+        const row=node('article',undefined,'v3-record');
+        row.append(node('strong',item.name+' · '+item.email),
+          node('p','Profile reset · previous username: '+(item.username||'none')+' · theme: '+item.theme+' · '+new Date(item.created).toLocaleString()));
+        if(!item.restored){
+          const restore=node('button','Restore previous profile','button subtle');restore.type='button';
+          restore.addEventListener('click',async()=>{await request('/api/owner/ai-admin',{action:'restore-profile',snapshotId:item.id});await loadAdminSecurity();});
+          row.append(restore);
+        }else row.append(node('span','Restored','muted'));
+        resets.append(row);
+      }
+      if(!(data.security.resets||[]).length)resets.append(node('p','No account profile resets.','muted'));
+    }
   }
   if(adminPanel)adminPanel.addEventListener('toggle',()=>{if(adminPanel.open)loadAdminSecurity().catch(error=>note(error.message,true));});
   $('ai-admin-settings-form')?.addEventListener('submit',async event=>{
