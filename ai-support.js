@@ -381,8 +381,8 @@ class AiSupport {
     const now=this.s.clock(),clean=String(detail||'').replace(/[\\r\\n]/g,' ').slice(0,180);
     this.s.run('INSERT INTO ai_security_events VALUES (?,?,?,?,?)',randomUUID(),userId,type,clean,now);
     const recent=this.s.all('SELECT event_type,detail FROM ai_security_events WHERE user_id=? AND created>? ORDER BY created DESC LIMIT 30',userId,now-15*60_000);
-    const categories=new Set(recent.map(item=>item.detail));
-    const highConfidence=recent.length>=8&&categories.size>=3;
+    const signalTypes=new Set(recent.map(item=>item.event_type));
+    const highConfidence=recent.length>=8&&signalTypes.size>=3;
     const config=this.adminConfig();
     if(config.autoSuspend&&highConfidence){
       const already=this.s.get("SELECT id FROM ai_security_enforcement WHERE user_id=? AND action='temporary_suspend' AND expires>?",userId,now);
