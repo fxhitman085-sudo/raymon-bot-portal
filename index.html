@@ -434,7 +434,19 @@
           <details id="staff-recovery-panel" class="panel" hidden><summary>Password Reset Approvals</summary><div id="staff-recovery"></div></details>
           <details id="staff-promos-panel" class="panel" hidden><summary>Promo Codes</summary><div id="staff-promos"></div></details>
           <details id="staff-referrals-panel" class="panel" hidden><summary>Referral Leaderboard Prizes</summary><div id="staff-referrals"></div></details>
-          <details id="founder-ai-support-panel" class="panel" hidden><summary>RAYMON AI SUPPORT · Usage and Limits</summary><form id="ai-support-settings-form"><label class="reward-toggle"><input id="ai-support-enabled" type="checkbox"> Enable AI-performed repairs</label><label for="ai-support-daily-limit">Normal-user repairs per day</label><input id="ai-support-daily-limit" type="number" min="0" max="100" step="1" value="2" required><button class="button primary" type="submit">Save AI Support Settings</button></form><h3>Daily user usage</h3><div id="ai-support-user-usage"></div></details><details id="founder-packages-panel" class="panel" hidden><summary>Coin Packages</summary><div id="founder-packages"></div></details>
+          <details id="founder-ai-support-panel" class="panel" hidden><summary>RAYMON AI SUPPORT · Usage and Limits</summary><form id="ai-support-settings-form"><label class="reward-toggle"><input id="ai-support-enabled" type="checkbox"> Enable AI-performed repairs</label><label for="ai-support-daily-limit">Normal-user repairs per day</label><input id="ai-support-daily-limit" type="number" min="0" max="100" step="1" value="2" required><button class="button primary" type="submit">Save AI Support Settings</button></form><h3>Daily user usage</h3><div id="ai-support-user-usage"></div></details>      <details id="founder-ai-admin-panel" class="panel admin-announcements"><summary>RAYMON AI ADMIN · Security and permissions</summary>
+        <p class="small">Assign RAYMON AI a staff permission level. Actions are checked against that level on the server.</p>
+        <form id="ai-admin-settings-form">
+          <label class="reward-toggle"><input id="ai-admin-enabled" type="checkbox"> Enable AI Admin actions</label>
+          <label for="ai-admin-level">Assigned administrator level</label><select id="ai-admin-level"><option value="1">Adm Lvl 1</option><option value="2">Adm Lvl 2</option><option value="3">Adm Lvl 3</option><option value="4">Adm Lvl 4</option><option value="5">Adm Lvl 5</option><option value="6">Adm Lvl 6 · Deputy Chief Admin</option><option value="7">Adm Lvl 7</option></select>
+          <label class="reward-toggle"><input id="ai-security-auto-suspend" type="checkbox"> Enable automatic temporary suspension for high-confidence multi-signal abuse</label>
+          <label for="ai-security-suspend-minutes">Temporary suspension duration (minutes)</label><input id="ai-security-suspend-minutes" type="number" min="5" max="1440" value="30" required>
+          <button class="button primary" type="submit">Save AI Admin Settings</button>
+        </form>
+        <p id="ai-admin-permissions" class="small"></p>
+        <h3>Recent security signals</h3><div id="ai-security-events"></div>
+        <h3>Enforcement history</h3><div id="ai-security-enforcement"></div>
+      </details>\n          <details id="founder-packages-panel" class="panel" hidden><summary>Coin Packages</summary><div id="founder-packages"></div></details>
           <details id="founder-payments-panel" class="panel" hidden><summary>Coin Payments</summary><div id="founder-payments"></div></details>
           <details id="founder-staff-panel" class="panel" hidden><summary>Administrators and Permissions</summary><div id="founder-staff"></div></details>
           <details id="founder-audit-panel" class="panel" hidden><summary>Admin Activity Log</summary><div id="founder-audit"></div></details>

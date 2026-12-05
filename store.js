@@ -428,7 +428,18 @@ class Store {
     return this.get("SELECT * FROM deployments WHERE id=? AND user_id=? AND state<>'cancelled'",id,userId);
   }
   requireActive(userId){
-    const user=this.user(userId);
+    let user=this.user(userId);
+    if(user?.banned){
+      const temporary=this.get("SELECT id,created FROM ai_security_enforcement WHERE user_id=? AND action='temporary_suspend' AND expires<=? ORDER BY created DESC LIMIT 1",userId,this.clock());
+      const laterManualBan=temporary&&this.get("SELECT 1 FROM audit WHERE user_id=? AND action='ban' AND created>? LIMIT 1",userId,temporary.created);
+      if(temporary&&!laterManualBan){
+        this.tx(()=>{
+          this.run('UPDATE users SET banned=0 WHERE id=? AND id NOT IN (SELECT user_id FROM owner)',userId);
+          this.run("UPDATE ai_security_enforcement SET action='expired' WHERE id=?",temporary.id);
+        });
+        user=this.user(userId);
+      }
+    }
     if(!user||user.banned)throw new PortalError(403,BAN_MESSAGE);
     return user;
   }
