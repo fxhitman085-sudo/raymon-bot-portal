@@ -260,6 +260,43 @@
       row.append(grant,reset);host.append(row);
     }
   }
+  const adminPanel=$('founder-ai-admin-panel');
+  async function loadAdminSecurity(){
+    const data=await request('/api/owner/ai-admin');
+    $('ai-admin-enabled').checked=data.admin.enabled;
+    $('ai-admin-level').value=String(data.admin.level);
+    $('ai-security-auto-suspend').checked=data.admin.autoSuspend;
+    $('ai-security-suspend-minutes').value=data.admin.suspendMinutes;
+    $('ai-admin-permissions').textContent='Effective permissions: '+(data.admin.permissions.length?data.admin.permissions.join(', '):'No permissions are assigned to this level yet.');
+    const events=$('ai-security-events');events.replaceChildren();
+    for(const item of data.security.events){
+      const row=node('article',undefined,'v3-record');
+      row.append(node('strong',item.name+' · '+item.email),node('p',item.event_type+' · '+item.detail+' · '+new Date(item.created).toLocaleString()));
+      events.append(row);
+    }
+    if(!data.security.events.length)events.append(node('p','No security signals recorded.','muted'));
+    const enforcement=$('ai-security-enforcement');enforcement.replaceChildren();
+    for(const item of data.security.enforcement){
+      const row=node('article',undefined,'v3-record');
+      row.append(node('strong',item.name+' · '+item.email),node('p',item.action+' · '+item.reason+' · '+new Date(item.created).toLocaleString()));
+      if(item.action==='temporary_suspend'){
+        const restore=node('button','Restore account','button subtle');restore.type='button';
+        restore.addEventListener('click',async()=>{await request('/api/owner/ai-admin',{action:'restore',userId:item.user_id});await loadAdminSecurity();});
+        row.append(restore);
+      }
+      enforcement.append(row);
+    }
+    if(!data.security.enforcement.length)enforcement.append(node('p','No automatic enforcement actions.','muted'));
+  }
+  if(adminPanel)adminPanel.addEventListener('toggle',()=>{if(adminPanel.open)loadAdminSecurity().catch(error=>note(error.message,true));});
+  $('ai-admin-settings-form')?.addEventListener('submit',async event=>{
+    event.preventDefault();const button=event.submitter;button.disabled=true;
+    try{
+      await request('/api/owner/ai-admin',{enabled:$('ai-admin-enabled').checked,level:Number($('ai-admin-level').value),
+        autoSuspend:$('ai-security-auto-suspend').checked,suspendMinutes:Number($('ai-security-suspend-minutes').value)});
+      await loadAdminSecurity();note('AI Admin settings saved.');
+    }catch(error){note(error.message,true);}finally{button.disabled=false;}
+  });
   $('ai-support-settings-form')?.addEventListener('submit',async event=>{
     event.preventDefault();const button=event.submitter;button.disabled=true;
     try{
