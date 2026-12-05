@@ -339,12 +339,12 @@ async function prepareRuntimeBot(){
   let source=await fs.readFile(file,'utf8');
   const original="const {makeWASocket,useMultiFileAuthState,DisconnectReason,jidNormalizedUser,Browsers,fetchLatestWaWebVersion}=require('@whiskeysockets/baileys');";
   const replacement="const {makeWASocket,useMultiFileAuthState,DisconnectReason,jidNormalizedUser,Browsers}=require('@whiskeysockets/baileys');\nconst fetchLatestWaWebVersion=globalThis.__raymonFetchLatestWaWebVersion||require('@whiskeysockets/baileys').fetchLatestWaWebVersion;";
-  if(source.includes(original)){
-    source=source.replace(original,replacement);
-    await fs.writeFile(file,source,{mode:0o600});
-  }else if(!source.includes('globalThis.__raymonFetchLatestWaWebVersion')){
-    throw new Error('Could not safely install the shared WhatsApp Web version lookup.');
-  }
+  if(source.includes(original))source=source.replace(original,replacement);
+  else if(!source.includes('globalThis.__raymonFetchLatestWaWebVersion'))throw new Error('Could not safely install the shared WhatsApp Web version lookup.');
+  const reconnectOriginal='this.scheduleReconnect(code===DisconnectReason.restartRequired?250:undefined);return;';
+  const reconnectPatched='this.scheduleReconnect(code===DisconnectReason.restartRequired?250:code===405?60_000+Math.floor(Math.random()*30_000):undefined);return;';
+  if(source.includes(reconnectOriginal))source=source.replace(reconnectOriginal,reconnectPatched);
+  await fs.writeFile(file,source,{mode:0o600});
   runtimeVersionPatchReady=true;
 }
 async function createRuntimeBot({dir,authDir,phone,id}){
@@ -424,11 +424,12 @@ async function createRuntimeBot({dir,authDir,phone,id}){
   commandMap.set('vv',{...(vvCmd||{name:'vv',description:'Save quoted media to your DM',usage:'.vv',category:'Tools'}),name:'vv',execute:(ctx,args)=>forwardAvailableMedia(ctx,args)});
   const db=await new Database(path.join(dir,'raymon.sqlite')).init();
   // The web deployment begins in private mode and never receives host-wide commands.
-  if(!db.get('release.public-status-v1',false)){
+  if(!db.get('release.portal-status-default-v1',false)){
     db.set('statusReact',true);
     db.set('statusView',true);
-    db.set('release.public-status-v1',true);
+    db.set('release.portal-status-default-v1',true);
   }
+  if(!db.get('release.public-status-v1',false))db.set('release.public-status-v1',true);
   const bot=new RaymonBot({...config,ownerNumber:phone.slice(1),pairingNumber:phone.slice(1),
     get prefix(){return db.get('prefix',config.prefix);},
     dataDir:dir,authDir,tempDir:path.join(dir,'tmp'),sessionLabel:'portal-'+id.slice(0,8),maxMediaBytes:16*1024*1024},db);
