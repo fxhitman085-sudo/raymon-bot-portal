@@ -301,39 +301,62 @@ class AiSupport {
     this.s.v3.permit(founderId,'founder');
     const config=this.adminConfig();
     if(!config.enabled)this.fail(403,'AI Admin is disabled by the Founder.');
-    const permissionByAction={grant:'coins.adjust',remove:'coins.adjust',suspend:'users.moderate',ban:'users.moderate',unban:'users.moderate',pause:'deployments.manage'};
     if(tool==='lookup_user'){
+      if(!config.permissions.includes('users.view'))this.fail(403,'The assigned AI Admin level cannot view user accounts.');
       const email=typeof args.email==='string'?args.email.trim().toLowerCase():'';
-    const matches=this.s.all(`SELECT u.id,u.email,EXISTS(SELECT 1 FROM owner o WHERE o.user_id=u.id) AS is_owner,p.closed_at
-      FROM users u LEFT JOIN portal_profiles p ON p.user_id=u.id WHERE lower(u.email)=? LIMIT 2`,email);
+      if(!email||email.length>254||!email.includes('@'))this.fail(400,'Provide an exact account email address.');
+      return this.s.all(`SELECT u.id,u.name,u.email,u.coins,
+        CASE WHEN u.banned=1 THEN 'suspended' WHEN p.closed_at IS NOT NULL THEN 'closed' ELSE 'active' END AS status,
+        EXISTS(SELECT 1 FROM owner o WHERE o.user_id=u.id) AS protected,
+        (SELECT level FROM v3_admins a WHERE a.user_id=u.id) AS admin_level
+        FROM users u LEFT JOIN portal_profiles p ON p.user_id=u.id WHERE lower(u.email)=? LIMIT 2`,email)
+        .map(row=>({id:row.id,name:row.name,email:row.email,coins:row.coins,status:row.status,
+          protected:!!row.protected,adminLevel:row.admin_level||null}));
+    }
+    if(tool!=='account_action')this.fail(400,'Unknown AI Admin tool.');
+    const permissionByAction={grant:'coins.adjust',remove:'coins.adjust',suspend:'users.moderate',
+      ban:'users.moderate',unban:'users.moderate',pause:'deployments.manage'};
+    const action=args.action,permission=permissionByAction[action];
+    if(!permission||!config.permissions.includes(permission))this.fail(403,'The assigned AI Admin level does not include this action.');
+    const email=typeof args.email==='string'?args.email.trim().toLowerCase():'';
+    const matches=this.s.all(`SELECT u.id,u.name,u.email,EXISTS(SELECT 1 FROM owner o WHERE o.user_id=u.id) AS is_owner,
+      p.closed_at FROM users u LEFT JOIN portal_profiles p ON p.user_id=u.id WHERE lower(u.email)=? LIMIT 2`,email);
     if(matches.length!==1)this.fail(matches.length?409:404,'An exact, unique account email match is required.');
     const target=matches[0];
     if(target.is_owner||target.closed_at)this.fail(403,'Founder and closed accounts are protected.');
-    const reason=typeof args.reason==='string'?args.reason.trim().slice(0,180):'AI Admin action';
+    const reason=typeof args.reason==='string'?args.reason.trim().slice(0,180):'';
     if(!reason)this.fail(400,'A reason is required.');
-    const amount=Number(args.amount);
+    const amount=Number(args.amount),durationMinutes=Number(args.durationMinutes||30);
     if(['grant','remove'].includes(action)&&(!Number.isSafeInteger(amount)||amount<1||amount>100000))
       this.fail(400,'Coin adjustment must be a whole amount from 1 to 100,000.');
+    if(action==='suspend'&&(!Number.isInteger(durationMinutes)||durationMinutes<5||durationMinutes>1440))
+      this.fail(400,'Temporary suspension must be 5 to 1,440 minutes.');
     const confirmationId=typeof args.confirmationId==='string'?args.confirmationId:'';
     if(!confirmationId){
       const id=randomUUID(),now=this.s.clock();
       this.s.run('INSERT INTO ai_admin_pending_actions(id,founder_id,target_id,action,amount,reason,created,expires) VALUES(?,?,?,?,?,?,?,?)',
         id,founderId,target.id,action,['grant','remove'].includes(action)?amount:action==='suspend'?durationMinutes:0,reason,now,now+5*60_000);
-      return {needsConfirmation:true,confirmationId:id,action,target:{email:target.email,name:target.name||null},
-        summary:'Confirmation required. Ask the Founder to explicitly confirm this exact action within five minutes.'};
+      return {needsConfirmation:true,confirmationId:id,action,target:{email:target.email,name:target.name},
+        summary:'Confirmation required. Ask the Founder to send the exact word confirm in a separate message within five minutes.'};
     }
-    if(!/^\\s*confirm\\s*$/i.test(String(confirmationText||'')))this.fail(403,'The Founder must send the exact word confirm as a separate message before this action can run.');
+    if(!/^\\s*confirm\\s*$/i.test(String(confirmationText||'')))
+      this.fail(403,'The Founder must send the exact word confirm as a separate message before this action can run.');
     const pending=this.s.get('SELECT * FROM ai_admin_pending_actions WHERE id=? AND founder_id=? AND target_id=? AND action=? AND used=0 AND expires>?',
       confirmationId,founderId,target.id,action,this.s.clock());
-    if(!pending||pending.reason!==reason||pending.amount!==(['grant','remove'].includes(action)?amount:action==='suspend'?durationMinutes:0))
+    const expectedAmount=['grant','remove'].includes(action)?amount:action==='suspend'?durationMinutes:0;
+    if(!pending||pending.reason!==reason||pending.amount!==expectedAmount)
       this.fail(409,'The confirmation is missing, expired, or does not match this exact action. Ask the Founder to request it again.');
-    const actionData={action,reason};
-    if(['grant','remove'].includes(action))actionData.amount=amount;
     this.s.tx(()=>{
-      this.s.admin(founderId,target.id,actionData);
+      if(action==='suspend'){
+        const now=this.s.clock(),expires=now+durationMinutes*60_000;
+        this.s.run('UPDATE users SET banned=1 WHERE id=? AND id NOT IN (SELECT user_id FROM owner)',target.id);
+        this.s.run('DELETE FROM sessions WHERE user_id=?',target.id);
+        this.s.run('INSERT INTO ai_security_enforcement VALUES (?,?,?,?,?,?,?)',randomUUID(),target.id,'temporary_suspend',reason,expires,now,'RAYMON AI ADMIN');
+      }else this.s.admin(founderId,target.id,{action,reason,...(['grant','remove'].includes(action)?{amount}:{})});
       this.s.run('UPDATE ai_admin_pending_actions SET used=1 WHERE id=?',confirmationId);
       this.s.run('INSERT INTO ai_admin_audit VALUES (?,?,?,?,?,?)',randomUUID(),founderId,target.id,action,
-        JSON.stringify({reason,amount:Number.isSafeInteger(amount)?amount:null,assignedLevel:config.level,durationMinutes:action==='suspend'?durationMinutes:null,confirmationId}),this.s.clock());
+        JSON.stringify({reason,amount:Number.isSafeInteger(amount)?amount:null,assignedLevel:config.level,
+          durationMinutes:action==='suspend'?durationMinutes:null,confirmationId}),this.s.clock());
     });
     return {ok:true,action,target:{id:target.id,email:target.email},message:'The portal confirmed the action.'};
   }
