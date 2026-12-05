@@ -339,7 +339,7 @@ class AiSupport {
       return {needsConfirmation:true,confirmationId:id,action,target:{email:target.email,name:target.name},
         summary:'Confirmation required. Ask the Founder to send the exact word confirm in a separate message within five minutes.'};
     }
-    if(!/^\\s*confirm\\s*$/i.test(String(confirmationText||'')))
+    if(!/^\s*confirm\s*$/i.test(String(confirmationText||'')))
       this.fail(403,'The Founder must send the exact word confirm as a separate message before this action can run.');
     const pending=this.s.get('SELECT * FROM ai_admin_pending_actions WHERE id=? AND founder_id=? AND target_id=? AND action=? AND used=0 AND expires>?',
       confirmationId,founderId,target.id,action,this.s.clock());
