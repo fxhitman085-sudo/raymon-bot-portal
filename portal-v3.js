@@ -8,7 +8,7 @@ const PERMISSIONS={
   'tickets.assign':'Assign tickets',
   'tickets.close':'Close tickets',
   'users.view':'Search user accounts',
-  'users.moderate':'Ban or unban regular users',
+  'users.moderate':'Moderate, suspend and reset regular user accounts',
   'coins.view':'View user balances and coin history',
   'coins.adjust':'Adjust regular user balances',
   'deployments.view':'View deployments',
