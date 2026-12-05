@@ -289,7 +289,7 @@ class AiSupport {
     const action=args.action,permission=permissionByAction[action];
     if(!permission||!config.permissions.includes(permission))this.fail(403,'The assigned AI Admin level does not include this action.');
     const email=typeof args.email==='string'?args.email.trim().toLowerCase():'';
-    const matches=this.s.all(`SELECT u.id,u.email,u.is_owner,p.closed_at FROM users u
+    const matches=this.s.all(`SELECT u.id,u.email,EXISTS(SELECT 1 FROM owner o WHERE o.user_id=u.id) AS is_owner,p.closed_at FROM users u
       LEFT JOIN portal_profiles p ON p.user_id=u.id WHERE lower(u.email)=? LIMIT 2`,email);
     if(matches.length!==1)this.fail(matches.length?409:404,'An exact, unique account email match is required.');
     const target=matches[0];
@@ -336,7 +336,7 @@ class AiSupport {
     if(!latest)this.fail(404,'No automated suspension record was found.');
     this.s.tx(()=>{
       this.s.run('UPDATE users SET banned=0 WHERE id=? AND id NOT IN (SELECT user_id FROM owner)',targetId);
-      this.s.run('UPDATE ai_security_enforcement SET action='restored' WHERE id=?',latest.id);
+      this.s.run("UPDATE ai_security_enforcement SET action='restored' WHERE id=?",latest.id);
       this.s.v3.audit(userId,'ai.security.restore',targetId,'Founder restored an automatically suspended account');
     });
     return {ok:true};
