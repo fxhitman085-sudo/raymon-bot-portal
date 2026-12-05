@@ -229,7 +229,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         entry={count:0,until:now+15*60_000};attempts.set(key,entry);
       }
       if(entry.count>=limit){
-        const account=store.user(email);
+        const account=store.user(email)||store.get('SELECT id,is_owner FROM users WHERE lower(email)=?',String(email).toLowerCase());
         if(account&&!account.is_owner)store.aiSupport.recordSecuritySignal(account.id,'rate_limit',action);
         throw new PortalError(429,'Too many attempts. Try again in a few minutes.');
       }
@@ -242,7 +242,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
     try{return await digest(password,salt);}finally{running--;}
   }
   function finishAuth(res,session,user,status,remember=true){
-    if(user.banned)throw new PortalError(403,BAN_MESSAGE);
+    user=store.requireActive(user.id);
     const token=random();
     store.logout(session);
     store.putSession(user.id,token);
