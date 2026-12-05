@@ -50,7 +50,7 @@ class AiSupport {
         id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),action TEXT NOT NULL,
         reason TEXT NOT NULL,expires INTEGER,created INTEGER NOT NULL,actor TEXT NOT NULL
       );
-      CREATE TABLE IF NOT EXISTS ai_admin_audit (
+      CREATE TABLE IF NOT EXISTS ai_admin_pending_actions (\n        id TEXT PRIMARY KEY,founder_id TEXT NOT NULL REFERENCES users(id),target_id TEXT NOT NULL REFERENCES users(id),\n        action TEXT NOT NULL,amount INTEGER NOT NULL,reason TEXT NOT NULL,created INTEGER NOT NULL,expires INTEGER NOT NULL,used INTEGER NOT NULL DEFAULT 0\n      );\n      CREATE TABLE IF NOT EXISTS ai_admin_audit (
         id TEXT PRIMARY KEY,founder_id TEXT NOT NULL,target_id TEXT NOT NULL,action TEXT NOT NULL,
         detail TEXT NOT NULL,created INTEGER NOT NULL
       );
@@ -180,7 +180,7 @@ class AiSupport {
     try{
       const messages=[{role:'system',content:systemPrompt},...history.map(item=>({role:item.role,content:item.content}))];
       const adminEnabled=context.account.role==='Founder'&&this.adminConfig().enabled;
-      const adminTools=[{type:'function',function:{name:'lookup_user',description:'Find a portal account by exact email only.',parameters:{type:'object',properties:{email:{type:'string'}},required:['email'],additionalProperties:false}}},{type:'function',function:{name:'account_action',description:'Execute one permission-checked account action. The Founder must explicitly confirm the exact target and action in the conversation first.',parameters:{type:'object',properties:{email:{type:'string'},action:{type:'string',enum:['grant','remove','ban','unban','pause']},amount:{type:'integer',minimum:1,maximum:100000},reason:{type:'string',maxLength:180}},required:['email','action','reason'],additionalProperties:false}}}];
+      const adminTools=[{type:'function',function:{name:'lookup_user',description:'Find a portal account by exact email only.',parameters:{type:'object',properties:{email:{type:'string'}},required:['email'],additionalProperties:false}}},{type:'function',function:{name:'account_action',description:'Execute one permission-checked account action. The Founder must explicitly confirm the exact target and action in the conversation first.',parameters:{type:'object',properties:{email:{type:'string'},action:{type:'string',enum:['grant','remove','ban','unban','pause']},amount:{type:'integer',minimum:1,maximum:100000},reason:{type:'string',maxLength:180},confirmationId:{type:'string'}},required:['email','action','reason'],additionalProperties:false}}}];
 
       const model=process.env.GROQ_MODEL||'openai/gpt-oss-120b';
       let response,payload;
@@ -278,30 +278,36 @@ class AiSupport {
     const permissionByAction={grant:'coins.adjust',remove:'coins.adjust',ban:'users.moderate',unban:'users.moderate',pause:'deployments.manage'};
     if(tool==='lookup_user'){
       const email=typeof args.email==='string'?args.email.trim().toLowerCase():'';
-      if(!email||email.length>254||!email.includes('@'))this.fail(400,'Provide an exact account email address.');
-      const rows=this.s.all(`SELECT u.id,u.name,u.email,u.coins,u.banned,p.closed_at,
-        EXISTS(SELECT 1 FROM owner WHERE user_id=u.id) AS founder,
-        (SELECT level FROM v3_admins WHERE user_id=u.id) AS admin_level
-        FROM users u LEFT JOIN portal_profiles p ON p.user_id=u.id WHERE lower(u.email)=? LIMIT 2`,email);
-      return rows.map(({id,name,email,coins,banned,closed_at,founder,admin_level})=>({id,name,email,coins,status:closed_at?'closed':banned?'banned':'active',founder:!!founder,adminLevel:admin_level||null}));
-    }
-    if(tool!=='account_action')this.fail(400,'Unknown AI Admin tool.');
-    const action=args.action,permission=permissionByAction[action];
-    if(!permission||!config.permissions.includes(permission))this.fail(403,'The assigned AI Admin level does not include this action.');
-    const email=typeof args.email==='string'?args.email.trim().toLowerCase():'';
-    const matches=this.s.all(`SELECT u.id,u.email,EXISTS(SELECT 1 FROM owner o WHERE o.user_id=u.id) AS is_owner,p.closed_at FROM users u
-      LEFT JOIN portal_profiles p ON p.user_id=u.id WHERE lower(u.email)=? LIMIT 2`,email);
+    const matches=this.s.all(`SELECT u.id,u.email,EXISTS(SELECT 1 FROM owner o WHERE o.user_id=u.id) AS is_owner,p.closed_at
+      FROM users u LEFT JOIN portal_profiles p ON p.user_id=u.id WHERE lower(u.email)=? LIMIT 2`,email);
     if(matches.length!==1)this.fail(matches.length?409:404,'An exact, unique account email match is required.');
     const target=matches[0];
     if(target.is_owner||target.closed_at)this.fail(403,'Founder and closed accounts are protected.');
     const reason=typeof args.reason==='string'?args.reason.trim().slice(0,180):'AI Admin action';
     if(!reason)this.fail(400,'A reason is required.');
     const amount=Number(args.amount);
+    if(['grant','remove'].includes(action)&&(!Number.isSafeInteger(amount)||amount<1||amount>100000))
+      this.fail(400,'Coin adjustment must be a whole amount from 1 to 100,000.');
+    const confirmationId=typeof args.confirmationId==='string'?args.confirmationId:'';
+    if(!confirmationId){
+      const id=randomUUID(),now=this.s.clock();
+      this.s.run('INSERT INTO ai_admin_pending_actions(id,founder_id,target_id,action,amount,reason,created,expires) VALUES(?,?,?,?,?,?,?,?)',
+        id,founderId,target.id,action,['grant','remove'].includes(action)?amount:0,reason,now,now+5*60_000);
+      return {needsConfirmation:true,confirmationId:id,action,target:{email:target.email,name:target.name||null},
+        summary:'Confirmation required. Ask the Founder to explicitly confirm this exact action within five minutes.'};
+    }
+    const pending=this.s.get('SELECT * FROM ai_admin_pending_actions WHERE id=? AND founder_id=? AND target_id=? AND action=? AND used=0 AND expires>?',
+      confirmationId,founderId,target.id,action,this.s.clock());
+    if(!pending||pending.reason!==reason||pending.amount!==(['grant','remove'].includes(action)?amount:0))
+      this.fail(409,'The confirmation is missing, expired, or does not match this exact action. Ask the Founder to request it again.');
     const actionData={action,reason};
     if(['grant','remove'].includes(action))actionData.amount=amount;
-    this.s.admin(founderId,target.id,actionData);
-    this.s.run('INSERT INTO ai_admin_audit VALUES (?,?,?,?,?,?)',randomUUID(),founderId,target.id,action,
-      JSON.stringify({reason,amount:Number.isSafeInteger(amount)?amount:null,assignedLevel:config.level}),this.s.clock());
+    this.s.tx(()=>{
+      this.s.admin(founderId,target.id,actionData);
+      this.s.run('UPDATE ai_admin_pending_actions SET used=1 WHERE id=?',confirmationId);
+      this.s.run('INSERT INTO ai_admin_audit VALUES (?,?,?,?,?,?)',randomUUID(),founderId,target.id,action,
+        JSON.stringify({reason,amount:Number.isSafeInteger(amount)?amount:null,assignedLevel:config.level,confirmationId}),this.s.clock());
+    });
     return {ok:true,action,target:{id:target.id,email:target.email},message:'The portal confirmed the action.'};
   }
   recordSecuritySignal(userId,type,detail=''){
@@ -311,7 +317,7 @@ class AiSupport {
     const now=this.s.clock(),clean=String(detail||'').replace(/[\\r\\n]/g,' ').slice(0,180);
     this.s.run('INSERT INTO ai_security_events VALUES (?,?,?,?,?)',randomUUID(),userId,type,clean,now);
     const recent=this.s.all('SELECT event_type FROM ai_security_events WHERE user_id=? AND created>? ORDER BY created DESC LIMIT 30',userId,now-15*60_000);
-    const categories=new Set(recent.map(item=>item.event_type));
+    const categories=new Set(recent.map(item=>item.detail));
     const highConfidence=recent.length>=8&&categories.size>=3;
     const config=this.adminConfig();
     if(config.autoSuspend&&highConfidence){
