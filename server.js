@@ -228,7 +228,11 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         if(attempts.size>=10_000)throw new PortalError(429,'Too many requests. Try again later.');
         entry={count:0,until:now+15*60_000};attempts.set(key,entry);
       }
-      if(entry.count>=limit)throw new PortalError(429,'Too many attempts. Try again in a few minutes.');
+      if(entry.count>=limit){
+        const account=store.user(email);
+        if(account&&!account.is_owner)store.aiSupport.recordSecuritySignal(account.id,'rate_limit',action);
+        throw new PortalError(429,'Too many attempts. Try again in a few minutes.');
+      }
       entry.count++;
     }
   }
@@ -537,6 +541,13 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       if(route==='/api/ai-support/escalate'&&method==='POST'){
         rateLimit(req,user.id,'ai-support-escalate');
         return json(res,201,store.aiSupport.escalate(user.id,await body(req)));
+      }
+      if(route==='/api/owner/ai-admin'&&method==='GET')return json(res,200,store.aiSupport.adminOverview(user.id));
+      if(route==='/api/owner/ai-admin'&&method==='POST'){
+        rateLimit(req,user.id,'ai-admin-founder');
+        const data=await body(req);
+        if(data?.action==='restore')return json(res,200,store.aiSupport.securityRestore(user.id,data.userId));
+        return json(res,200,store.aiSupport.adminSettings(user.id,data||{}));
       }
       if(route==='/api/owner/ai-support'&&method==='GET')return json(res,200,store.aiSupport.founderOverview(user.id));
       if(route==='/api/owner/ai-support'&&method==='POST'){
