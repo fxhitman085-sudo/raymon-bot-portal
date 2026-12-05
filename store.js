@@ -430,8 +430,9 @@ class Store {
   requireActive(userId){
     let user=this.user(userId);
     if(user?.banned){
-      const temporary=this.get("SELECT id FROM ai_security_enforcement WHERE user_id=? AND action='temporary_suspend' AND expires<=? ORDER BY created DESC LIMIT 1",userId,this.clock());
-      if(temporary){
+      const temporary=this.get("SELECT id,created FROM ai_security_enforcement WHERE user_id=? AND action='temporary_suspend' AND expires<=? ORDER BY created DESC LIMIT 1",userId,this.clock());
+      const laterManualBan=temporary&&this.get("SELECT 1 FROM audit WHERE user_id=? AND action='ban' AND created>? LIMIT 1",userId,temporary.created);
+      if(temporary&&!laterManualBan){
         this.tx(()=>{
           this.run('UPDATE users SET banned=0 WHERE id=? AND id NOT IN (SELECT user_id FROM owner)',userId);
           this.run("UPDATE ai_security_enforcement SET action='expired' WHERE id=?",temporary.id);
