@@ -126,7 +126,6 @@ class AiSupport {
     this.s.requireActive(userId);
     const text=typeof data.text==='string'?data.text.trim():'';
     if(!text||text.length>4000)this.fail(400,'Write a message of up to 4,000 characters.');
-    if(!process.env.GROQ_API_KEY)this.fail(503,'RAYMON AI SUPPORT is not connected yet. Please open a support ticket while the Founder configures Groq.');
     let conversationId=typeof data.conversationId==='string'?data.conversationId:'';
     let botId=typeof data.botId==='string'?data.botId:null;
     if(botId&&!this.s.get('SELECT id FROM deployments WHERE id=? AND user_id=?',botId,userId))this.fail(404,'That bot was not found in your account.');
@@ -182,12 +181,13 @@ class AiSupport {
     if(adminEnabled&&/^confirm$/i.test(text)){
       const confirmed=this.confirmPendingAction(userId,text);
       if(confirmed){
-        answer=confirmed.message;
-        this.s.run('INSERT INTO ai_support_messages VALUES (?,?,?,?,?)',randomUUID(),conversationId,'assistant',answer,this.s.clock());
+        const confirmationAnswer=confirmed.message;
+        this.s.run('INSERT INTO ai_support_messages VALUES (?,?,?,?,?)',randomUUID(),conversationId,'assistant',confirmationAnswer,this.s.clock());
         this.s.run('UPDATE ai_support_conversations SET updated=? WHERE id=?',this.s.clock(),conversationId);
-        return {conversationId,answer,usage:this.usage(userId)};
+        return {conversationId,answer:confirmationAnswer,usage:this.usage(userId)};
       }
     }
+    if(!process.env.GROQ_API_KEY)this.fail(503,'RAYMON AI SUPPORT is not connected yet. Please open a support ticket while the Founder configures Groq.');
     let answer;
     try{
       const messages=[{role:'system',content:systemPrompt},...history.map(item=>({role:item.role,content:item.content}))];
