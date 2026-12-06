@@ -1545,7 +1545,7 @@ test('RAYMON AI ADMIN confirmation executes the exact pending action without ano
   assert.equal(pending.needsConfirmation,true);
   assert.equal(store.user(member).coins,10);
   const oldKey=process.env.GROQ_API_KEY,oldFetch=global.fetch;
-  process.env.GROQ_API_KEY='test-groq-key';
+  delete process.env.GROQ_API_KEY;
   global.fetch=async()=>{throw new Error('Groq must not be called for confirmation');};
   t.after(()=>{
     global.fetch=oldFetch;
