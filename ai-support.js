@@ -176,10 +176,21 @@ class AiSupport {
       'If a fact is absent, say you cannot verify it rather than guessing. If unresolved, offer escalation to an administrator and summarize what was checked.',
       'ACCOUNT CONTEXT (live, read-only): '+JSON.stringify(context)
     ].join('\\n\\n');
+    const adminEnabled=context.account.role==='Founder'&&this.adminConfig().enabled;
+    // A one-word Founder confirmation is a deterministic server action. Do not ask
+    // the language model to reconstruct a pending action or depend on Groq availability.
+    if(adminEnabled&&/^confirm$/i.test(text)){
+      const confirmed=this.confirmPendingAction(userId,text);
+      if(confirmed){
+        answer=confirmed.message;
+        this.s.run('INSERT INTO ai_support_messages VALUES (?,?,?,?,?)',randomUUID(),conversationId,'assistant',answer,this.s.clock());
+        this.s.run('UPDATE ai_support_conversations SET updated=? WHERE id=?',this.s.clock(),conversationId);
+        return {conversationId,answer,usage:this.usage(userId)};
+      }
+    }
     let answer;
     try{
       const messages=[{role:'system',content:systemPrompt},...history.map(item=>({role:item.role,content:item.content}))];
-      const adminEnabled=context.account.role==='Founder'&&this.adminConfig().enabled;
       const adminTools=[{type:'function',function:{name:'lookup_user',description:'Find portal accounts by exact email address or exact display name.',parameters:{type:'object',properties:{emailOrName:{type:'string'}},required:['emailOrName'],additionalProperties:false}}},{type:'function',function:{name:'account_action',description:'Execute one permission-checked account action. The Founder must explicitly confirm the exact target and action in the conversation first.',parameters:{type:'object',properties:{emailOrName:{type:'string'},action:{type:'string',enum:['grant','remove','suspend','ban','unban','pause']},amount:{type:'integer',minimum:1,maximum:100000},reason:{type:'string',maxLength:180},durationMinutes:{type:'integer',minimum:5,maximum:1440},confirmationId:{type:'string'}},required:['emailOrName','action','reason'],additionalProperties:false}}}];
 
       const model=process.env.GROQ_MODEL||'openai/gpt-oss-120b';
@@ -272,6 +283,36 @@ class AiSupport {
     this.s.run('INSERT INTO ai_support_messages VALUES (?,?,?,?,?)',randomUUID(),conversationId,'assistant',answer,this.s.clock());
     this.s.run('UPDATE ai_support_conversations SET updated=? WHERE id=?',this.s.clock(),conversationId);
     return {conversationId,answer,usage:this.usage(userId)};
+  }
+  confirmPendingAction(founderId,confirmationText){
+    if(!/^\\s*confirm\\s*$/i.test(String(confirmationText||'')))return null;
+    try{
+      this.s.v3.permit(founderId,'founder');
+      if(!this.adminConfig().enabled)return {message:'AI Admin is currently disabled. No account change was made.'};
+      const pending=this.s.all(`SELECT p.*,u.name,u.email FROM ai_admin_pending_actions p
+        JOIN users u ON u.id=p.target_id
+        WHERE p.founder_id=? AND p.used=0 AND p.expires>? ORDER BY p.created DESC LIMIT 2`,
+        founderId,this.s.clock());
+      if(!pending.length)return null;
+      if(pending.length!==1)return {message:'There is more than one pending AI Admin action. No change was made. Please request the action again and confirm one at a time.'};
+      const item=pending[0];
+      const args={
+        emailOrName:item.email,action:item.action,amount:item.amount,reason:item.reason,
+        durationMinutes:item.action==='suspend'?item.amount:30,confirmationId:item.id
+      };
+      const result=this.executeAdminTool(founderId,'account_action',args,confirmationText);
+      if(!result?.ok)return {message:result?.error||'The action was not completed. No change was made.'};
+      const amount=['grant','remove'].includes(item.action)?item.amount:null;
+      const detail=item.action==='remove'?' '+amount+' coins were removed from the account.':
+        item.action==='grant'?' '+amount+' coins were added to the account.':
+        item.action==='suspend'?' The account was temporarily suspended.':
+        item.action==='ban'?' The account was banned.':
+        item.action==='unban'?' The account ban was lifted.':
+        item.action==='pause'?' The account bot was paused.':' The requested account action was completed.';
+      return {message:'Confirmed. '+item.name+' ('+item.email+') was updated successfully.'+detail};
+    }catch(error){
+      return {message:error?.status?error.message:'The action could not be completed. No account change was made.'};
+    }
   }
   adminConfig(){
     const row=this.s.get('SELECT enabled,level,auto_suspend,suspend_minutes FROM ai_admin_config WHERE singleton=1');
