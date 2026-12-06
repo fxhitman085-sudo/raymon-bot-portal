@@ -285,7 +285,7 @@ class AiSupport {
     return {conversationId,answer,usage:this.usage(userId)};
   }
   confirmPendingAction(founderId,confirmationText){
-    if(!/^\\s*confirm\\s*$/i.test(String(confirmationText||'')))return null;
+    if(!/^confirm$/i.test(String(confirmationText||'')))return null;
     try{
       this.s.v3.permit(founderId,'founder');
       if(!this.adminConfig().enabled)return {message:'AI Admin is currently disabled. No account change was made.'};
