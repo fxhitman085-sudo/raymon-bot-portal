@@ -1534,3 +1534,42 @@ test('AI support client and server use the authenticated SSE endpoint',async()=>
   assert.ok(server.includes("'text/event-stream; charset=utf-8'"));
   assert.ok(server.includes("store.aiSupport.message(user.id,data,delta=>"));
 });
+
+test('RAYMON AI ADMIN confirmation executes the exact pending action without another Groq request',async t=>{
+  const {store,owner,member}=fixture(t);
+  store.v3.setPermissions(owner,{level:7,permissions:['users.view','coins.adjust']});
+  store.aiSupport.adminSettings(owner,{enabled:true,level:7,autoSuspend:false,suspendMinutes:30});
+  const pending=store.aiSupport.executeAdminTool(owner,'account_action',{
+    emailOrName:memberEmail,action:'remove',amount:10,reason:'Founder approved test deduction'
+  });
+  assert.equal(pending.needsConfirmation,true);
+  assert.equal(store.user(member).coins,10);
+  const oldKey=process.env.GROQ_API_KEY,oldFetch=global.fetch;
+  process.env.GROQ_API_KEY='test-groq-key';
+  global.fetch=async()=>{throw new Error('Groq must not be called for confirmation');};
+  t.after(()=>{
+    global.fetch=oldFetch;
+    if(oldKey===undefined)delete process.env.GROQ_API_KEY;else process.env.GROQ_API_KEY=oldKey;
+  });
+  const result=await store.aiSupport.message(owner,{text:'Confirm'});
+  assert.match(result.answer,/Confirmed/);
+  assert.match(result.answer,/10 coins were removed/);
+  assert.equal(store.user(member).coins,0);
+  assert.equal(store.get('SELECT used FROM ai_admin_pending_actions WHERE id=?',pending.confirmationId).used,1);
+  assert.equal(store.get("SELECT count(*) AS n FROM ai_admin_audit WHERE action='remove'").n,1);
+});
+
+test('RAYMON AI ADMIN refuses ambiguous pending confirmations without changing any account',t=>{
+  const {store,owner,member}=fixture(t);
+  const other=store.register({email:'second-target@example.com',name:'Second Target',digest:'test'}).id;
+  store.v3.setPermissions(owner,{level:7,permissions:['users.view','coins.adjust']});
+  store.aiSupport.adminSettings(owner,{enabled:true,level:7,autoSuspend:false,suspendMinutes:30});
+  store.aiSupport.executeAdminTool(owner,'account_action',{emailOrName:memberEmail,action:'remove',amount:3,reason:'First approved request'});
+  store.aiSupport.executeAdminTool(owner,'account_action',{emailOrName:'second-target@example.com',action:'grant',amount:4,reason:'Second approved request'});
+  const result=store.aiSupport.confirmPendingAction(owner,'Confirm');
+  assert.match(result.message,/more than one pending/);
+  assert.equal(store.user(member).coins,10);
+  assert.equal(store.user(other).coins,10);
+  assert.equal(store.get('SELECT count(*) AS n FROM ai_admin_pending_actions WHERE used=1').n,0);
+});
+
