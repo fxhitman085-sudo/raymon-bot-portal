@@ -178,14 +178,15 @@ class AiSupport {
     const adminEnabled=context.account.role==='Founder'&&this.adminConfig().enabled;
     // A one-word Founder confirmation is a deterministic server action. Do not ask
     // the language model to reconstruct a pending action or depend on Groq availability.
-    if(adminEnabled&&/^confirm$/i.test(text)){
-      const confirmed=this.confirmPendingAction(userId,text);
-      if(confirmed){
-        const confirmationAnswer=confirmed.message;
-        this.s.run('INSERT INTO ai_support_messages VALUES (?,?,?,?,?)',randomUUID(),conversationId,'assistant',confirmationAnswer,this.s.clock());
-        this.s.run('UPDATE ai_support_conversations SET updated=? WHERE id=?',this.s.clock(),conversationId);
-        return {conversationId,answer:confirmationAnswer,usage:this.usage(userId)};
-      }
+    if(context.account.role==='Founder'&&/^confirm$/i.test(text)){
+      const confirmed=adminEnabled
+        ?this.confirmPendingAction(userId,text)
+        :{message:'AI Admin is currently disabled. No account change was made.'};
+      const confirmationAnswer=confirmed?.message||'There is no active, unexpired AI Admin action waiting for confirmation. No account change was made. Please request the action again.';
+      if(typeof onChunk==='function')onChunk(confirmationAnswer);
+      this.s.run('INSERT INTO ai_support_messages VALUES (?,?,?,?,?)',randomUUID(),conversationId,'assistant',confirmationAnswer,this.s.clock());
+      this.s.run('UPDATE ai_support_conversations SET updated=? WHERE id=?',this.s.clock(),conversationId);
+      return {conversationId,answer:confirmationAnswer,usage:this.usage(userId)};
     }
     if(!process.env.GROQ_API_KEY)this.fail(503,'RAYMON AI SUPPORT is not connected yet. Please open a support ticket while the Founder configures Groq.');
     let answer;
@@ -311,7 +312,8 @@ class AiSupport {
         item.action==='pause'?' The account bot was paused.':' The requested account action was completed.';
       return {message:'Confirmed. '+item.name+' ('+item.email+') was updated successfully.'+detail};
     }catch(error){
-      return {message:error?.status?error.message:'The action could not be completed. No account change was made.'};
+      console.error('RAYMON AI ADMIN confirmation failed:',error?.message||'unknown error');
+      return {message:error?.status?error.message:'The action could not be completed. No account change was made. The server recorded the failure for diagnosis.'};
     }
   }
   adminConfig(){
