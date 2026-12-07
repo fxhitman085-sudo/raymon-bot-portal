@@ -460,8 +460,9 @@ class Store {
       if(current?.intent==='pair'&&current.pair_until>now&&current.phone===phone)return;
       if(current&&current.requested+45_000>now)throw new PortalError(429,'Wait 45 seconds between pairing attempts.');
       if(user.coins<this.vip.rate(userId)&&!(current?.paid_until>now))throw new PortalError(409,'You need enough coins to start this bot.');
-      if((phone!==current?.verified_phone&&this.get('SELECT 1 FROM verified_numbers WHERE phone=?',phone))||
-        this.get("SELECT 1 FROM deployments WHERE phone=? AND id<>? AND intent='pair' AND pair_until>?",phone,current?.id||'',now))
+      const verifiedOwner=this.get('SELECT user_id FROM verified_numbers WHERE phone=?',phone);
+      if((verifiedOwner&&verifiedOwner.user_id!==userId)||
+        this.get("SELECT 1 FROM deployments WHERE phone=? AND user_id<>? AND id<>? AND intent='pair' AND pair_until>?",phone,userId,current?.id||'',now))
         throw new PortalError(409,'This WhatsApp number is registered or already being paired.');
       this.checkCapacity(current?.id);
       const activeCount=this.deployments(userId).filter(bot=>bot.id!==current?.id).length;
@@ -542,7 +543,7 @@ class Store {
     if(count>=this.maxBots)throw new PortalError(503,'All bot slots are currently occupied. Try again later.');
   }
   cancel(d){
-    if(d.verified_phone)this.run('DELETE FROM verified_numbers WHERE phone=? AND user_id=?',d.verified_phone,d.user_id);
+    if(d.verified_phone&&!this.get("SELECT 1 FROM deployments WHERE verified_phone=? AND user_id=? AND id<>? AND state<>'cancelled'",d.verified_phone,d.user_id,d.id))this.run('DELETE FROM verified_numbers WHERE phone=? AND user_id=?',d.verified_phone,d.user_id);
     this.run("UPDATE deployments SET intent='pause',state='cancelled',linked=0,pair_until=0,verified_phone=NULL WHERE id=?",d.id);
     this.codes.delete(d.id);
     this.event(d.user_id,d.id,'Deployment cancelled','This deployment was removed from your active list.');
@@ -799,12 +800,12 @@ class Store {
     }else if(r.status==='online'){
       if(d.intent==='pair'){
         const existing=this.get('SELECT user_id FROM verified_numbers WHERE phone=?',d.phone);
-        if(existing&&(existing.user_id!==d.user_id||d.verified_phone!==d.phone)){
+        if(existing&&existing.user_id!==d.user_id){
           this.run("UPDATE deployments SET intent='pause',state='pair_failed',pair_until=0 WHERE id=?",d.id);
           this.codes.delete(d.id);
           return;
         }
-        if(d.verified_phone&&d.verified_phone!==d.phone)this.run('DELETE FROM verified_numbers WHERE phone=? AND user_id=?',d.verified_phone,d.user_id);
+        if(d.verified_phone&&d.verified_phone!==d.phone&&!this.get("SELECT 1 FROM deployments WHERE verified_phone=? AND user_id=? AND id<>? AND state<>'cancelled'",d.verified_phone,d.user_id,d.id))this.run('DELETE FROM verified_numbers WHERE phone=? AND user_id=?',d.verified_phone,d.user_id);
         this.run('INSERT OR IGNORE INTO verified_numbers (phone,user_id) VALUES (?,?)',d.phone,d.user_id);
         this.run('UPDATE deployments SET verified_phone=? WHERE id=?',d.phone,d.id);
         this.v3.rememberPhone(d.user_id,d.phone);
