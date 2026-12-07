@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const Module=require('node:module');
 const {buildV2MenuText,prepareGroups}=require('../lib/v2-menu');
 
-test('V2 menu is real WhatsApp text with separate readable category sections',()=>{
+test('V2 menu is readable caption text with separate category sections',()=>{
  const text=buildV2MenuText({name:'RAYMON V2',prefix:'.',commands:[
   {name:'menu',category:'General'},
   {name:'download',category:'Media tools'},
@@ -33,9 +33,9 @@ test('V2 menu preserves configured prefix and category ordering',()=>{
  assert.deepEqual(groups[2][1],['.menu']);
 });
 
-test('V2 sends the original artwork image followed by a separate text menu',async()=>{
+test('V2 sends artwork and the complete menu caption in ONE WhatsApp message',async()=>{
  const originalLoad=Module._load,originalExists=fs.existsSync,originalRead=fs.readFileSync;
- const sent=[],artwork= require('node:path').join(__dirname,'../assets/v2-menu-spiderman.jpg');
+ const sent=[],artwork=require('node:path').join(__dirname,'../assets/v2-menu-spiderman.jpg');
  const db={get:(_key,fallback)=>fallback,set:()=>{}};
  try{
   fs.existsSync=function(file){return String(file).includes('v2-menu-')?true:originalExists.call(this,file);};
@@ -52,12 +52,12 @@ test('V2 sends the original artwork image followed by a separate text menu',asyn
   const ctx={config:{name:'RAYMON V2',prefix:'.'},prefix:'.',ai:{aiName:'Zimmy'},db,jid:'2348000000000@s.whatsapp.net',message:{key:{id:'menu-test'}},sock:{sendMessage:async(_jid,payload)=>{sent.push(payload);}},logger:{}};
   const result=await sendList(ctx,'ignored menu argument');
   assert.equal(result.sent,true);
-  assert.equal(sent.length,2);
+  assert.equal(sent.length,1);
   assert.deepEqual(sent[0].image,{url:artwork});
-  assert.equal(sent[0].caption,'RAYMON V2 • COMMAND MENU');
-  assert.equal(typeof sent[1].text,'string');
-  assert.match(sent[1].text,/V2 CONTROL CENTRE/);
-  assert.match(sent[1].text,/MEDIA & DOWNLOADS/);
+  assert.match(sent[0].caption,/RAYMON V2 • COMMAND MENU/);
+  assert.match(sent[0].caption,/V2 CONTROL CENTRE/);
+  assert.match(sent[0].caption,/MEDIA & DOWNLOADS/);
+  assert.equal(sent[0].caption.length<=1024,true);
  }finally{
   Module._load=originalLoad;
   fs.existsSync=originalExists;
