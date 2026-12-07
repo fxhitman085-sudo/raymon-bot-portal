@@ -327,6 +327,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       const session=cookieValue(req,sessionName);
       const user=store.session(session);
       if(method==='GET'&&route==='/api/me')return json(res,200,user?store.dashboard(user):{user:null,recoveryAvailable:true});
+      if(method==='GET'&&route==='/api/availability')return json(res,200,{bots:store.botAvailability()});
       if(method==='GET'&&route==='/api/community')return json(res,200,{
         announcements:store.announcements(),community:publicUrl(links.community),support:'https://wa.me/message/264FM6MC5QN3G1'});
       if(method==='POST'&&req.headers.origin!==origin)throw new PortalError(403,'Request origin not allowed.');
@@ -484,6 +485,14 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       }
       if(method==='GET'&&route==='/api/vip/members')return json(res,200,{members:store.vip.members(user.id),plans:store.vip.plans()});
       if(method==='GET'&&route==='/api/diagnostics')return json(res,200,store.diagnostics.report(user.id,url.searchParams.get('botId')));
+      if(method==='GET'&&route==='/api/owner/maintenance'){
+        store.v3.permit(user.id,'founder');
+        return json(res,200,{bots:store.botAvailability()});
+      }
+      if(method==='POST'&&route==='/api/owner/maintenance'){
+        const data=await body(req);
+        return json(res,200,{bots:store.setBotMaintenance(user.id,data)});
+      }
       if(method==='GET'&&route==='/api/owner/diagnostics')return json(res,200,store.diagnostics.fleet(user.id));
       if(method==='POST'&&route==='/api/vip'){
         const data=await body(req);rateLimit(req,user.id,'vip-'+String(data?.action||'').slice(0,20));
