@@ -88,9 +88,10 @@ class RaymonBot {
       try{
         const latest=await fetchLatestWaWebVersion({signal:AbortSignal.timeout(10000)});
         const candidate=latest?.version;
-        if(latest?.isLatest===true&&!latest?.error&&Array.isArray(candidate)&&candidate.length===3&&candidate.every(n=>Number.isInteger(n)&&n>0)){
+        if((latest?.isLatest===true||latest?.isFallback===true)&&!latest?.error&&Array.isArray(candidate)&&candidate.length===3&&candidate.every(n=>Number.isInteger(n)&&n>0)){
           waVersion=candidate;
-          log.info({version:waVersion.join('.')},'Using live WhatsApp Web client version.');
+          if(latest.isFallback)log.warn({version:waVersion.join('.')},'Using recent pinned WhatsApp Web version fallback after the live version lookup was unavailable.');
+          else log.info({version:waVersion.join('.')},'Using live WhatsApp Web client version.');
         }else log.warn({diagnostic:safeWhatsAppError(latest?.error)},'Live WhatsApp Web version unavailable; using Baileys bundled default.');
       }catch(error){
         log.warn({diagnostic:safeWhatsAppError(error)},'Live WhatsApp Web version lookup failed; using Baileys bundled default.');
