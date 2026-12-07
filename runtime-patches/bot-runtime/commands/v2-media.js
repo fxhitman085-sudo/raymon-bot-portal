@@ -8,7 +8,7 @@ const sharp=require('sharp');
 const {downloadContentFromMessage}=require('@whiskeysockets/baileys');
 
 const MB=1024*1024,MAX_IMAGE=12*MB,MAX_VIDEO=35*MB,MAX_BATCH=5,MAX_BATCH_BYTES=30*MB;
-const jobs=new Map(),batches=new Map(),downloadHistory=new Map();
+const jobs=new Map(),batches=new Map(),downloadHistory=new Map(),downloadQueues=new Map(),downloadWorkers=new Map();
 const cmd=(name,description,usage,execute)=>({name,description,usage,category:'Media tools',prefixOnly:true,v2Only:true,execute});
 const fail=message=>({ok:false,message});
 const who=ctx=>String(ctx.senderNumber||ctx.sender||ctx.senderJid||ctx.jid||'unknown');
@@ -113,6 +113,42 @@ async function falGenerate(ctx,prompt){
  const bytes=Buffer.from(await download.arrayBuffer());if(!bytes.length||bytes.length>MAX_IMAGE)throw Error('Generated image is empty or too large.');
  await ctx.ai?.onUsage?.('image_generation');return bytes;
 }
+async function performDownload(ctx,detected,quality,format){
+ const base=path.resolve(ctx.config.tempDir||path.join(process.cwd(),'tmp'));
+ await fs.mkdir(base,{recursive:true,mode:0o700});
+ const dir=await fs.mkdtemp(path.join(base,'v2-download-'));
+ try{
+  const output=path.join(dir,'%(id)s.%(ext)s');
+  const selector=quality==='low'?'worst[ext=mp4]/worst':quality==='high'?'best[height<=1080]/best':'best[height<=720]/best';
+  await run('yt-dlp',['--no-warnings','--no-progress','--no-playlist','--no-part','--no-mtime','--max-filesize','35M','--socket-timeout','20','--retries','1','--merge-output-format','mp4','--format',selector,'--output',output,detected.url],90000);
+  const names=await fs.readdir(dir);
+  const file=names.find(name=>/\.(mp4|m4v|mov|webm|jpg|jpeg|png|webp)$/i.test(name));
+  if(!file)throw Error('No supported public media file was returned.');
+  const full=path.join(dir,file),stat=await fs.stat(full);
+  if(!stat.isFile()||stat.size>MAX_VIDEO)throw Error('The downloaded file exceeds the supported size limit.');
+  let bytes=await fs.readFile(full),ext=path.extname(file).toLowerCase();
+  if(['.jpg','.jpeg','.png','.webp'].includes(ext)){
+   if(format==='audio')throw Error('This post contains a photo, not an audio track.');
+   await ctx.sock.sendMessage(ctx.jid,{image:bytes,caption:'Downloaded public '+detected.platform+' media'},{quoted:ctx.message});
+  }else if(format==='audio'){
+   const source=full,target=path.join(dir,'audio.mp3');
+   await run('ffmpeg',['-nostdin','-y','-threads','1','-i',source,'-vn','-c:a','libmp3lame','-b:a','128k',target],45000);
+   bytes=await fs.readFile(target);if(bytes.length>MAX_VIDEO)throw Error('The extracted audio exceeds the send limit.');
+   await ctx.sock.sendMessage(ctx.jid,{audio:bytes,mimetype:'audio/mpeg',fileName:'raymon-audio.mp3'},{quoted:ctx.message});
+  }else{
+   if(ext!=='.mp4'){
+    const source=full,target=path.join(dir,'video.mp4');
+    await run('ffmpeg',['-nostdin','-y','-threads','1','-i',source,'-c:v','libx264','-preset','veryfast','-crf','28','-c:a','aac','-b:a','96k','-movflags','+faststart',target],60000);
+    bytes=await fs.readFile(target);
+   }
+   if(bytes.length>MAX_VIDEO)throw Error('The video exceeds the WhatsApp send limit.');
+   await ctx.sock.sendMessage(ctx.jid,{video:bytes,mimetype:'video/mp4',caption:'Downloaded public '+detected.platform+' media'},{quoted:ctx.message});
+  }
+  const history=downloadHistory.get(who(ctx))||[];
+  history.push({platform:detected.platform,title:detected.platform+' media',url:detected.url,at:Date.now()});
+  downloadHistory.set(who(ctx),history.slice(-10));
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+}
 function detectLink(text){
  const raw=String(text||'').match(/https?:\/\/[^\s<>()]+/i)?.[0];if(!raw)return null;
  try{
@@ -130,148 +166,44 @@ function commandSuggestions(type){
  document:['.mediainfo — inspect document details']})[type]||['.mediainfo — inspect the file'];
 }
 module.exports=[
- cmd('download','Download public TikTok videos and supported public Instagram posts',',download <TikTok or Instagram URL> [low|medium|high]',async(ctx,args)=>{
+ cmd('download','Download public TikTok videos and supported public Instagram posts',',download <URL> [low|medium|high] [video|audio]',async(ctx,args)=>{
   const action=String(args[0]||'').toLowerCase(),key=who(ctx);
   if(action==='history'){
    const history=downloadHistory.get(key)||[];
    return {ok:true,message:history.length?'Recent downloads:\n'+history.slice(-5).reverse().map((x,i)=>(i+1)+'. '+x.platform+' — '+x.title).join('\n'):'No downloads in this chat yet.'};
   }
-  const preview=action==='preview',raw=preview?args[1]:args[0],quality=preview?'medium':String(args[1]||'medium').toLowerCase();
-  if(!raw)return fail('Usage: ,download <public TikTok or Instagram URL> [low|medium|high], or ,download preview <URL>.');
+  if(action==='queue'){
+   const queue=downloadQueues.get(key)||[];
+   return {ok:true,message:'Downloads waiting: '+queue.length+'. Jobs run one at a time.'};
+  }
+  const preview=action==='preview',raw=preview?args[1]:args[0];
+  if(!raw)return fail('Usage: ,download <public TikTok or Instagram URL> [low|medium|high] [video|audio], ,download preview <URL>, ,download queue, or ,download history.');
   const detected=detectLink(raw);if(!detected)return fail('Only public TikTok and Instagram links are supported.');
-  if(!preview&&!['low','medium','high'].includes(quality))return fail('Choose low, medium or high quality.');
-  if(jobs.has(key))return fail('A media job is already running for you. Wait for it to finish.');
-  jobs.set(key,true);
-  const base=path.resolve(ctx.config.tempDir||path.join(process.cwd(),'tmp'));
-  const dir=await fs.mkdtemp(path.join(base,'v2-download-'));
-  try{
-   if(preview){
+  if(preview){
+   try{
     const rawInfo=await runCapture('yt-dlp',['--no-warnings','--no-progress','--skip-download','--dump-single-json','--no-playlist',detected.url],45000);
     const info=JSON.parse(rawInfo);
-    return {ok:true,message:'Preview • '+detected.platform+'\nTitle: '+safePrompt(info.title||'Untitled',160)+'\nDuration: '+(Number.isFinite(info.duration)?Math.round(info.duration)+' seconds':'not provided')+'\nFormat: '+safePrompt(info.ext||'provider selected',24)+'\n\nUse ,download '+detected.url+' '+quality+' to download.'};
-   }
-   const output=path.join(dir,'%(id)s.%(ext)s');
-   const format=quality==='low'?'worst[ext=mp4]/worst':quality==='high'?'best[height<=1080]/best':'best[height<=720]/best';
-   await run('yt-dlp',['--no-warnings','--no-progress','--no-playlist','--no-part','--no-mtime','--max-filesize','35M','--socket-timeout','20','--retries','1','--format',format,'--output',output,detected.url],90000);
-   const names=await fs.readdir(dir);
-   const file=names.find(name=>/\.(mp4|m4v|mov|jpg|jpeg|png|webp)$/i.test(name));
-   if(!file)return fail('No supported public media file was returned. The post may require login or may be unavailable.');
-   const full=path.join(dir,file),stat=await fs.stat(full);
-   if(!stat.isFile()||stat.size>MAX_VIDEO)return fail('The downloaded file exceeds the supported size limit.');
-   const bytes=await fs.readFile(full),ext=path.extname(file).toLowerCase();
-   const title=detected.platform+' media';
-   const payload=['.jpg','.jpeg','.png','.webp'].includes(ext)
-    ?{image:bytes,caption:'Downloaded public Instagram media'}
-    :{video:bytes,mimetype:'video/mp4',caption:'Downloaded public '+detected.platform+' media'};
-   await ctx.sock.sendMessage(ctx.jid,payload,{quoted:ctx.message});
-   const history=downloadHistory.get(key)||[];history.push({platform:detected.platform,title,url:detected.url,at:Date.now()});downloadHistory.set(key,history.slice(-10));
-   return {ok:true,sent:true};
-  }catch(error){
-   const message=String(error.message||'');
-   if(/not installed/.test(message))return fail('The downloader is not installed on this host yet.');
-   if(/login|required|private|403|429|sign in/i.test(message))return fail('This post is not publicly downloadable right now. I cannot bypass login or private-account restrictions.');
-   return fail('The public post could not be downloaded. Check the link and try again later.');
-  }finally{jobs.delete(key);await fs.rm(dir,{recursive:true,force:true});}
- }),
-
- cmd('media','Detect replied media and suggest useful operations',',media (reply to a file)',async(ctx)=>{
-  const item=quoted(ctx);if(!item)return fail('Reply to an image, video, audio, sticker or document with ,media.');
-  const size=Number(item.message.fileLength)||0;
-  const extra=item.type==='image'?await imageInfo(await readMedia(item,MAX_IMAGE)).catch(()=>null):null;
-  const details=extra?'\nDimensions: '+extra.width+' × '+extra.height+'\nFormat: '+extra.format:'';
-  return {ok:true,message:'Detected: '+item.type.toUpperCase()+'\nSize: '+(size?Math.ceil(size/1024)+' KB':'not provided')+details+'\n\nSuggested tools:\n'+commandSuggestions(item.type).join('\n')};
- }),
- cmd('describe','Understand and describe a replied image with Groq vision',',describe (reply to an image)',async(ctx)=>{
-  const item=quoted(ctx);if(item?.type!=='image')return fail('Reply to an image with ,describe.');
-  if(!ctx.ai?.describeImage)return fail('Groq vision is not available in this deployment.');
-  const input=await readMedia(item,MAX_IMAGE);
-  const description=await ctx.ai.describeImage(input);
-  return {ok:true,message:Array.isArray(description)?description.join('\n'):String(description)};
- }),
- cmd('convert','Convert replied images, videos or audio to another format',',convert jpg|png|webp|mp4|mp3|ogg',async(ctx,args)=>{
-  const format=String(args[0]||'').toLowerCase(),item=quoted(ctx);
-  if(!item)return fail('Reply to media and use ,convert jpg, png, webp, mp4, mp3 or ogg.');
-  if(!['jpg','jpeg','png','webp','mp4','mp3','ogg'].includes(format))return fail('Supported formats: jpg, png, webp, mp4, mp3 and ogg.');
-  const allowed=item.type==='image'?['jpg','jpeg','png','webp']:item.type==='video'?['mp4','mp3','ogg']:item.type==='audio'?['mp3','ogg']:[];
-  if(!allowed.includes(format))return fail('That output format is not supported for this media type.');
-  const limit=item.type==='image'?MAX_IMAGE:MAX_VIDEO,input=await readMedia(item,limit);
-  if(item.type==='image'){
-   const output=await imageConvert(input,format);
-   return send(ctx,{image:output,caption:'Converted to '+mimeExt(format).toUpperCase()+' • RAYMON V2'});
+    return {ok:true,message:'Preview • '+detected.platform+'\nTitle: '+safePrompt(info.title||'Untitled',160)+'\nDuration: '+(Number.isFinite(info.duration)?Math.round(info.duration)+' seconds':'not provided')+'\nFormat: '+safePrompt(info.ext||'provider selected',24)+'\n\nUse ,download '+detected.url+' medium video to download.'};
+   }catch{return fail('Preview is unavailable. The post may be private, login-gated or temporarily unavailable.');}
   }
-  const source=await temp(ctx,item.type==='video'?'mp4':'audio'),target=await temp(ctx,format);
-  try{
-   await fs.writeFile(source,input,{mode:0o600});
-   const args=['-nostdin','-y','-threads','1','-i',source];
-   if(format==='mp4')args.push('-map','0:v:0?','-map','0:a:0?','-c:v','libx264','-preset','veryfast','-crf','28','-c:a','aac','-b:a','96k');
-   else if(format==='mp3')args.push('-map','0:a:0','-vn','-c:a','libmp3lame','-b:a','128k');
-   else args.push('-map','0:a:0','-vn','-c:a','libopus','-b:a','96k');
-   args.push(target);await run('ffmpeg',args,60000);
-   const output=await fs.readFile(target);if(output.length>MAX_VIDEO)throw Error('Converted file is too large to send.');
-   return format==='mp4'?send(ctx,{video:output,mimetype:'video/mp4',caption:'Converted to MP4 • RAYMON V2'}):send(ctx,{audio:output,mimetype:format==='mp3'?'audio/mpeg':'audio/ogg',caption:'Converted to '+format.toUpperCase()+' • RAYMON V2'});
-  }finally{await Promise.all([source,target].map(f=>fs.rm(f,{force:true}))); }
- }),
- cmd('compress','Compress a replied image or video',',compress (reply to an image or video)',async(ctx)=>{
-  const item=quoted(ctx);if(!item||!['image','video'].includes(item.type))return fail('Reply to an image or video with ,compress.');
-  const input=await readMedia(item,item.type==='image'?MAX_IMAGE:MAX_VIDEO);
-  if(item.type==='image'){
-   const output=await sharp(input,{limitInputPixels:40_000_000}).rotate().resize({width:1920,height:1920,fit:'inside',withoutEnlargement:true}).jpeg({quality:72,mozjpeg:true}).toBuffer();
-   return send(ctx,{image:output,caption:'Compressed image • '+Math.ceil(input.length/1024)+' KB → '+Math.ceil(output.length/1024)+' KB'});
-  }
-  const source=await temp(ctx,'mp4'),target=await temp(ctx,'mp4');
-  try{await fs.writeFile(source,input,{mode:0o600});await run('ffmpeg',['-nostdin','-y','-threads','1','-i',source,'-vf','scale=1280:1280:force_original_aspect_ratio=decrease','-c:v','libx264','-preset','veryfast','-crf','30','-c:a','aac','-b:a','96k','-movflags','+faststart',target],90000);
-   const output=await fs.readFile(target);if(output.length>MAX_VIDEO)throw Error('Compressed video is still too large to send.');
-   return send(ctx,{video:output,mimetype:'video/mp4',caption:'Compressed video • '+Math.ceil(input.length/1024)+' KB → '+Math.ceil(output.length/1024)+' KB'});
-  }finally{await Promise.all([source,target].map(f=>fs.rm(f,{force:true})));}
- }),
- cmd('background','Replace the background of a replied image',',background <describe the new background>',async(ctx,args)=>{
-  const prompt=safePrompt(args.join(' '),400),item=quoted(ctx);
-  if(!item||item.type!=='image')return fail('Reply to a photo and write ,background followed by the new background you want.');
-  if(!prompt)return fail('Describe the replacement background, e.g. ,background a clean studio with soft lighting.');
-  const input=await readMedia(item,MAX_IMAGE);
-  const output=await falImage(ctx,'fal-ai/bria/background/replace',input,prompt,'image_edit');
-  return send(ctx,{image:output,caption:'Background replaced • RAYMON V2'});
- }),
- cmd('edit','Edit a replied image using natural language',',edit <what you want changed>',async(ctx,args)=>{
-  const prompt=safePrompt(args.join(' '),700),item=quoted(ctx);
-  if(!item||item.type!=='image')return fail('Reply to an image and use ,edit followed by your instruction.');
-  if(!prompt)return fail('Tell me what to change in the image.');
-  const input=await readMedia(item,MAX_IMAGE);
-  const output=await falImage(ctx,'fal-ai/flux-kontext/dev',input,prompt,'image_edit');
-  return send(ctx,{image:output,caption:'Image edit complete • RAYMON V2'});
- }),
- cmd('imagine','Generate an image from a text description',',imagine <describe your image>',async(ctx,args)=>{
-  const prompt=safePrompt(args.join(' '),700);if(!prompt)return fail('Describe the image you want me to create.');
-  const output=await falGenerate(ctx,prompt);
-  return send(ctx,{image:output,caption:'Generated by RAYMON V2'});
- }),
- cmd('batch','Collect up to five replied images and process them together',',batch add | run webp|jpg|png|compress | clear',async(ctx,args)=>{
-  const key=who(ctx),action=String(args[0]||'').toLowerCase();
-  if(action==='clear'){batches.delete(key);return {ok:true,message:'Your media batch has been cleared.'};}
-  if(action==='add'){
-   const item=quoted(ctx);if(item?.type!=='image')return fail('Reply to an image with ,batch add.');
-   const input=await readMedia(item,MAX_IMAGE),batch=batches.get(key)||[];
-   if(batch.length>=MAX_BATCH)return fail('A batch can contain up to five images.');
-   if(batch.reduce((sum,x)=>sum+x.length,0)+input.length>MAX_BATCH_BYTES)return fail('The batch size limit is 30 MB.');
-   batch.push(input);batches.set(key,batch);
-   return {ok:true,message:'Added image '+batch.length+'/'+MAX_BATCH+'. Add more images or use ,batch run webp, jpg, png or compress.'};
-  }
-  if(action==='run'){
-   const format=String(args[1]||'').toLowerCase(),batch=batches.get(key);
-   if(!batch?.length)return fail('Your batch is empty. Reply to images with ,batch add first.');
-   if(!['webp','jpg','png','compress'].includes(format))return fail('Choose webp, jpg, png or compress.');
-   if(jobs.has(key))return fail('Your media tools are already processing a file.');
-   jobs.set(key,true);
-   try{
-    for(let i=0;i<batch.length;i++){
-     const input=batch[i],output=await imageConvert(input,format==='compress'?'jpg':format,format==='compress'?65:82);
-     await ctx.sock.sendMessage(ctx.jid,{image:output,caption:'Batch '+(i+1)+'/'+batch.length+' • '+format+' • RAYMON V2'},{quoted:ctx.message});
+  let quality=String(args[1]||'medium').toLowerCase(),format=String(args[2]||'video').toLowerCase();
+  if(['video','audio'].includes(quality)){format=quality;quality='medium';}
+  if(!['low','medium','high'].includes(quality)||!['video','audio'].includes(format))return fail('Choose quality low, medium or high, and format video or audio.');
+  const queue=downloadQueues.get(key)||[];
+  if(queue.length>=3)return fail('Your download queue is full (maximum three waiting jobs).');
+  const queuedPosition=queue.length+1;
+  queue.push({ctx,detected,quality,format});downloadQueues.set(key,queue);
+  if(!downloadWorkers.has(key)){
+   const worker=(async()=>{
+    while((downloadQueues.get(key)||[]).length){
+     const job=downloadQueues.get(key).shift();
+     try{await performDownload(job.ctx,job.detected,job.quality,job.format);}
+     catch(error){await job.ctx.sock.sendMessage(job.ctx.jid,{text:'Download failed: '+safePrompt(error.message||'public media unavailable',180)},{quoted:job.ctx.message}).catch(()=>{});}
     }
-    const count=batch.length;batches.delete(key);
-    return {ok:true,message:'Processed and sent '+count+' images. Your batch is now cleared.'};
-   }finally{jobs.delete(key);}
+   })().finally(()=>{downloadWorkers.delete(key);if(!(downloadQueues.get(key)||[]).length)downloadQueues.delete(key);});
+   downloadWorkers.set(key,worker);
   }
-  return fail('Use ,batch add (reply to each image), ,batch run webp|jpg|png|compress, or ,batch clear.');
+  return {ok:true,message:'Added to your download queue (#'+queuedPosition+'). Quality: '+quality+' • Format: '+format+'.'};
  }),
  cmd('mediahelp','Show RAYMON V2 media commands',',mediahelp',async()=>({ok:true,message:'*RAYMON V2 MEDIA STUDIO*\n,media — detect media and suggest tools\n,mediainfo — basic file information\n,describe — describe a photo with Groq vision\n,caption — caption ideas\n,convert — convert image/audio/video formats\n,compress — reduce image/video size\n,background — replace a photo background\n,edit — edit a photo with natural language\n,imagine — generate an image from text\n,batch add — collect replied images\n,batch run webp|jpg|png|compress — process the batch\n,batch clear — discard the batch\n,download — public TikTok / Instagram media\n,download preview — inspect a supported post\n,download history — recent downloads\n\nAI image tools require FAL_KEY. Image understanding uses the deployment Groq key. Video/audio conversion requires FFmpeg.'}))
 ];
