@@ -153,6 +153,31 @@ class Store {
         throw error;
       }finally{this.db.exec('PRAGMA foreign_keys=ON');}
     }
+
+    // A user may verify more than one WhatsApp number; each number still belongs
+    // to exactly one account, while multiple deployments may reuse that account's number.
+    const uniqueVerifiedIndexes=this.all('PRAGMA index_list(verified_numbers)')
+      .filter(index=>index.unique)
+      .map(index=>({name:index.name,columns:this.all('PRAGMA index_info("'+String(index.name).replace(/"/g,'""')+'")').map(column=>column.name)}));
+    if(uniqueVerifiedIndexes.some(index=>index.columns.length===1&&index.columns[0]==='user_id')){
+      this.db.exec('PRAGMA foreign_keys=OFF');
+      try{
+        this.db.exec('BEGIN IMMEDIATE');
+        this.db.exec(`
+          CREATE TABLE verified_numbers_multi (
+            phone TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id)
+          );
+          INSERT INTO verified_numbers_multi (phone,user_id)
+            SELECT phone,user_id FROM verified_numbers;
+          DROP TABLE verified_numbers;
+          ALTER TABLE verified_numbers_multi RENAME TO verified_numbers;
+        `);
+        this.db.exec('COMMIT');
+      }catch(error){
+        try{this.db.exec('ROLLBACK');}catch{}
+        throw error;
+      }finally{this.db.exec('PRAGMA foreign_keys=ON');}
+    }
     this.db.exec(`CREATE TABLE IF NOT EXISTS deployment_ai (
       deployment_id TEXT PRIMARY KEY REFERENCES deployments(id), ai_name TEXT NOT NULL DEFAULT 'Zimmy',
       api_mode TEXT NOT NULL DEFAULT 'platform' CHECK(api_mode IN ('platform','byok')),
