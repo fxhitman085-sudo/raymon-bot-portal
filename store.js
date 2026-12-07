@@ -94,7 +94,15 @@ class Store {
       CREATE TABLE IF NOT EXISTS renewal_notices (
         deployment_id TEXT PRIMARY KEY REFERENCES deployments(id), paid_until INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS bot_maintenance (
+        bot_type TEXT PRIMARY KEY CHECK(bot_type IN ('raymon','raymon_v2')),
+        enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)),
+        message TEXT NOT NULL DEFAULT '',
+        updated_by TEXT REFERENCES users(id),
+        updated_at INTEGER NOT NULL DEFAULT 0
+      );
     `);
+    this.run("INSERT OR IGNORE INTO bot_maintenance (bot_type,enabled,message,updated_at) VALUES ('raymon',0,'',0),('raymon_v2',0,'',0)");
     const columns=this.all('PRAGMA table_info(deployments)');
     if(!columns.some(column=>column.name==='verified_phone')){
       this.db.exec('PRAGMA foreign_keys=OFF');
@@ -589,6 +597,10 @@ class Store {
       const selectedType=botType||current?.bot_type||'raymon';
       if(!['raymon','raymon_v2'].includes(selectedType))throw new PortalError(400,'Select a supported bot type.');
       if(current&&current.bot_type!==selectedType)throw new PortalError(409,'A deployment cannot change bot type. Create a separate deployment instead.');
+      if(!current&&!user.is_owner){
+        const availability=this.botAvailability()[selectedType];
+        if(availability?.enabled)throw new PortalError(503,availability.message||selectedType==='raymon_v2'?'RAYMON V2 is temporarily unavailable for new deployments.':'RAYMON BOT is temporarily unavailable for new deployments.');
+      }
       if(current?.linked)throw new PortalError(409,'Your WhatsApp is already linked. Use Resume bot.');
       if(current?.intent==='pair'&&current.pair_until>now&&current.phone===phone)return;
       if(current&&current.requested+45_000>now)throw new PortalError(429,'Wait 45 seconds between pairing attempts.');
@@ -819,6 +831,26 @@ class Store {
     this.run(`INSERT INTO renewal_notices VALUES (?,?) ON CONFLICT(deployment_id)
       DO UPDATE SET paid_until=excluded.paid_until WHERE excluded.paid_until>renewal_notices.paid_until`,id,paidUntil);
   }
+  botAvailability(){
+    const rows=this.all('SELECT bot_type,enabled,message,updated_at AS updatedAt FROM bot_maintenance');
+    const result={raymon:{enabled:false,message:'',updatedAt:0},raymon_v2:{enabled:false,message:'',updatedAt:0}};
+    for(const row of rows)result[row.bot_type]={enabled:!!row.enabled,message:row.message||'',updatedAt:row.updatedAt||0};
+    return result;
+  }
+  setBotMaintenance(actor,data){
+    const user=this.v3.permit(actor,'founder');
+    const botType=data?.botType;
+    if(!['raymon','raymon_v2'].includes(botType)||typeof data.enabled!=='boolean')
+      throw new PortalError(400,'Choose a valid bot and maintenance status.');
+    const message=typeof data.message==='string'?data.message.trim(): '';
+    if(message.length>300)throw new PortalError(400,'Maintenance notice must be 300 characters or fewer.');
+    const now=this.clock();
+    this.run(`INSERT INTO bot_maintenance (bot_type,enabled,message,updated_by,updated_at) VALUES (?,?,?,?,?)
+      ON CONFLICT(bot_type) DO UPDATE SET enabled=excluded.enabled,message=excluded.message,
+      updated_by=excluded.updated_by,updated_at=excluded.updated_at`,botType,Number(data.enabled),message,user.id,now);
+    this.v3.audit(user.id,'bot_maintenance',botType,(data.enabled?'Enabled':'Disabled')+' new deployments'+(message?': '+message:''));
+    return this.botAvailability();
+  }
   dashboard(user){
     const now=this.clock();
     const rewards=this.rewardConfig();
@@ -850,7 +882,7 @@ class Store {
       dailyBonus,referralProgram:{enabled:!!rewards.referralEnabled,inviterAmount:rewards.inviterAmount,
         inviteeAmount:rewards.inviteeAmount,trigger:rewards.referralTrigger,
         ownBonus:ownReferral||null,...this.referralStats(user.id)},
-      deployment:deployments[0]||null,deployments,history:this.history(user.id),price:this.vip.rate(user.id,deployments[0]?.botType)};
+      deployment:deployments[0]||null,deployments,history:this.history(user.id),price:this.vip.rate(user.id,deployments[0]?.botType),botAvailability:this.botAvailability()};
   }
   history(id){return this.all('SELECT delta,kind,reason,created FROM ledger WHERE user_id=? ORDER BY created DESC,rowid DESC LIMIT 50',id);}
   ownerData(search='',id,{phoneSearch=true}={}){
