@@ -3,7 +3,7 @@ const path=require('node:path');
 require('dotenv').config();
 const digits=value=>String(value||'').replace(/\D/g,'');
 module.exports=Object.freeze({
- name:process.env.BOT_DISPLAY_NAME||'RAYMON V2',prefix:process.env.BOT_PREFIX||',',
+ name:process.env.BOT_DISPLAY_NAME||'RAYMON V2',prefix:process.env.BOT_PREFIX||'.',
  aiName:process.env.AI_NAME||'Zimmy',ownerNumber:digits(process.env.OWNER_NUMBER),pairingNumber:digits(process.env.PAIRING_NUMBER),
  groqApiKey:process.env.GROQ_API_KEY||'',groqModel:process.env.GROQ_MODEL||'openai/gpt-oss-120b',
  dataDir:path.resolve(process.env.DATA_DIR||'./data'),authDir:path.resolve(process.env.AUTH_DIR||'./data/auth-v2'),
