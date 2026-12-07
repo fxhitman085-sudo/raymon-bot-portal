@@ -125,7 +125,7 @@ async function performDownload(ctx,detected,quality,format){
   const args=['--no-warnings','--no-progress','--no-playlist','--no-part','--no-mtime','--restrict-filenames','--socket-timeout','25','--retries','2','--fragment-retries','2','--extractor-retries','2','--max-filesize','35M','--merge-output-format','mp4','--output',output,'--format',selector,detected.url];
   await run('yt-dlp',args,120000);
   const names=await fs.readdir(dir);
-  const file=names.find(name=>/\\.(mp4|m4v|mov|webm|jpg|jpeg|png|webp)$/i.test(name));
+  const file=names.find(name=>/\.(mp4|m4v|mov|webm|jpg|jpeg|png|webp)$/i.test(name));
   if(!file)throw Error('No supported public media file was returned. The post may be private, removed or temporarily unavailable.');
   const full=path.join(dir,file),stat=await fs.stat(full);
   if(!stat.isFile()||stat.size>MAX_VIDEO)throw Error('The downloaded file exceeds the 35 MB WhatsApp delivery limit.');
@@ -169,10 +169,10 @@ function startDownloadWorker(key){
  downloadWorkers.set(key,worker);
 }
 function detectLink(text){
- const raw=String(text||'').match(/https?:\\/\\/[^\\s<>()]+/i)?.[0];if(!raw)return null;
+ const raw=String(text||'').match(/https?:\/\/[^\s<>()]+/i)?.[0];if(!raw)return null;
  try{
   const url=new URL(raw.replace(/[),.!?;]+$/,''));
-  const host=url.hostname.toLowerCase().replace(/^www\\./,'');
+  const host=url.hostname.toLowerCase().replace(/^www\./,'');
   if(url.protocol!=='https:'||url.username||url.password)return null;
   if(host==='tiktok.com'||host.endsWith('.tiktok.com'))return {platform:'TikTok',host,url:url.toString()};
   if(host==='instagram.com'||host.endsWith('.instagram.com')||host==='instagr.am'||host.endsWith('.instagr.am'))return {platform:'Instagram',host,url:url.toString()};
@@ -319,5 +319,5 @@ module.exports=[
   startDownloadWorker(key);
   return {ok:true,message:'Added to your download queue (#'+queuedPosition+'). Quality: '+quality+' • Format: '+format+'.'};
  }),
- cmd('mediahelp','Show RAYMON V2 media commands',',mediahelp',async()=>({ok:true,message:'*RAYMON V2 MEDIA STUDIO*\n,media — detect media and suggest tools\n,mediainfo — basic file information\n,describe — describe a photo with Groq vision\n,caption — caption ideas\n,convert — convert image/audio/video formats\n,compress — reduce image/video size\n,background — replace a photo background\n,edit — edit a photo with natural language\n,imagine — generate an image from text\n,batch add — collect replied images\n,batch run webp|jpg|png|compress — process the batch\n,batch clear — discard the batch\n,download <URL> [low|medium|high] [video|audio] — queue a public TikTok / Instagram download\n,download preview <URL> — inspect a supported post\n,download queue — see waiting jobs\n,download history — recent downloads\n\nAI image tools require FAL_KEY. Image understanding uses the deployment Groq key. Video/audio conversion requires FFmpeg.'}))
+ cmd('mediahelp','Show RAYMON V2 media commands','.mediahelp',async(ctx)=>{const p=prefix(ctx);return {ok:true,message:'*RAYMON V2 MEDIA STUDIO*\n'+p+'media — detect replied media and suggest tools\n'+p+'describe — describe a photo with Groq vision\n'+p+'convert — convert image/audio/video formats\n'+p+'compress — reduce image/video size\n'+p+'background — replace a photo background\n'+p+'edit — edit a photo with natural language\n'+p+'imagine — generate an image from text\n'+p+'batch add / run / clear — process up to five images\n'+p+'download <URL> [low|medium|high] [video|audio] — public TikTok / Instagram download\n'+p+'download preview <URL> — inspect a supported post\n'+p+'download queue / history — view download jobs\n\nAI image tools require FAL_KEY. Image understanding uses Groq vision. Video/audio processing requires FFmpeg.'};})
 ];
