@@ -60,7 +60,7 @@ jobs:
           token: ${{ secrets.V2_READ_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-node@v4
-        if: steps.access.outputs.ready == 'true'
+        if: steps.access.outputs.ready == 'true' || steps.v2access.outputs.ready == 'true'
         with:
           node-version: '24'
       - name: Package bot source
@@ -92,6 +92,7 @@ jobs:
           gh auth setup-git
           git config user.name 'RAYMON BOT Runtime Sync'
           git config user.email 'actions@users.noreply.github.com'
-          git add -- bot-runtime.tar.gz bot-runtime-version.json bot-runtime-v2.tar.gz bot-runtime-v2-version.json
+          git add -- bot-runtime.tar.gz bot-runtime-version.json
+          if [[ -f bot-runtime-v2.tar.gz ]]; then git add -- bot-runtime-v2.tar.gz bot-runtime-v2-version.json; fi
           git commit -m "Sync bot runtime to ${source_sha:0:12}"
           git push origin HEAD:refs/heads/main
