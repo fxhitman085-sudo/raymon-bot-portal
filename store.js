@@ -525,9 +525,9 @@ class Store {
         if(!/^gsk_[A-Za-z0-9_-]{20,290}$/.test(key))throw new PortalError(400,'Enter a valid Groq API key.');
         encrypted=encryptDeploymentSecret(key);
       }
-      this.run(\`INSERT INTO deployment_ai (deployment_id,ai_name,api_mode,encrypted_api_key,updated) VALUES (?,?,?,?,?)
+      this.run(`INSERT INTO deployment_ai (deployment_id,ai_name,api_mode,encrypted_api_key,updated) VALUES (?,?,?,?,?)
         ON CONFLICT(deployment_id) DO UPDATE SET ai_name=excluded.ai_name,api_mode=excluded.api_mode,
-        encrypted_api_key=excluded.encrypted_api_key,updated=excluded.updated\`,id,aiName,apiMode,encrypted,this.clock());
+        encrypted_api_key=excluded.encrypted_api_key,updated=excluded.updated`,id,aiName,apiMode,encrypted,this.clock());
       this.event(userId,id,'AI settings updated','AI name and Groq API mode were saved securely.');
       return {aiName,apiMode};
     });
