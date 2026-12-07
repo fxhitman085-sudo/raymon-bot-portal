@@ -81,7 +81,7 @@ class Vip {
       plans:this.plans().filter(p=>p.active).map(p=>({...p,badge:'/vip-'+p.tier+'.svg'}))};
   }
   day(){return Math.floor((this.s.clock()+3600000)/DAY);}
-  rate(userId){const m=this.membership(userId);return Math.max(1,10-Math.floor((m?.benefits.discount||0)/10));}
+  rate(userId,botType='raymon'){const m=this.membership(userId),discount=m?.benefits.discount||0;if(botType==='raymon_v2'){const base=this.s.v2Pricing().dailyRate;return Math.max(0,Math.ceil(base*(100-discount)/100));}return Math.max(1,10-Math.floor(discount/10));}
   slotLimit(userId){return Math.min(this.s.maxBots,8+(this.membership(userId)?.benefits.slots||0));}
   snapshot(plan){
     return {discount:plan.discount,daily:plan.daily,slots:plan.slots,themes:plan.themes,
