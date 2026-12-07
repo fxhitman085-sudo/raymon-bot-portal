@@ -374,6 +374,7 @@ function beginDeployment(){
   resetSetup();
   $('phone').value='';
   $('country-code').value='+234';
+  $('bot-type').disabled=false;$('bot-type').value='raymon';$('v2-setup-options').hidden=true;$('setup-ai-name').value='Zimmy';$('setup-ai-mode').value='platform';$('setup-ai-key').value='';$('setup-ai-key-wrap').hidden=true;
   workspaceView='deploy';
   draw(current);
   closeDrawer();
@@ -399,7 +400,12 @@ async function requestPair(button,settings){
       const target=add?{phone,add:true,botType}:{phone,deploymentId:selectedBotId,botType};
       await request('/api/pair',{...target,...(settings&&{settings})});
       const view=await request('/api/me');
-      selectedBotId=view.deployments.find(bot=>bot.phone===phone&&bot.botType===botType)?.id;
+      selectedBotId=view.deployments.filter(bot=>bot.phone===phone&&bot.botType===botType).sort((a,b)=>(b.requested||0)-(a.requested||0))[0]?.id;
+      if(botType==='raymon_v2'&&selectedBotId){
+        const ai={deploymentId:selectedBotId,aiName:$('setup-ai-name').value.trim()||'Zimmy',apiMode:$('setup-ai-mode').value};
+        if(ai.apiMode==='byok')ai.apiKey=$('setup-ai-key').value.trim();
+        await request('/api/deployment-ai',ai);
+      }
       addingBot=false;
       resetSetup();
       $('phone').value='';
@@ -407,6 +413,8 @@ async function requestPair(button,settings){
     });
   }finally{pairBusy=false;}
 }
+$('bot-type').addEventListener('change',()=>{$('v2-setup-options').hidden=$('bot-type').value!=='raymon_v2';});
+$('setup-ai-mode').addEventListener('change',()=>{$('setup-ai-key-wrap').hidden=$('setup-ai-mode').value!=='byok';});
 $('pair-form').addEventListener('submit',event=>{
   event.preventDefault();
   const phone=normalizedPhone();
@@ -422,6 +430,9 @@ $('pair-form').addEventListener('submit',event=>{
   $('bot-type').disabled=!!existing;
   readSetup=buildSettings($('setup-settings'),'setup',existing?.settings.values||current.settingsDefaults);
   $('setup-number').textContent=phone;
+  $('v2-setup-options').hidden=$('bot-type').value!=='raymon_v2';
+  if(existing?.ai){$('setup-ai-name').value=existing.ai.aiName||'Zimmy';$('setup-ai-mode').value=existing.ai.apiMode||'platform';}
+  $('setup-ai-key').value='';$('setup-ai-key-wrap').hidden=$('setup-ai-mode').value!=='byok';
   $('skip-settings').textContent=existing?'Use current settings':'Use defaults';
   customize=true;
   $('number-step').hidden=true;
