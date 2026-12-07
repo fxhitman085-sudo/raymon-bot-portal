@@ -1,6 +1,6 @@
 const path=require('node:path');
 const fs=require('node:fs');
-const {chunks}=require('./text');
+function chunks(value,max=900){const text=String(value??''),parts=[];for(let i=0;i<text.length;i+=max)parts.push(text.slice(i,i+max));return parts;}
 const assets={announcement:path.join(__dirname,'../assets/announcements.jpg'),still:path.join(__dirname,'../assets/menu-still.jpg'),animation:path.join(__dirname,'../assets/menu-animation.mp4'),v2:[path.join(__dirname,'../assets/v2-menu-spiderman.jpg'),path.join(__dirname,'../assets/v2-menu-sukuna.jpg'),path.join(__dirname,'../assets/v2-menu-red-eyes.jpg')]};
 const lists=new Set(['menu','help','dashboard','settings','groups','groupinfo','botinfo','botstats','status','statusstats','leaderboard']);
 const queues=new WeakMap();
