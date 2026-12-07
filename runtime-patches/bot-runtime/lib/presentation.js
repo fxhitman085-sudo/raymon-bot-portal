@@ -55,13 +55,15 @@ function sendList(ctx,text,{target=ctx.jid,mentions=[],artwork=true}={}){
   const isV2=ctx.config?.name==='RAYMON V2',caption=String(text)||(isV2?'RAYMON V2':'RAYMON BOT');
   const opts=target===ctx.jid&&ctx.message?{quoted:ctx.message}:{},contextInfo=await listChannelContext(ctx);
   if(isV2){
-   const images=assets.v2.filter(file=>fs.existsSync(file));
+   const images=[process.env.V2_MENU_IMAGE_1||assets.v2[0],process.env.V2_MENU_IMAGE_2||assets.v2[1],process.env.V2_MENU_IMAGE_3||assets.v2[2]].filter(file=>/^https:\/\//i.test(file)||fs.existsSync(file));
    if(images.length){
     const saved=Number(ctx.db.get('presentation.v2.next',0)),index=Number.isInteger(saved)&&saved>=0?saved%images.length:0;
     await ctx.sock.sendMessage(target,{image:{url:images[index]},caption,mentions,...(contextInfo?{contextInfo}:{})},opts);
     ctx.db.set('presentation.v2.next',(index+1)%images.length);
     return {ok:true,sent:true};
    }
+   await ctx.sock.sendMessage(target,{text:caption,mentions,...(contextInfo?{contextInfo}:{})},opts);
+   return {ok:true,sent:true};
   }
   const index=ctx.db.get('presentation.next',0)===1?1:0,file=index?assets.animation:assets.still;
   if(fs.existsSync(file)){
