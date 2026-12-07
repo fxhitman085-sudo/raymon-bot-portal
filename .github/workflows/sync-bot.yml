@@ -40,6 +40,14 @@ jobs:
           path: upstream-bot
           token: ${{ secrets.BOT_READ_TOKEN }}
           persist-credentials: false
+      - uses: actions/checkout@v4
+        if: steps.access.outputs.ready == 'true'
+        with:
+          repository: variefx-alt/raymon-v2-bot
+          ref: main
+          path: upstream-v2
+          token: \${{ secrets.BOT_READ_TOKEN }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         if: steps.access.outputs.ready == 'true'
         with:
@@ -49,13 +57,14 @@ jobs:
         if: steps.access.outputs.ready == 'true'
         run: |
           node scripts/package-bot-runtime.js upstream-bot
-          if ! git diff --quiet -- bot-runtime.tar.gz || [[ -n "$(git status --porcelain -- bot-runtime-version.json)" ]]; then
+          node scripts/package-v2-runtime.js upstream-v2
+          if ! git diff --quiet -- bot-runtime.tar.gz bot-runtime-v2.tar.gz || [[ -n "$(git status --porcelain -- bot-runtime-version.json bot-runtime-v2-version.json)" ]]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Verify candidate
         if: steps.bundle.outputs.changed == 'true'
         run: |
-          rm -rf upstream-bot bot-runtime
+          rm -rf upstream-bot upstream-v2 bot-runtime bot-runtime-v2
           npm ci --ignore-scripts --no-audit --no-fund
           npm run build
           npm test
@@ -69,6 +78,6 @@ jobs:
           gh auth setup-git
           git config user.name 'RAYMON BOT Runtime Sync'
           git config user.email 'actions@users.noreply.github.com'
-          git add -- bot-runtime.tar.gz bot-runtime-version.json
+          git add -- bot-runtime.tar.gz bot-runtime-version.json bot-runtime-v2.tar.gz bot-runtime-v2-version.json
           git commit -m "Sync bot runtime to ${source_sha:0:12}"
           git push origin HEAD:refs/heads/main
