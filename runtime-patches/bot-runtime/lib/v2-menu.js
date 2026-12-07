@@ -1,35 +1,84 @@
 'use strict';
+
 const sharp=require('sharp');
 const escape=value=>String(value??'').replace(/[&<>"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[char]));
-async function renderV2Menu({name='RAYMON V2',aiName='Zimmy',prefix='.',commands=[],artwork=null}={}){
- const visible=commands.filter(command=>!command.hidden);
- const categories=new Map();
- for(const command of visible){
-  const category=String(command.category||'GENERAL').toUpperCase();
-  if(!categories.has(category))categories.set(category,[]);
-  categories.get(category).push(command);
+
+const CATEGORY_NAMES={
+ 'owner controls':'V2 CONTROL CENTRE',
+ 'owner control':'V2 CONTROL CENTRE',
+ 'bot information':'BOT STATUS & INFO',
+ 'bot info':'BOT STATUS & INFO',
+ 'general':'GENERAL',
+ 'media tools':'MEDIA & DOWNLOADS',
+ 'media':'MEDIA & DOWNLOADS',
+ 'ai':'AI INTELLIGENCE',
+ 'ai tools':'AI INTELLIGENCE',
+ 'moderation':'GROUP MANAGEMENT',
+ 'group management':'GROUP MANAGEMENT',
+ 'access':'ACCESS & SECURITY',
+ 'announcements':'UPDATES & ANNOUNCEMENTS',
+ 'updates':'UPDATES & ANNOUNCEMENTS',
+ 'fun':'COMMUNITY & FUN',
+ 'tagall':'GROUP TOOLS'
+};
+const CATEGORY_ORDER=[
+ 'V2 CONTROL CENTRE',
+ 'BOT STATUS & INFO',
+ 'AI INTELLIGENCE',
+ 'MEDIA & DOWNLOADS',
+ 'GROUP MANAGEMENT',
+ 'GENERAL',
+ 'GROUP TOOLS',
+ 'COMMUNITY & FUN',
+ 'UPDATES & ANNOUNCEMENTS',
+ 'ACCESS & SECURITY'
+];
+function displayCategory(value){
+ const key=String(value||'GENERAL').trim().toLowerCase();
+ return CATEGORY_NAMES[key]||key.toUpperCase();
+}
+function prepareGroups(commands,prefix){
+ const groups=new Map();
+ for(const command of commands||[]){
+  if(!command||command.hidden||!command.name)continue;
+  const category=displayCategory(command.category);
+  if(!groups.has(category))groups.set(category,[]);
+  groups.get(category).push(prefix+String(command.name).replace(/^\\.+/,''));
  }
- const width=1080,header=280,footer=105,categoryHeight=68,rowHeight=54;
- const total=header+footer+[...categories.values()].reduce((sum,items)=>sum+categoryHeight+items.length*rowHeight+22,0);
- const height=Math.max(900,Math.min(9000,total));
- let y=header,parts=[];
- for(const [category,items] of categories){
-  parts.push('<rect x="58" y="'+(y-45)+'" width="964" height="54" rx="16" fill="#162b3b" stroke="#31536b" stroke-width="2"/>');
-  parts.push('<text x="88" y="'+(y-9)+'" fill="#9edcf0" font-size="25" font-weight="700" letter-spacing="2">'+escape(category)+'</text>');
-  y+=categoryHeight-10;
-  for(const command of items){
-   const label=prefix+String(command.name||'').replace(/^\.+/,'');
-   const description=String(command.description||command.usage||'').replace(/\s+/g,' ').slice(0,58);
-   parts.push('<rect x="72" y="'+(y-31)+'" width="936" height="46" rx="10" fill="#0d1b28" fill-opacity=".82"/>');
-   parts.push('<text x="96" y="'+(y+1)+'" fill="#8bd7f0" font-size="22" font-weight="700">'+escape(label)+'</text>');
-   parts.push('<text x="400" y="'+(y+1)+'" fill="#d1dce5" font-size="18">'+escape(description)+'</text>');
-   y+=rowHeight;
-  }
-  y+=22;
+ return [...groups.entries()]
+  .sort((a,b)=>{
+   const ai=CATEGORY_ORDER.indexOf(a[0]),bi=CATEGORY_ORDER.indexOf(b[0]);
+   return (ai<0?999:ai)-(bi<0?999:bi)||a[0].localeCompare(b[0]);
+  });
+}
+async function renderV2Menu({name='RAYMON V2',aiName='AI',prefix='.',commands=[],artwork=null}={}){
+ const width=1080,heroHeight=570,titleHeight=176,footerHeight=112;
+ const groups=prepareGroups(commands,prefix);
+ const rowHeight=57,sectionGap=34,sectionTitleHeight=60,sectionBottom=30;
+ const contentHeight=groups.reduce((sum,[,items])=>sum+sectionTitleHeight+items.length*rowHeight+sectionBottom+sectionGap,0);
+ const height=Math.max(1150,heroHeight+titleHeight+contentHeight+footerHeight);
+ let y=heroHeight+titleHeight,parts=[];
+ for(const [category,items] of groups){
+  const top=y,headingY=top+29;
+  const bodyTop=top+72,bodyBottom=bodyTop+items.length*rowHeight+18;
+  const heading= '〈 '+category+' 〉';
+  const headingWidth=Math.min(850,Math.max(330,heading.length*19));
+  const headingStart=(width-headingWidth)/2,headingEnd=headingStart+headingWidth;
+  parts.push('<path d="M58 '+(top+26)+' H'+(headingStart-18)+' M'+(headingEnd+18)+' '+(top+26)+' H1022 V'+(bodyBottom-24)+' Q1022 '+bodyBottom+' 998 '+bodyBottom+' H82 Q58 '+bodyBottom+' 58 '+(bodyBottom-24)+' Z" fill="none" stroke="#d8eee4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>');
+  parts.push('<rect x="'+(headingStart-12)+'" y="'+(top+2)+'" width="'+(headingWidth+24)+'" height="50" rx="10" fill="#14523f"/>');
+  parts.push('<text x="540" y="'+headingY+'" text-anchor="middle" fill="#ffffff" font-size="31" font-weight="800" letter-spacing=".5">'+escape(heading)+'</text>');
+  items.forEach((label,index)=>{
+   const rowY=bodyTop+index*rowHeight;
+   parts.push('<text x="91" y="'+(rowY+36)+'" fill="#f5fbf7" font-size="36" font-weight="500">'+escape(label)+'</text>');
+  });
+  parts.push('<circle cx="1000" cy="'+bodyBottom+'" r="9" fill="#e7f4ec"/>');
+  y=bodyBottom+sectionGap;
  }
  const artworkUri=artwork?'data:image/jpeg;base64,'+Buffer.from(artwork).toString('base64'):'';
- const hero=artworkUri?'<image href="'+artworkUri+'" x="58" y="58" width="964" height="184" preserveAspectRatio="xMidYMid slice"/>':'<rect x="58" y="58" width="964" height="184" rx="24" fill="#142a3b" stroke="#52768c" stroke-width="2"/>';
- const svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#07111b"/><stop offset="1" stop-color="#142a3b"/></linearGradient><linearGradient id="accent"><stop stop-color="#55b8dc"/><stop offset="1" stop-color="#b0e5f3"/></linearGradient><pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M44 0H0V44" fill="none" stroke="#b8d8e8" stroke-opacity=".055"/></pattern></defs><rect width="100%" height="100%" fill="url(#bg)"/><rect width="100%" height="100%" fill="url(#grid)"/><rect x="28" y="28" width="'+(width-56)+'" height="'+(height-56)+'" rx="30" fill="none" stroke="#34536a" stroke-width="2"/>'+hero+'<rect x="58" y="58" width="964" height="184" rx="24" fill="#07111b" fill-opacity=".62" stroke="#52768c" stroke-width="2"/><rect x="58" y="58" width="12" height="184" rx="6" fill="url(#accent)"/><text x="96" y="112" fill="#8bd7f0" font-size="19" letter-spacing="5" font-weight="700">RAYMON STUDIO • WHATSAPP</text><text x="96" y="180" fill="#f4f8fb" font-size="58" font-weight="800">'+escape(name)+'</text><text x="98" y="218" fill="#bdccd7" font-size="22">Your WhatsApp command centre • AI powered by '+escape(aiName)+'</text>'+parts.join('')+'<text x="88" y="'+(height-66)+'" fill="#8ca4b6" font-size="18" letter-spacing="2">POWERED BY HITMAN • RAYMON STUDIO</text><text x="990" y="'+(height-66)+'" text-anchor="end" fill="#8bd7f0" font-size="18">V2.0</text></svg>';
+ const hero=artworkUri
+  ?'<image href="'+artworkUri+'" x="0" y="0" width="'+width+'" height="'+heroHeight+'" preserveAspectRatio="xMidYMid slice"/>'
+  :'<rect x="0" y="0" width="'+width+'" height="'+heroHeight+'" fill="#101a20"/>';
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'"><defs><linearGradient id="heroFade" x1="0" y1="0" x2="0" y2="1"><stop offset=".56" stop-color="#07100d" stop-opacity="0"/><stop offset="1" stop-color="#14523f" stop-opacity=".9"/></linearGradient><pattern id="texture" width="46" height="46" patternUnits="userSpaceOnUse"><path d="M46 0H0V46" fill="none" stroke="#e7f4ec" stroke-opacity=".035" stroke-width="1"/></pattern></defs><rect width="'+width+'" height="'+height+'" fill="#14523f"/>'+hero+'<rect x="0" y="0" width="'+width+'" height="'+heroHeight+'" fill="url(#heroFade)"/><rect x="0" y="'+heroHeight+'" width="'+width+'" height="'+(height-heroHeight)+'" fill="#14523f"/><rect x="0" y="'+heroHeight+'" width="'+width+'" height="'+(height-heroHeight)+'" fill="url(#texture)"/><rect x="28" y="28" width="'+(width-56)+'" height="'+(height-56)+'" rx="28" fill="none" stroke="#d8eee4" stroke-opacity=".42" stroke-width="2"/><text x="540" y="'+(heroHeight+82)+'" text-anchor="middle" fill="#ffffff" font-size="48" font-weight="800" letter-spacing=".2">'+escape(name)+' — COMMAND MENU</text><text x="540" y="'+(heroHeight+129)+'" text-anchor="middle" fill="#c9e3d5" font-size="22" letter-spacing="3">V2 WHATSAPP COMMAND DIRECTORY</text>'+parts.join('')+'<text x="78" y="'+(height-63)+'" fill="#d4e9dd" font-size="19" letter-spacing="2">POWERED BY HITMAN • RAYMON STUDIO</text><text x="1000" y="'+(height-63)+'" text-anchor="end" fill="#ffffff" font-size="20" font-weight="700">V2</text></svg>';
  return sharp(Buffer.from(svg),{limitInputPixels:100000000}).png({compressionLevel:9}).toBuffer();
 }
-module.exports={renderV2Menu};
+module.exports={renderV2Menu,prepareGroups};
