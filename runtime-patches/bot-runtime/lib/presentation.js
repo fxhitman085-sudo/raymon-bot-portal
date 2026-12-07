@@ -55,20 +55,16 @@ function sendList(ctx,text,{target=ctx.jid,mentions=[],artwork=true}={}){
   const isV2=ctx.config?.name==='RAYMON V2',caption=String(text)||(isV2?'RAYMON V2':'RAYMON BOT');
   const opts=target===ctx.jid&&ctx.message?{quoted:ctx.message}:{},contextInfo=await listChannelContext(ctx);
   if(isV2){
-   const images=[process.env.V2_MENU_IMAGE_1||assets.v2[0],process.env.V2_MENU_IMAGE_2||assets.v2[1],process.env.V2_MENU_IMAGE_3||assets.v2[2]].filter(file=>/^https:\/\//i.test(file)||fs.existsSync(file));
-   const heading='✦ RAYMON V2 COMMAND CENTRE ✦';
-   const intro=heading+'\nYour V2 command guide. Use '+(ctx.prefix||'.')+'help <command> for details.';
-   if(images.length){
-    const saved=Number(ctx.db.get('presentation.v2.next',0)),index=Number.isInteger(saved)&&saved>=0?saved%images.length:0;
-    await ctx.sock.sendMessage(target,{image:{url:images[index]},caption:intro,...(contextInfo?{contextInfo}:{})},opts);
-    ctx.db.set('presentation.v2.next',(index+1)%images.length);
-   }else{
-    await ctx.sock.sendMessage(target,{text:intro,...(contextInfo?{contextInfo}:{})},opts);
-   }
-   const body=caption.replace(/^\\*RAYMON V2 — COMMAND MENU\\*\n?/, '').trim();
-   for(const part of chunks(body,2800)){
-    await ctx.sock.sendMessage(target,{text:part,...(contextInfo?{contextInfo}:{})},opts);
-   }
+   const images=assets.v2.filter(file=>fs.existsSync(file));
+   const saved=Number(ctx.db.get('presentation.v2.next',0)),index=Number.isInteger(saved)&&saved>=0?saved%Math.max(images.length,1):0;
+   const artwork=images.length?fs.readFileSync(images[index]):null;
+   const {renderV2Menu}=require('./v2-menu');
+   const {commandMap}=require('./commands');
+   const commands=[...commandMap.values()].filter(command=>!command.hidden&&(!command.v2Only||isV2));
+   const image=await renderV2Menu({name:'RAYMON V2',aiName:ctx.ai?.aiName||'AI',prefix:ctx.prefix||'.',commands,artwork});
+   const intro='RAYMON V2 • COMMAND MENU\\nUse '+(ctx.prefix||'.')+'help <command> for details.';
+   await ctx.sock.sendMessage(target,{image,caption:intro,...(contextInfo?{contextInfo}:{})},opts);
+   if(images.length)ctx.db.set('presentation.v2.next',(index+1)%images.length);
    return {ok:true,sent:true};
   }
   const index=ctx.db.get('presentation.next',0)===1?1:0,file=index?assets.animation:assets.still;
