@@ -85,13 +85,13 @@ function helpText(category,ctx) {
       const commands=entries.filter(command=>command.category===cat).map(command=>`${prefix}${command.name}`);
       const rows=[];
       for(let i=0;i<commands.length;i+=3)rows.push(commands.slice(i,i+3).join('   ·   '));
-      return `✦ ${labels[cat]||cat.toUpperCase()} ✦\\n${rows.join('\\n')}`;
-    }).join('\\n\\n');
+      return `✦ ${labels[cat]||cat.toUpperCase()} ✦\n${rows.join('\n')}`;
+    }).join('\n\n');
   }
   return categories.map(cat => [
     `* ${cat} *`,
     ...entries.filter(command => command.category === cat).map(command => `• ${prefix}${command.name}`)
-  ].join('\\n')).join('\\n\\n');
+  ].join('\n')).join('\n\n');
 }
 
 module.exports = { commandMap, executeCommand, isOwner, isMainOwner, helpText };
