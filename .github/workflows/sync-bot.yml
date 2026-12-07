@@ -46,7 +46,7 @@ jobs:
           repository: variefx-alt/raymon-v2-bot
           ref: main
           path: upstream-v2
-          token: \${{ secrets.BOT_READ_TOKEN }}
+          token: ${{ secrets.BOT_READ_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         if: steps.access.outputs.ready == 'true'
