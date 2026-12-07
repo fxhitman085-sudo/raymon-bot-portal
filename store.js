@@ -121,6 +121,38 @@ class Store {
     const deploymentColumns=this.all('PRAGMA table_info(deployments)');
     if(!deploymentColumns.some(column=>column.name==='bot_type'))
       this.db.exec("ALTER TABLE deployments ADD COLUMN bot_type TEXT NOT NULL DEFAULT 'raymon' CHECK(bot_type IN ('raymon','raymon_v2'))");
+
+    // Older portal databases accidentally enforced one deployment per account.
+    // Keep one shared account wallet while allowing several independent bot deployments.
+    const uniqueDeploymentIndexes=this.all('PRAGMA index_list(deployments)')
+      .filter(index=>index.unique)
+      .map(index=>({name:index.name,columns:this.all('PRAGMA index_info("'+String(index.name).replace(/"/g,'""')+'")').map(column=>column.name)}));
+    if(uniqueDeploymentIndexes.some(index=>index.columns.length===1&&index.columns[0]==='user_id')){
+      this.db.exec('PRAGMA foreign_keys=OFF');
+      try{
+        this.db.exec('BEGIN IMMEDIATE');
+        this.db.exec(`
+          CREATE TABLE deployments_multi (
+            id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), phone TEXT NOT NULL,
+            generation TEXT NOT NULL, intent TEXT NOT NULL, state TEXT NOT NULL, linked INTEGER NOT NULL DEFAULT 0,
+            paid_until INTEGER NOT NULL DEFAULT 0, pair_until INTEGER NOT NULL DEFAULT 0,
+            requested INTEGER NOT NULL DEFAULT 0, last_seen INTEGER NOT NULL DEFAULT 0,
+            verified_phone TEXT, bot_type TEXT NOT NULL DEFAULT 'raymon' CHECK(bot_type IN ('raymon','raymon_v2'))
+          );
+          INSERT INTO deployments_multi
+            (id,user_id,phone,generation,intent,state,linked,paid_until,pair_until,requested,last_seen,verified_phone,bot_type)
+          SELECT id,user_id,phone,generation,intent,state,linked,paid_until,pair_until,requested,last_seen,verified_phone,bot_type
+          FROM deployments;
+          DROP TABLE deployments;
+          ALTER TABLE deployments_multi RENAME TO deployments;
+          CREATE INDEX deployments_user ON deployments(user_id,requested,id);
+        `);
+        this.db.exec('COMMIT');
+      }catch(error){
+        try{this.db.exec('ROLLBACK');}catch{}
+        throw error;
+      }finally{this.db.exec('PRAGMA foreign_keys=ON');}
+    }
     this.db.exec(`CREATE TABLE IF NOT EXISTS deployment_ai (
       deployment_id TEXT PRIMARY KEY REFERENCES deployments(id), ai_name TEXT NOT NULL DEFAULT 'Zimmy',
       api_mode TEXT NOT NULL DEFAULT 'platform' CHECK(api_mode IN ('platform','byok')),
