@@ -192,6 +192,13 @@
                 <h3>Customize your bot</h3>
                 <p id="setup-number" class="small"></p>
                 <div id="setup-settings"></div>
+                <section id="v2-setup-options" hidden>
+                  <h4>RAYMON V2 AI setup</h4>
+                  <label for="setup-ai-name">What should your AI be called?</label><input id="setup-ai-name" maxlength="32" value="Zimmy" required>
+                  <label for="setup-ai-mode">Groq API</label><select id="setup-ai-mode"><option value="platform">Use platform-managed Groq API</option><option value="byok">Use my own Groq API key</option></select>
+                  <div id="setup-ai-key-wrap" hidden><label for="setup-ai-key">Your Groq API key</label><input id="setup-ai-key" type="password" autocomplete="new-password" placeholder="gsk_..." maxlength="300"></div>
+                  <p class="small">Your own key is encrypted before storage. It is never sent to WhatsApp or displayed again.</p>
+                </section>
                 <div class="actions">
                   <button class="button primary" type="submit">Generate Pairing Code</button>
                   <button id="skip-settings" class="button subtle" type="button">Use defaults</button>
