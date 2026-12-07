@@ -592,7 +592,7 @@ class Store {
       if(current?.linked)throw new PortalError(409,'Your WhatsApp is already linked. Use Resume bot.');
       if(current?.intent==='pair'&&current.pair_until>now&&current.phone===phone)return;
       if(current&&current.requested+45_000>now)throw new PortalError(429,'Wait 45 seconds between pairing attempts.');
-      if(user.coins<this.vip.rate(userId)&&!(current?.paid_until>now))throw new PortalError(409,'You need enough coins to start this bot.');
+      if(user.coins<this.vip.rate(userId,selectedType)&&!(current?.paid_until>now))throw new PortalError(409,'You need enough coins to start this bot.');
       const verifiedOwner=this.get('SELECT user_id FROM verified_numbers WHERE phone=?',phone);
       if((verifiedOwner&&verifiedOwner.user_id!==userId)||
         this.get("SELECT 1 FROM deployments WHERE phone=? AND user_id<>? AND id<>? AND intent='pair' AND pair_until>?",phone,userId,current?.id||'',now))
@@ -701,7 +701,7 @@ class Store {
     const now=this.clock();
     const running=this.all(`SELECT d.*,u.coins FROM deployments d JOIN users u ON u.id=d.user_id
       WHERE d.id<>? AND u.banned=0 AND ((d.intent='pair' AND d.pair_until>?) OR d.intent='run')`,id||'',now);
-    const count=running.filter(d=>d.paid_until>now||d.coins>=this.vip.rate(d.user_id)).length;
+    const count=running.filter(d=>d.paid_until>now||d.coins>=this.vip.rate(d.user_id,d.bot_type)).length;
     if(count>=this.maxBots)throw new PortalError(503,'All bot slots are currently occupied. Try again later.');
   }
   cancel(d){
@@ -722,7 +722,7 @@ class Store {
         if(d.intent!=='pause')this.event(userId,d.id,'Bot paused','The deployment was paused from the portal.');
       }else if(action==='restart'){
         if(!d.linked||d.intent!=='run')throw new PortalError(409,'Start the linked bot before restarting it.');
-        if(d.paid_until<=now&&user.coins<this.vip.rate(userId))throw new PortalError(409,'Your bot needs coins before it can restart.');
+        if(d.paid_until<=now&&user.coins<this.vip.rate(userId,selectedType))throw new PortalError(409,'Your bot needs coins before it can restart.');
         const prior=this.get('SELECT requested FROM portal_restart WHERE deployment_id=?',d.id);
         if(prior&&prior.requested+15_000>now)throw new PortalError(429,'A restart was requested recently.');
         this.run(`INSERT INTO portal_restart VALUES (?,?,?) ON CONFLICT(deployment_id)
@@ -731,7 +731,7 @@ class Store {
         this.event(userId,d.id,'Restart requested','The worker will reconnect this deployment with its saved session.');
       }else if(action==='resume'){
         if(!d.linked)throw new PortalError(409,'You need to pair your WhatsApp again.');
-        if(d.paid_until<=now&&user.coins<this.vip.rate(userId))throw new PortalError(409,'You need enough coins to resume.');
+        if(d.paid_until<=now&&user.coins<this.vip.rate(userId,selectedType))throw new PortalError(409,'You need enough coins to resume.');
         this.checkCapacity(d.id);
         if(d.intent!=='run')this.run("UPDATE deployments SET intent='run',state='connecting',last_seen=0 WHERE id=?",d.id);
       }else throw new PortalError(400,'Unknown bot action.');
@@ -776,7 +776,7 @@ class Store {
   state(d,user,now=this.clock()){
     if(user.banned)return 'suspended';
     if(d.intent==='pair'&&d.pair_until<=now)return 'expired';
-    if(d.intent==='run'&&d.paid_until<=now&&user.coins<this.vip.rate(user.id))return 'low_balance';
+    if(d.intent==='run'&&d.paid_until<=now&&user.coins<this.vip.rate(user.id,d.bot_type))return 'low_balance';
     if(d.intent==='run'&&(d.state==='connecting'||(d.state==='online'&&d.last_seen+12_000<=now)))return 'reconnecting';
     return d.state;
   }
@@ -784,7 +784,7 @@ class Store {
     if(user.banned||d.intent!=='run'||!d.linked||d.paid_until<=now||d.paid_until>now+LOW_BALANCE_WINDOW)return false;
     const {n}=this.get(`SELECT count(*) AS n FROM deployments WHERE user_id=? AND intent='run' AND linked=1
       AND (paid_until<? OR (paid_until=? AND id<=?))`,user.id,d.paid_until,d.paid_until,d.id);
-    return user.coins<n*this.vip.rate(user.id);
+    return user.coins<n*this.vip.rate(user.id,d.bot_type);
   }
   pendingRenewalNotices(){
     const now=this.clock();
@@ -795,7 +795,7 @@ class Store {
       d.paid_until>? AND d.paid_until<=? AND n.deployment_id IS NULL
       ORDER BY d.paid_until,d.id`,now,now+LOW_BALANCE_WINDOW);
     return rows.filter(d=>this.lowBalance(d,{id:d.user_id,coins:d.coins,banned:d.banned}))
-      .map(d=>({...d,rate:this.vip.rate(d.user_id)}));
+      .map(d=>({...d,rate:this.vip.rate(d.user_id,d.bot_type)}));
   }
   markRenewalNotice(id,paidUntil){
     this.run(`INSERT INTO renewal_notices VALUES (?,?) ON CONFLICT(deployment_id)
@@ -819,8 +819,8 @@ class Store {
     const occupied=this.all(`SELECT d.user_id,d.intent,d.pair_until,d.paid_until,u.coins
       FROM deployments d JOIN users u ON u.id=d.user_id
       WHERE u.banned=0 AND d.intent IN ('pair','run')`)
-      .filter(d=>d.intent==='pair'?d.pair_until>now&&(d.paid_until>now||d.coins>=this.vip.rate(d.user_id)):
-        d.paid_until>now||d.coins>=this.vip.rate(d.user_id));
+      .filter(d=>d.intent==='pair'?d.pair_until>now&&(d.paid_until>now||d.coins>=this.vip.rate(d.user_id,d.bot_type)):
+        d.paid_until>now||d.coins>=this.vip.rate(d.user_id,d.bot_type));
     const used=occupied.length,accountUsed=occupied.filter(d=>d.user_id===user.id).length;
     const cfg=this.recruitment.config();
     return {recruitment:this.get('SELECT id FROM rec_round WHERE closed IS NULL')?{ticker:cfg.ticker,speed:cfg.speed}:null,settingsDefaults:DEFAULTS,user:{id:user.id,name:user.name,email:user.email,coins:user.coins,isOwner:!!user.is_owner,
@@ -832,7 +832,7 @@ class Store {
       dailyBonus,referralProgram:{enabled:!!rewards.referralEnabled,inviterAmount:rewards.inviterAmount,
         inviteeAmount:rewards.inviteeAmount,trigger:rewards.referralTrigger,
         ownBonus:ownReferral||null,...this.referralStats(user.id)},
-      deployment:deployments[0]||null,deployments,history:this.history(user.id),price:this.vip.rate(user.id)};
+      deployment:deployments[0]||null,deployments,history:this.history(user.id),price:this.vip.rate(user.id,deployments[0]?.botType)};
   }
   history(id){return this.all('SELECT delta,kind,reason,created FROM ledger WHERE user_id=? ORDER BY created DESC,rowid DESC LIMIT 50',id);}
   ownerData(search='',id,{phoneSearch=true}={}){
@@ -909,7 +909,7 @@ class Store {
         WHERE u.banned=0 AND ((d.intent='pair' AND d.pair_until>?) OR
         (d.intent='run' AND d.linked=1))
         ORDER BY (d.state='online') DESC,d.requested`,now)
-        .filter(d=>d.paid_until>now||d.coins>=this.vip.rate(d.user_id)).slice(0,this.maxBots);
+        .filter(d=>d.paid_until>now||d.coins>=this.vip.rate(d.user_id,d.bot_type)).slice(0,this.maxBots);
       return active.map(d=>{
         const settings=this.get('SELECT revision,patch FROM bot_settings WHERE deployment_id=?',d.id);
         const groups=this.groupRequests.get(d.id);
@@ -975,7 +975,7 @@ class Store {
       this.codes.delete(d.id);
       if(d.state!=='online')this.event(d.user_id,d.id,'Bot connected','WhatsApp confirmed the deployment is connected.');
       let paidUntil=d.paid_until;
-      const charge=this.vip.rate(user.id);
+      const charge=this.vip.rate(user.id,d.bot_type);
       if(paidUntil<=now&&user.coins>=charge){
         this.credit(user.id,-charge,'uptime','24 hours of bot access');
         paidUntil=now+DAY;
