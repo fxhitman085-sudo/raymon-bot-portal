@@ -243,7 +243,7 @@ function draw(data){
     cards.replaceChildren();
     for(const bot of deployments){
       const card=element('article',undefined,'deployment');
-      const icon=element('span',undefined,'deployment-icon');
+      const icon=element('span',undefined,'deployment-icon'+(bot.botType==='raymon_v2'?' deployment-icon-v2':''));
       icon.setAttribute('aria-hidden','true');
       const heading=element('h2',bot.botType==='raymon_v2'?'RAYMON V2':(user.vip?.branding||'RAYMON BOT'));
       const title=element('div',undefined,'deployment-title');
