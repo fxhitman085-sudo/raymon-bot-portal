@@ -6,6 +6,7 @@ const formatDate=value=>new Date(value).toLocaleString(undefined,{month:'short',
 let recoveryId=sessionStorage.getItem('raymonRecoveryId');
 let current,selectedUser,selectedBotId,addingBot=false,botListView,pendingTransfer,workspaceView='home',manageOpen=false,refreshing=false,registering=false,recovering=!!recoveryId;
 let resetToken=null;
+let latestBotAvailability={};
 if(location.hash.startsWith('#reset='))history.replaceState(null,'',location.pathname+location.search);
 const referral=new URLSearchParams(location.search).get('ref');
 let authOpen=!!recoveryId,profileUser=null;
@@ -236,6 +237,15 @@ function draw(data){
   $('dashboard-deploy').hidden=user.banned;
   $('first-deploy').hidden=user.banned;
   $('add-bot').hidden=user.banned;
+  const availability=data.botAvailability||{};
+  latestBotAvailability=availability;
+  for(const [key,label] of [['raymon','RAYMON BOT'],['raymon_v2','RAYMON V2']]){
+    const option=$('bot-type').querySelector('option[value="'+key+'"]');
+    if(!option)continue;
+    const closed=!!availability[key]?.enabled&&!user.isOwner;
+    option.disabled=closed;
+    option.textContent=label+(closed?' — Under Maintenance':'');
+  }
   const listView=JSON.stringify([deployments.map(({id,phone,state,nextRenewal})=>({id,phone,state,nextRenewal})),user.banned,data.price]);
   if(listView!==botListView){
     botListView=listView;
@@ -389,6 +399,7 @@ function normalizedPhone(){
   const country=prefix.replace(/^\+/,'');
   return '+'+country+(country==='234'?phone.replace(/^0/,''):phone);
 }
+function dataMaintenance(botType){return latestBotAvailability?.[botType]||null;}
 async function requestPair(button,settings){
   if(pairBusy)return;
   pairBusy=true;
@@ -397,6 +408,8 @@ async function requestPair(button,settings){
       const phone=normalizedPhone(),add=addingBot||!selectedBotId;
       const existing=current?.deployments.find(bot=>bot.id===selectedBotId);
       const botType=add?$('bot-type').value:(existing?.botType||'raymon');
+      const maintenance=dataMaintenance(botType);
+      if(add&&maintenance?.enabled&&!current?.user?.isOwner)throw new Error(maintenance.message||botType+' is temporarily unavailable for new deployments.');
       const target=add?{phone,add:true,botType}:{phone,deploymentId:selectedBotId,botType};
       await request('/api/pair',{...target,...(settings&&{settings})});
       const view=await request('/api/me');
