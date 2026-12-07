@@ -3,7 +3,7 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const config=require('../config');
 class GroqAssistant{
- constructor({dataDir,apiKey,model,aiName}){this.dataDir=dataDir;this.apiKey=apiKey||config.groqApiKey;this.model=model||config.groqModel;this.aiName=String(aiName||config.aiName||'Zimmy').trim().slice(0,32);this.sessions=new Map();this.cache=new Map();}
+ constructor({dataDir,apiKey,model,aiName,onUsage}){this.dataDir=dataDir;this.apiKey=apiKey||config.groqApiKey;this.model=model||config.groqModel;this.aiName=String(aiName||config.aiName||'Zimmy').trim().slice(0,32);this.onUsage=typeof onUsage==='function'?onUsage:null;this.sessions=new Map();this.cache=new Map();}
  file(user){return path.join(this.dataDir,'ai-memory',Buffer.from(user).toString('hex')+'.json');}
  get available(){return !!this.apiKey;}
  async respond(ctx,prompt){
@@ -41,6 +41,7 @@ class GroqAssistant{
   if(/^(show|view|list) (my )?memories\??$/i.test(prompt))return data.memory.length?'What I remember:\n'+data.memory.map((x,i)=>(i+1)+'. '+x).join('\n'):'I do not have saved memories for you yet.';
   if(/^forget(?: that)?\s+/i.test(prompt)){const item=prompt.replace(/^forget(?: that)?\s+/i,'').trim().toLowerCase();if(!item)return 'Tell me which saved detail to forget, or say “forget everything”.';data.memory=data.memory.filter(x=>!x.toLowerCase().includes(item));await this.save(user,data);return 'I removed the matching note from your saved memory.';}
   const messages=[{role:'system',content:'You are '+this.aiName+', the WhatsApp AI assistant inside RAYMON V2. Be natural, helpful and accurate. Understand Nigerian English and Pidgin. Do not claim tools or abilities you do not have. User: '+displayName+'. Private saved facts for this user:\n'+(data.memory.join('\n')||'None')},...data.history.slice(-12),{role:'user',content:prompt}];
+  if(this.onUsage)await this.onUsage('message');
   const response=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+this.apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:this.model,messages,temperature:0.65,max_tokens:1800}),signal:AbortSignal.timeout(45000)});
   if(!response.ok){const error=await response.json().catch(()=>({}));throw new Error(error.error?.message||'Groq request failed ('+response.status+').');}
   const body=await response.json(),reply=body.choices?.[0]?.message?.content?.trim();if(!reply)throw new Error('Groq returned an empty response.');
