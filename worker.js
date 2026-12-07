@@ -360,7 +360,8 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
     bot.config.name='RAYMON V2';
     bot.config.maxMediaBytes=50*1024*1024;
     bot.db.set('mode','private');
-    bot.db.set('prefix',',');
+    const savedPrefix=bot.db.get('prefix');
+    if(!savedPrefix||savedPrefix===',')bot.db.set('prefix','.');
     bot.db.set('release.public-status-v1',true);
     bot.ai=new GroqAssistant({
       dataDir:path.join(dir,'v2-ai-data'),
@@ -381,13 +382,13 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
     const {extractText}=require('./bot-runtime/lib/bot');
     const originalMessages=bot.onMessages.bind(bot);
     bot.onMessages=async(batch,sock)=>{
-      await originalMessages(batch,sock);
+      try{await originalMessages(batch,sock);}catch(error){bot.log?.warn?.({event:'v2_base_handler_failed'},'Base command handler failed; V2 AI processing will continue.');}
       if(batch?.type!=='notify'||!bot.canProcessMessages?.())return;
       for(const message of batch.messages||[]){
         if(message.key?.fromMe||!message.message||!bot.canProcessMessages?.())continue;
         const jid=message.key.remoteJid||'';
         if(!jid||jid==='status@broadcast')continue;
-        const text=extractText(message);
+        const text=extractText(message.message);
         if(!text.trim())continue;
         const source=[message.key.participant,message.key.participantAlt,message.key.remoteJidAlt,message.key.remoteJid]
           .find(value=>typeof value==='string'&&value.endsWith('@s.whatsapp.net'))||'';
@@ -463,7 +464,7 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
         if(caption.length<=950){
           await ctx.sock.sendMessage(jid,{image,caption});
         }else{
-          await ctx.sock.sendMessage(jid,{image,caption:'RAYMON BOT — COMMAND MENU'});
+          await ctx.sock.sendMessage(jid,{image,caption:(ctx.config?.name==='RAYMON V2'?'RAYMON V2 — COMMAND MENU':'RAYMON BOT — COMMAND MENU')});
           for(let i=0;i<caption.length;i+=3500)
             await ctx.sock.sendMessage(jid,{text:caption.slice(i,i+3500)});
         }
