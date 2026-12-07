@@ -562,6 +562,15 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         const data=await body(req);
         return json(res,200,store.aiSupport.founder(user.id,data?.action,data));
       }
+      if(route==='/api/owner/v2-pricing'&&method==='GET'){
+        if(!user.is_owner)throw new PortalError(403,'Founder access required.');
+        return json(res,200,{pricing:store.v2Pricing()});
+      }
+      if(route==='/api/owner/v2-pricing'&&method==='POST'){
+        rateLimit(req,user.id,'v2-pricing-founder');
+        const data=await body(req);
+        return json(res,200,{pricing:store.updateV2Pricing(user.id,data)});
+      }
       if(route.startsWith('/api/v3/')){
         const fresh=()=>{if(store.session(session)?.id!==user.id)throw new PortalError(401,'Sign in to continue.');};
         if(await v3Route({store,req,res,url,user,fresh,rateLimit}))return;
