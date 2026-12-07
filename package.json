@@ -11,7 +11,7 @@
     "start": "node server.js",
     "worker": "node worker.js",
     "build": "mkdir -p bot-runtime bot-runtime-v2 && tar -xzf bot-runtime.tar.gz -C bot-runtime && if [ -f bot-runtime-v2.tar.gz ]; then tar -xzf bot-runtime-v2.tar.gz -C bot-runtime-v2; fi && cp -R runtime-patches/bot-runtime/. bot-runtime/ && cp -R runtime-patches/bot-runtime-v2/. bot-runtime-v2/",
-    "test": "node --test portal.test.js"
+    "test": "node --test portal.test.js runtime-patches/bot-runtime/test/*.test.js"
   },
   "dependencies": {
     "@google/genai": "2.32.0",
