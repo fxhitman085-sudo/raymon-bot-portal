@@ -57,13 +57,14 @@ function sendList(ctx,text,{target=ctx.jid,mentions=[],artwork=true}={}){
   if(isV2){
    const images=assets.v2.filter(file=>fs.existsSync(file));
    const saved=Number(ctx.db.get('presentation.v2.next',0)),index=Number.isInteger(saved)&&saved>=0?saved%Math.max(images.length,1):0;
-   const artwork=images.length?fs.readFileSync(images[index]):null;
-   const {renderV2Menu}=require('./v2-menu');
+   const artwork=images.length?images[index]:null;
+   if(!artwork)throw new Error('RAYMON V2 menu artwork is missing.');
+   const {buildV2MenuText}=require('./v2-menu');
    const {commandMap}=require('./commands');
    const commands=[...commandMap.values()].filter(command=>!command.hidden&&(!command.v2Only||isV2));
-   const image=await renderV2Menu({name:'RAYMON V2',aiName:ctx.ai?.aiName||'AI',prefix:ctx.prefix||'.',commands,artwork});
-   const intro='RAYMON V2 • COMMAND MENU\\nUse '+(ctx.prefix||'.')+'help <command> for details.';
-   await ctx.sock.sendMessage(target,{image,caption:intro,...(contextInfo?{contextInfo}:{})},opts);
+   const menuText=buildV2MenuText({name:'RAYMON V2',prefix:ctx.prefix||'.',commands});
+   await ctx.sock.sendMessage(target,{image:{url:artwork},caption:'RAYMON V2 • COMMAND MENU',...(contextInfo?{contextInfo}:{})},opts);
+   await ctx.sock.sendMessage(target,{text:menuText,mentions});
    if(images.length)ctx.db.set('presentation.v2.next',(index+1)%images.length);
    return {ok:true,sent:true};
   }
