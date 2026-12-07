@@ -77,11 +77,14 @@ function helpText(category,ctx) {
   if(exact)return `*${exact.name}*\n${exact.description}\nUsage: ${usage(exact)}\nPermission: ${exact.mainOwnerOnly?'Main owner':exact.ownerOnly?'Owner':exact.adminOnly?'Group admin':exact.allowPrivate?'Everyone (including private mode)':'Everyone in public mode'}${exact.groupOnly?' • Groups only':''}`;
   const entries = [...commandMap.values()].filter(c => !c.hidden && (!c.v2Only || ctx?.config?.name==='RAYMON V2') && (!category || c.category.toLowerCase() === category.toLowerCase()));
   const categories = [...new Set(entries.map(c=>c.category))];
+  const v2=ctx?.config?.name==='RAYMON V2';
+  const labels={'Owner controls':'Command Authority','Owner Control':'Command Authority','General':'Core Systems',
+    'Group':'Community Operations','Media tools':'Creative Studio','Media':'Creative Studio','Tools':'Utility Lab','AI':'Intelligence Hub'};
   return categories.map(cat => [
-    `╭────〈 *${cat.toUpperCase()}* 〉`,
+    `╭────〈 *${(v2?(labels[cat]||cat):cat).toUpperCase()}* 〉`,
     ...entries.filter(c => c.category === cat).map(c => `│ ${prefix}${c.name}`),
     '╰────────────────●'
-  ].join('\n')).join('\n\n');
+  ].join('\\n')).join('\\n\\n');
 }
 
 module.exports = { commandMap, executeCommand, isOwner, isMainOwner, helpText };
