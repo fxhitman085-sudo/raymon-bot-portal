@@ -69,8 +69,8 @@ class AiSupport {
   home(userId){
     this.s.requireActive(userId);
     const conversations=this.s.all('SELECT id,bot_id,status,created,updated FROM ai_support_conversations WHERE user_id=? ORDER BY updated DESC LIMIT 20',userId);
-    const bots=this.s.all('SELECT id,phone,state,linked,intent,last_seen FROM deployments WHERE user_id=? ORDER BY requested DESC',userId)
-      .map(bot=>({id:bot.id,phone:bot.phone,state:bot.state,linked:!!bot.linked,intent:bot.intent,lastSeen:bot.last_seen}));
+    const bots=this.s.all('SELECT id,bot_type,phone,state,linked,intent,last_seen FROM deployments WHERE user_id=? ORDER BY requested DESC',userId)
+      .map(bot=>({id:bot.id,botType:bot.bot_type||'raymon',name:bot.bot_type==='raymon_v2'?'RAYMON V2':'RAYMON BOT',phone:bot.phone,state:bot.state,linked:!!bot.linked,intent:bot.intent,lastSeen:bot.last_seen}));
     return {usage:this.usage(userId),conversations,bots,account:this.accountContext(userId),configured:!!process.env.GROQ_API_KEY};
   }
   accountContext(userId){
@@ -82,10 +82,10 @@ class AiSupport {
       created:ticket.created,updated:ticket.updated,assignee:ticket.assignee||null
     }));
     const deployments=this.s.all(
-      'SELECT id,phone,state,linked,intent,last_seen,paid_until,requested FROM deployments WHERE user_id=? AND state<>? ORDER BY requested DESC',
+      'SELECT id,bot_type,phone,state,linked,intent,last_seen,paid_until,requested FROM deployments WHERE user_id=? AND state<>? ORDER BY requested DESC',
       userId,'cancelled'
     ).map(bot=>({
-      id:bot.id,phoneSuffix:String(bot.phone||'').slice(-4),state:bot.state,
+      id:bot.id,botType:bot.bot_type||'raymon',name:bot.bot_type==='raymon_v2'?'RAYMON V2':'RAYMON BOT',phoneSuffix:String(bot.phone||'').slice(-4),state:bot.state,
       linked:!!bot.linked,intent:bot.intent,lastSeen:bot.last_seen||null,
       paidUntil:bot.paid_until||null,requested:bot.requested||null
     }));
@@ -143,6 +143,15 @@ class AiSupport {
     const context=this.accountContext(userId);
     const bot=context.deployments.find(item=>item.id===botId)||null;
     context.selectedBot=bot;
+    context.projectGuide={
+      bots:[
+        {name:'RAYMON BOT',type:'raymon',purpose:'Original WhatsApp bot runtime with its own commands and settings.'},
+        {name:'RAYMON V2',type:'raymon_v2',purpose:'Separate second-generation WhatsApp bot deployment. A customer can run it alongside the original bot, including on a different WhatsApp number; each deployment has its own session, AI identity, memory, prefix and settings, while the account coin wallet and VIP benefits are shared.'}
+      ],
+      v2:{defaultPrefix:'.',aiProvider:'Groq',aiIdentity:'Each V2 deployment can use its own saved AI name and natural-language trigger. Users may choose the portal default Groq API or supply their own Groq API key.',media:['Image description with Groq vision','Image conversion and compression','Video/audio conversion','Batch image processing','AI image editing, background replacement and image generation when FAL_KEY is configured','Public TikTok and Instagram downloads, subject to platform access restrictions'],menu:'V2 has its own command categories, menu artwork and bot identity. It must not reuse the original Raymon menu branding or artwork.'},
+      shared:{wallet:'Shared coin balance',vip:'Shared VIP membership and benefits',sessions:'Separate WhatsApp authentication sessions per deployment'}
+    };
+    context.recentDeployments=context.deployments;
     context.repairAllowance=this.usage(userId);
     const systemPrompt=[
       'You are RAYMON AI SUPPORT, the official support assistant built into the RAYMON BOT hosting portal.',
@@ -169,6 +178,10 @@ class AiSupport {
       '8. Support: customers can create support tickets, review their own tickets and escalate this AI conversation to an administrator. Never claim an escalation or repair succeeded until the portal confirms it.',
       '9. Community and updates: the portal includes community chat, announcements, releases, notifications and a leaderboard. VIP-only features are controlled by the active membership and release permissions.',
       '10. Staff and Founder areas: administrative actions are protected by server-side roles and permissions. Do not instruct customers to bypass permissions or imply the AI can grant coins, change VIP, reset passwords, ban users or edit another account.',
+      '11. Two bot products: RAYMON BOT is the original product and RAYMON V2 is a separate second-generation bot option. They are separate deployments and may run at the same time. Never describe V2 as merely a theme or rename of the original bot. The user can identify each deployment by its botType in the live account context.',
+      '12. RAYMON V2 AI: V2 uses Groq, not Gemini. The owner can choose the portal default Groq API or provide their own Groq API key during deployment. V2 has a natural-language AI identity: the user saves a name for their AI and can address it by that name in normal chat. If the saved name does not trigger a reply, treat it as a V2 natural-language routing issue, ask for the bot deployment and saved AI name, and escalate with those details; do not tell the user to use a Gemini key.',
+      '13. RAYMON V2 media and menu: V2 has its own rotating menu artwork and distinct category labels. Media commands include describe, convert, compress, background replacement, image edit, image generation, batch image processing and supported public TikTok/Instagram downloads. AI image editing/generation/background replacement requires the FAL_KEY deployment variable; Groq handles text and image understanding.',
+      '14. Prefix: the RAYMON V2 default prefix is a period (.). A user may change their personal prefix using the prefix command. Do not state that the default is a comma.',
       'ACCOUNT SECURITY:',
       'Use only the supplied account context. It belongs to the signed-in customer. Never query or disclose another customer record. Never request or reveal passwords, one-time codes, API keys, session tokens, WhatsApp auth files, full private phone numbers or secrets.',
       'You are advisory. You cannot change account data, perform billing actions, run shell commands or directly operate a customer deployment. The separate portal safe-reconnect button is the only repair action available here and is authorization-checked by the server.',
