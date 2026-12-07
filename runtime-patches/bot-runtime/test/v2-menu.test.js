@@ -12,3 +12,15 @@ test('V2 menu renders one complete PNG with artwork and categorized commands',as
  assert.ok(metadata.height>=900);
  assert.ok(image.length>1000);
 });
+
+test('V2 menu sends artwork and command list in exactly one WhatsApp message',async()=>{
+ const {sendList}=require('../lib/presentation');
+ const sent=[];
+ const db={get:(_key,fallback)=>fallback,set:()=>{}};
+ const ctx={config:{name:'RAYMON V2',prefix:'.'},prefix:'.',ai:{aiName:'Zimmy'},db,jid:'2348000000000@s.whatsapp.net',message:{key:{id:'menu-test'}},sock:{sendMessage:async(_jid,payload)=>{sent.push(payload);}},logger:{}};
+ const result=await sendList(ctx,'*RAYMON V2 — COMMAND MENU*\\n. ping');
+ assert.equal(result.sent,true);
+ assert.equal(sent.length,1);
+ assert.ok(Buffer.isBuffer(sent[0].image));
+ assert.match(sent[0].caption,/RAYMON V2/);
+});
