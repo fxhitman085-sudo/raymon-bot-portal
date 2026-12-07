@@ -170,6 +170,20 @@ test('expired pairing attempts cannot charge or permanently reserve a number',t=
   assert.equal(store.deployment(member).phone,phone2);
 });
 
+test('orphaned verified-number claims are released after the old deployment is gone',t=>{
+  const {store,owner,member}=fixture(t);
+  // Simulate a stale verified_numbers row left by an older deleted deployment.
+  store.run('INSERT INTO verified_numbers (phone,user_id) VALUES (?,?)',phone,owner);
+  assert.equal(store.get('SELECT user_id FROM verified_numbers WHERE phone=?',phone).user_id,owner);
+  store.pair(member,phone);
+  const attempt=store.deployment(member);
+  assert.equal(store.get('SELECT user_id FROM verified_numbers WHERE phone=?',phone),undefined);
+  store.sync([report(attempt,'online')]);
+  assert.equal(store.get('SELECT user_id FROM verified_numbers WHERE phone=?',phone).user_id,member);
+  // Once a real linked deployment exists, another account still cannot claim it.
+  assert.throws(()=>store.pair(owner,phone),{status:409});
+});
+
 test('an unlinked account can verify a replacement number without losing paid time or balance',t=>{
   const {store,advance,owner,member}=fixture(t);
   store.pair(member,phone);
