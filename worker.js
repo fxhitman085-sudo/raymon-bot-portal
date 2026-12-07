@@ -347,7 +347,7 @@ async function prepareRuntimeBot(){
   await fs.writeFile(file,source,{mode:0o600});
   runtimeVersionPatchReady=true;
 }
-async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={}}){
+async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},usageUrl,usageToken,fetcher=fetch}){
   if(botType==='raymon_v2'){
     // Reuse the complete, tested Raymon command/media runtime while keeping V2's
     // database, WhatsApp auth directory, prefix, AI identity and Groq key isolated.
@@ -366,7 +366,17 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={}})
       dataDir:path.join(dir,'v2-ai-data'),
       apiKey:task.groqApiKey||process.env.GROQ_API_KEY||cfg.groqApiKey,
       model:cfg.groqModel,
-      aiName:task.aiName||cfg.aiName
+      aiName:task.aiName||cfg.aiName,
+      onUsage:async kind=>{
+        const response=await fetcher(new URL('/internal/v2-usage',usageUrl),{
+          method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+usageToken},
+          body:JSON.stringify({deployment:id,generation:task.generation,kind}),
+          signal:AbortSignal.timeout(8000)
+        });
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(response.status===409?result.error||'Not enough coins to use RAYMON V2 AI.':'Coin billing is temporarily unavailable.');
+        return result;
+      }
     });
     const {extractText}=require('./bot-runtime/lib/bot');
     const originalMessages=bot.onMessages.bind(bot);
@@ -412,7 +422,7 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={}})
           const reply=await bot.ai.answer(sender,text,{quoted,displayName:message.pushName||'User'});
           if(reply&&bot.canProcessMessages?.())await sock.sendMessage(jid,{text:reply},{quoted:message});
         }catch(error){
-          if(bot.canProcessMessages?.())await sock.sendMessage(jid,{text:'AI is temporarily unavailable. Please try again shortly.'},{quoted:message}).catch(()=>{});
+          if(bot.canProcessMessages?.())await sock.sendMessage(jid,{text:/not enough coins/i.test(String(error.message||''))?String(error.message):'AI is temporarily unavailable. Please try again shortly.'},{quoted:message}).catch(()=>{});
           bot.log?.warn?.({event:'v2_groq_request_failed'},'V2 Groq request failed.');
         }
       }
