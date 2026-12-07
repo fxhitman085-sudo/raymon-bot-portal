@@ -217,6 +217,16 @@ class Store {
       referral_enabled INTEGER NOT NULL, inviter_amount INTEGER NOT NULL,
       invitee_amount INTEGER NOT NULL, referral_trigger TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS v2_pricing (
+      singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+      daily_rate INTEGER NOT NULL DEFAULT 10,
+      ai_platform INTEGER NOT NULL DEFAULT 1, ai_byok INTEGER NOT NULL DEFAULT 1,
+      image_analysis_platform INTEGER NOT NULL DEFAULT 2, image_analysis_byok INTEGER NOT NULL DEFAULT 2,
+      image_generation_platform INTEGER NOT NULL DEFAULT 5, image_generation_byok INTEGER NOT NULL DEFAULT 5,
+      image_edit_platform INTEGER NOT NULL DEFAULT 5, image_edit_byok INTEGER NOT NULL DEFAULT 5,
+      media_processing INTEGER NOT NULL DEFAULT 1
+    );
+    INSERT OR IGNORE INTO v2_pricing (singleton) VALUES (1);
     INSERT OR IGNORE INTO portal_rewards (singleton,daily_enabled,daily_amount,referral_enabled,inviter_amount,invitee_amount,referral_trigger) VALUES (1,1,2,1,5,5,'online');
     CREATE TABLE IF NOT EXISTS portal_referral_rewards (
       invitee TEXT PRIMARY KEY REFERENCES users(id), inviter TEXT NOT NULL REFERENCES users(id),
@@ -349,6 +359,46 @@ class Store {
     return this.get(`SELECT daily_enabled AS dailyEnabled,daily_amount AS dailyAmount,
       referral_enabled AS referralEnabled,inviter_amount AS inviterAmount,invitee_amount AS inviteeAmount,
       referral_trigger AS referralTrigger,starter_amount AS starterAmount FROM portal_rewards WHERE singleton=1`);
+  }
+  v2Pricing(){
+    return this.get(`SELECT daily_rate AS dailyRate,ai_platform AS aiPlatform,ai_byok AS aiByok,
+      image_analysis_platform AS imageAnalysisPlatform,image_analysis_byok AS imageAnalysisByok,
+      image_generation_platform AS imageGenerationPlatform,image_generation_byok AS imageGenerationByok,
+      image_edit_platform AS imageEditPlatform,image_edit_byok AS imageEditByok,
+      media_processing AS mediaProcessing FROM v2_pricing WHERE singleton=1`);
+  }
+  updateV2Pricing(actor,input){
+    return this.tx(()=>{
+      if(!this.requireActive(actor).is_owner)throw new PortalError(403,'Founder access required.');
+      const keys=['dailyRate','aiPlatform','aiByok','imageAnalysisPlatform','imageAnalysisByok',
+        'imageGenerationPlatform','imageGenerationByok','imageEditPlatform','imageEditByok','mediaProcessing'];
+      if(!input||!keys.every(key=>Number.isSafeInteger(input[key])&&input[key]>=0&&input[key]<=100000))
+        throw new PortalError(400,'Enter whole coin amounts from 0 to 100,000 for every V2 price.');
+      this.run(`UPDATE v2_pricing SET daily_rate=?,ai_platform=?,ai_byok=?,
+        image_analysis_platform=?,image_analysis_byok=?,image_generation_platform=?,image_generation_byok=?,
+        image_edit_platform=?,image_edit_byok=?,media_processing=? WHERE singleton=1`,
+        ...keys.map(key=>input[key]));
+      this.v3.audit(actor,'v2.pricing','RAYMON V2','Updated V2 coin pricing');
+      return this.v2Pricing();
+    });
+  }
+  chargeV2Usage(deploymentId,generation,kind){
+    const fields={message:['aiPlatform','aiByok'],image_analysis:['imageAnalysisPlatform','imageAnalysisByok'],
+      image_generation:['imageGenerationPlatform','imageGenerationByok'],image_edit:['imageEditPlatform','imageEditByok'],
+      media_processing:['mediaProcessing','mediaProcessing']};
+    if(!fields[kind])throw new PortalError(400,'Unsupported V2 usage type.');
+    return this.tx(()=>{
+      const d=this.get("SELECT * FROM deployments WHERE id=? AND generation=? AND bot_type='raymon_v2'",deploymentId,generation);
+      if(!d||d.intent!=='run'||!d.linked||d.last_seen+20_000<=this.clock())
+        throw new PortalError(409,'RAYMON V2 is not currently online.');
+      const user=this.requireActive(d.user_id),ai=this.deploymentAi(deploymentId),prices=this.v2Pricing();
+      const [platformKey,byokKey]=fields[kind];
+      const amount=ai.apiMode==='byok'&&byokKey!=='mediaProcessing'?prices[byokKey]:prices[platformKey];
+      if(!Number.isSafeInteger(amount)||amount<0)throw new PortalError(503,'V2 pricing is unavailable.');
+      if(user.coins<amount)throw new PortalError(409,'Not enough coins. Add coins to continue using RAYMON V2 AI.');
+      if(amount)this.credit(user.id,-amount,'v2_ai_usage','RAYMON V2 '+kind.replaceAll('_',' '));
+      return {charged:amount,balance:user.coins-amount};
+    });
   }
   updateRewardConfig(id,data){
     return this.tx(()=>{
