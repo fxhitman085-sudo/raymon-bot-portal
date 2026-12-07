@@ -128,10 +128,11 @@ test('Founder maintenance independently blocks new deployments without interrupt
   store.sync([report(original,'online')]);
   store.setBotMaintenance(owner,{botType:'raymon',enabled:true,message:'Routine work'});
   assert.equal(store.deployment(member).linked,1);
-  assert.throws(()=>store.pair(owner,phone2,{add:true,botType:'raymon'}),{status:503,message:'Routine work'});
+  const other=store.register({email:'other@example.test',name:'Other',digest:'test'}).id;
+  assert.throws(()=>store.pair(other,phone2,{add:true,botType:'raymon'}),{status:503,message:'Routine work'});
   store.setBotMaintenance(owner,{botType:'raymon_v2',enabled:false,message:''});
-  store.pair(owner,phone2,{add:true,botType:'raymon_v2'});
-  assert.equal(store.deployment(owner).bot_type,'raymon_v2');
+  store.pair(other,phone2,{add:true,botType:'raymon_v2'});
+  assert.equal(store.deployment(other).bot_type,'raymon_v2');
   assert.equal(store.botAvailability().raymon.enabled,true);
   assert.equal(store.botAvailability().raymon_v2.enabled,false);
 });
