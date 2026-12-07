@@ -216,6 +216,24 @@ test('coin adjustments are owner-only and bans cancel active work',t=>{
   assert.equal(store.user(member).coins,0);
 });
 
+test('V2 has Founder-configurable pricing and AI usage debits the shared wallet',t=>{
+  const {store,owner,member}=fixture(t);
+  const pricing={dailyRate:6,aiPlatform:3,aiByok:1,imageAnalysisPlatform:4,imageAnalysisByok:2,
+    imageGenerationPlatform:8,imageGenerationByok:5,imageEditPlatform:7,imageEditByok:4,mediaProcessing:2};
+  assert.throws(()=>store.updateV2Pricing(member,pricing),{status:403});
+  assert.deepEqual({...store.updateV2Pricing(owner,pricing)},pricing);
+  store.admin(owner,member,{action:'grant',amount:40,reason:'Fund V2 test'});
+  store.pair(member,phone,{add:true,botType:'raymon_v2'});
+  const bot=store.deployments(member)[0];
+  store.sync([report(bot,'online')]);
+  assert.equal(store.vip.rate(member,'raymon'),10);
+  assert.equal(store.vip.rate(member,'raymon_v2'),6);
+  const before=store.user(member).coins;
+  assert.deepEqual({...store.chargeV2Usage(bot.id,bot.generation,'message')},{charged:3,balance:before-3});
+  assert.equal(store.user(member).coins,before-3);
+  assert.throws(()=>store.chargeV2Usage(bot.id,'wrong-generation','message'),{status:409});
+});
+
 test('one account can deploy Raymon and V2 with the same WhatsApp number',t=>{
   const {store,owner,member}=fixture(t);
   store.admin(owner,member,{action:'grant',amount:30,reason:'Fund both bot deployments'});
