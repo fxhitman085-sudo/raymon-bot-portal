@@ -1,6 +1,6 @@
 'use strict';
-const CATEGORY_NAMES={'owner controls':'V2 CONTROL CENTRE','owner control':'V2 CONTROL CENTRE','bot information':'BOT STATUS & INFO','bot info':'BOT STATUS & INFO','general':'GENERAL','media tools':'MEDIA & DOWNLOADS','media':'MEDIA & DOWNLOADS','ai':'AI INTELLIGENCE','ai tools':'AI INTELLIGENCE','moderation':'GROUP MANAGEMENT','group management':'GROUP MANAGEMENT','access':'ACCESS & SECURITY','announcements':'UPDATES & ANNOUNCEMENTS','updates':'UPDATES & ANNOUNCEMENTS','fun':'COMMUNITY & FUN','tagall':'GROUP TOOLS'};
-const CATEGORY_ORDER=['V2 CONTROL CENTRE','BOT STATUS & INFO','AI INTELLIGENCE','MEDIA & DOWNLOADS','GROUP MANAGEMENT','GENERAL','GROUP TOOLS','COMMUNITY & FUN','UPDATES & ANNOUNCEMENTS','ACCESS & SECURITY'];
+const CATEGORY_NAMES={'owner controls':'V2 CONTROL CENTRE','owner control':'V2 CONTROL CENTRE','bot information':'BOT STATUS','bot info':'BOT STATUS','general':'GENERAL','media tools':'MEDIA & DOWNLOADS','media':'MEDIA & DOWNLOADS','ai':'AI INTELLIGENCE','ai tools':'AI INTELLIGENCE','moderation':'GROUP MANAGEMENT','group management':'GROUP MANAGEMENT','access':'ACCESS & SECURITY','announcements':'UPDATES','updates':'UPDATES','fun':'COMMUNITY & FUN','tagall':'GROUP TOOLS'};
+const CATEGORY_ORDER=['V2 CONTROL CENTRE','BOT STATUS','AI INTELLIGENCE','MEDIA & DOWNLOADS','GROUP MANAGEMENT','GENERAL','GROUP TOOLS','COMMUNITY & FUN','UPDATES','ACCESS & SECURITY'];
 function displayCategory(value){const key=String(value||'GENERAL').trim().toLowerCase();return CATEGORY_NAMES[key]||key.toUpperCase();}
 function prepareGroups(commands,prefix='.'){
  const groups=new Map();
@@ -9,7 +9,7 @@ function prepareGroups(commands,prefix='.'){
 }
 function buildV2MenuText({name='RAYMON V2',prefix='.',commands=[]}={}){
  const groups=prepareGroups(commands,prefix);
- const sections=groups.map(([category,items])=>'╭─〔 '+category+' 〕\n'+items.map((item,index)=>index===items.length-1?'╰─ '+item:'│ '+item).join('\n'));
- return ['╭━━〔 '+name+' • COMMAND MENU 〕━━╮','│ Use '+prefix+'help <command> for command details.','╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯',...sections,'','Powered by HITMAN • Raymon Studio'].join('\n');
+ const sections=groups.map(([category,items])=>category+'\n'+items.join('  ·  '));
+ return [name+' • COMMAND MENU','Use '+prefix+'help <command> for details.','',...sections,'','Powered by HITMAN • Raymon Studio'].join('\n');
 }
 module.exports={prepareGroups,buildV2MenuText};
