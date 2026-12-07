@@ -229,7 +229,7 @@ class Worker {
           return;
         }
       }
-      const {bot,close}=await this.createBot({dir,authDir,phone:task.phone,id:task.id});
+      const {bot,close}=await this.createBot({dir,authDir,phone:task.phone,id:task.id,botType:task.botType||'raymon',task});
       bot.sessions??={};
       bot.sessions.onlineAdmins=async()=>{
         const response=await this.fetcher(new URL('/internal/online-admins',this.url),{
@@ -347,7 +347,16 @@ async function prepareRuntimeBot(){
   await fs.writeFile(file,source,{mode:0o600});
   runtimeVersionPatchReady=true;
 }
-async function createRuntimeBot({dir,authDir,phone,id}){
+async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={}}){
+  if(botType==='raymon_v2'){
+    const v2=require('./bot-runtime-v2');
+    const cfg=require('./bot-runtime-v2/config');
+    const {RaymonV2Bot}=require('./bot-runtime-v2/lib/bot');
+    const bot=new RaymonV2Bot({...cfg,ownerNumber:phone.slice(1),pairingNumber:phone.slice(1),
+      dataDir:dir,authDir,tempDir:path.join(dir,'tmp'),sessionLabel:'portal-'+id.slice(0,8),
+      groqApiKey:process.env.GROQ_API_KEY||cfg.groqApiKey,aiName:task.aiName||cfg.aiName});
+    return {bot,close:async()=>{}};
+  }
   await prepareRuntimeBot();
   const config=require('./bot-runtime/config');
   const {RaymonBot}=require('./bot-runtime/lib/bot');
