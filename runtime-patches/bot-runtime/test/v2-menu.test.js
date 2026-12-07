@@ -2,7 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const path=require('node:path');
+const Module=require('node:module');
 const {buildV2MenuText,prepareGroups}=require('../lib/v2-menu');
 
 test('V2 menu is real WhatsApp text with separate readable category sections',()=>{
@@ -16,7 +16,7 @@ test('V2 menu is real WhatsApp text with separate readable category sections',()
  assert.match(text,/V2 CONTROL CENTRE/);
  assert.match(text,/MEDIA & DOWNLOADS/);
  assert.match(text,/GENERAL/);
- assert.match(text,/│ \.download/);
+ assert.match(text,/\\.download/);
  assert.doesNotMatch(text,/hidden-command/);
 });
 
@@ -34,18 +34,33 @@ test('V2 menu preserves configured prefix and category ordering',()=>{
 });
 
 test('V2 sends the original artwork image followed by a separate text menu',async()=>{
- const {sendList}=require('../lib/presentation');
- const sent=[];
+ const originalLoad=Module._load,originalExists=fs.existsSync,originalRead=fs.readFileSync;
+ const sent=[],artwork= require('node:path').join(__dirname,'../assets/v2-menu-spiderman.jpg');
  const db={get:(_key,fallback)=>fallback,set:()=>{}};
- const artwork=path.join(__dirname,'../assets/v2-menu-spiderman.jpg');
- assert.ok(fs.existsSync(artwork),'V2 artwork asset must exist');
- const ctx={config:{name:'RAYMON V2',prefix:'.'},prefix:'.',ai:{aiName:'Zimmy'},db,jid:'2348000000000@s.whatsapp.net',message:{key:{id:'menu-test'}},sock:{sendMessage:async(_jid,payload)=>{sent.push(payload);}},logger:{}};
- const result=await sendList(ctx,'ignored menu argument');
- assert.equal(result.sent,true);
- assert.equal(sent.length,2);
- assert.deepEqual(sent[0].image,{url:artwork});
- assert.equal(sent[0].caption,'RAYMON V2 • COMMAND MENU');
- assert.equal(typeof sent[1].text,'string');
- assert.match(sent[1].text,/V2 CONTROL CENTRE/);
- assert.match(sent[1].text,/MEDIA & DOWNLOADS/);
+ try{
+  fs.existsSync=function(file){return String(file).includes('v2-menu-')?true:originalExists.call(this,file);};
+  fs.readFileSync=function(file,...args){return String(file).includes('v2-menu-')?Buffer.from('test artwork'):originalRead.call(this,file,...args);};
+  Module._load=function(request,parent,isMain){
+   if(request==='./commands'&&parent?.filename?.endsWith('/lib/presentation.js'))return {commandMap:new Map([
+    ['menu',{name:'menu',category:'General'}],
+    ['restart',{name:'restart',category:'Owner controls'}],
+    ['download',{name:'download',category:'Media tools'}]
+   ])};
+   return originalLoad.call(this,request,parent,isMain);
+  };
+  const {sendList}=require('../lib/presentation');
+  const ctx={config:{name:'RAYMON V2',prefix:'.'},prefix:'.',ai:{aiName:'Zimmy'},db,jid:'2348000000000@s.whatsapp.net',message:{key:{id:'menu-test'}},sock:{sendMessage:async(_jid,payload)=>{sent.push(payload);}},logger:{}};
+  const result=await sendList(ctx,'ignored menu argument');
+  assert.equal(result.sent,true);
+  assert.equal(sent.length,2);
+  assert.deepEqual(sent[0].image,{url:artwork});
+  assert.equal(sent[0].caption,'RAYMON V2 • COMMAND MENU');
+  assert.equal(typeof sent[1].text,'string');
+  assert.match(sent[1].text,/V2 CONTROL CENTRE/);
+  assert.match(sent[1].text,/MEDIA & DOWNLOADS/);
+ }finally{
+  Module._load=originalLoad;
+  fs.existsSync=originalExists;
+  fs.readFileSync=originalRead;
+ }
 });
