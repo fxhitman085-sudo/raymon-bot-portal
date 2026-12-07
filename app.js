@@ -245,7 +245,7 @@ function draw(data){
       const card=element('article',undefined,'deployment');
       const icon=element('span',undefined,'deployment-icon');
       icon.setAttribute('aria-hidden','true');
-      const heading=element('h2',user.vip?.branding||'RAYMON BOT');
+      const heading=element('h2',bot.botType==='raymon_v2'?'RAYMON V2':(user.vip?.branding||'RAYMON BOT'));
       const title=element('div',undefined,'deployment-title');
       const state=user.banned?'suspended':bot.state;
       const status=element('span',names[state]||state,'bot-status');
@@ -308,6 +308,16 @@ function draw(data){
   const canLink=!user.banned&&!d?.linked&&!pending;
   $('pair-form').hidden=!canLink;
   drawSettings(data,d);
+  const aiPanel=$('bot-ai-panel');
+  if(aiPanel){
+    aiPanel.hidden=d?.botType!=='raymon_v2';
+    if(d?.botType==='raymon_v2'){
+      $('bot-ai-name').value=d.ai?.aiName||'Zimmy';
+      $('bot-ai-mode').value=d.ai?.apiMode||'platform';
+      $('bot-ai-key-wrap').hidden=$('bot-ai-mode').value!=='byok';
+      $('bot-ai-key').value='';
+    }
+  }
   if(canLink&&d?.phone&&!$('phone').value)$('phone').value=d.phone;
   $('pair-code-area').hidden=!d?.code;
   $('pair-code').textContent=d?.code||'';
@@ -384,10 +394,12 @@ async function requestPair(button,settings){
   try{
     await action(button,async()=>{
       const phone=normalizedPhone(),add=addingBot||!selectedBotId;
-      const target=add?{phone,add:true}:{phone,deploymentId:selectedBotId};
+      const existing=current?.deployments.find(bot=>bot.id===selectedBotId);
+      const botType=add?$('bot-type').value:(existing?.botType||'raymon');
+      const target=add?{phone,add:true,botType}:{phone,deploymentId:selectedBotId,botType};
       await request('/api/pair',{...target,...(settings&&{settings})});
       const view=await request('/api/me');
-      selectedBotId=view.deployments.find(bot=>bot.phone===phone)?.id;
+      selectedBotId=view.deployments.find(bot=>bot.phone===phone&&bot.botType===botType)?.id;
       addingBot=false;
       resetSetup();
       $('phone').value='';
@@ -406,6 +418,8 @@ $('pair-form').addEventListener('submit',event=>{
   if(customize){void requestPair(event.submitter,readSetup());return;}
   note('');
   const existing=addingBot?null:current?.deployments.find(bot=>bot.id===selectedBotId);
+  $('bot-type').value=existing?.botType||$('bot-type').value||'raymon';
+  $('bot-type').disabled=!!existing;
   readSetup=buildSettings($('setup-settings'),'setup',existing?.settings.values||current.settingsDefaults);
   $('setup-number').textContent=phone;
   $('skip-settings').textContent=existing?'Use current settings':'Use defaults';
@@ -416,6 +430,20 @@ $('pair-form').addEventListener('submit',event=>{
 });
 $('back-number').addEventListener('click',()=>{resetSetup();$('phone').focus();});
 $('skip-settings').addEventListener('click',()=>void requestPair($('skip-settings')));
+$('bot-ai-mode').addEventListener('change',()=>{$('bot-ai-key-wrap').hidden=$('bot-ai-mode').value!=='byok';});
+$('bot-ai-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  const deploymentId=selectedBotId;
+  if(!deploymentId)return note('Select a RAYMON V2 deployment first.',true);
+  const payload={deploymentId,aiName:$('bot-ai-name').value.trim(),apiMode:$('bot-ai-mode').value};
+  if(payload.apiMode==='byok')payload.apiKey=$('bot-ai-key').value.trim();
+  action(event.submitter,async()=>{
+    await request('/api/deployment-ai',payload);
+    $('bot-ai-key').value='';
+    draw(await request('/api/me'));
+    note('RAYMON V2 AI settings saved.');
+  });
+});
 $('edit-settings-form').addEventListener('input',()=>{editingDirty=true;});
 $('edit-settings-form').addEventListener('submit',event=>{
   event.preventDefault();
