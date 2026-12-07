@@ -1,5 +1,5 @@
 name: Sync RAYMON BOT
-# Immediate sync on portal pushes and scheduled safety net only
+# Immediate sync on portal pushes; manual reruns also package the latest upstream bot source.
 on:
   push:
     branches: [main]
