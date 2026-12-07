@@ -31,7 +31,15 @@ function cc4Build(){
   identityText.append(element('strong','RAYMON CONTROL'),element('small','CONTROL CENTER 4.0'));
   identity.append(identityText);sidebar.append(identity);
   const nav=element('nav',undefined,'cc4-nav');
+  const navGroups=new Map();
+  const groupNames={overview:'COMMAND CENTER',users:'ACCOUNTS & STAFF',staff:'ACCOUNTS & STAFF',roles:'ACCOUNTS & STAFF',recruitment:'ACCOUNTS & STAFF',bots:'BOT OPERATIONS',maintenance:'BOT OPERATIONS',releases:'BOT OPERATIONS',finance:'BUSINESS & REVENUE',vip:'BUSINESS & REVENUE',marketing:'BUSINESS & REVENUE',support:'SUPPORT & COMMUNITY',chat:'SUPPORT & COMMUNITY',recovery:'SECURITY',audit:'SECURITY'};
   for(const [key,label,icon] of cc4Pages){
+    const groupName=groupNames[key]||'MORE';
+    if(!navGroups.has(groupName)){
+      const group=element('div',undefined,'cc4-nav-group');
+      group.append(element('p',groupName,'cc4-nav-heading'));
+      nav.append(group);navGroups.set(groupName,group);
+    }
     const button=element('button',undefined,'cc4-link');
     button.id='cc4-tab-'+key;
     button.type='button';button.dataset.cc4Tab=key;
@@ -41,7 +49,7 @@ function cc4Build(){
     const title=element('span',label);
     button.append(glyph,title);
     button.addEventListener('click',()=>cc4Show(key));
-    nav.append(button);
+    navGroups.get(groupName).append(button);
   }
   sidebar.append(nav);
   const workspace=element('div',undefined,'cc4-workspace');
