@@ -971,12 +971,19 @@ class Store {
       if(d.intent==='pair'){
         const existing=this.get('SELECT user_id FROM verified_numbers WHERE phone=?',d.phone);
         if(existing&&existing.user_id!==d.user_id){
-          this.run("UPDATE deployments SET intent='pause',state='pair_failed',pair_until=0 WHERE id=?",d.id);
-          this.codes.delete(d.id);
-          return;
+          const liveClaim=this.get("SELECT 1 FROM deployments WHERE verified_phone=? AND user_id=? AND linked=1 AND state<>'cancelled' AND id<>? LIMIT 1",d.phone,existing.user_id,d.id);
+          if(liveClaim){
+            this.run("UPDATE deployments SET intent='pause',state='pair_failed',pair_until=0 WHERE id=?",d.id);
+            this.codes.delete(d.id);
+            return;
+          }
+          // The old account no longer has a linked deployment. The successful
+          // WhatsApp handshake proves control of this number, so transfer its
+          // verified-number ownership to the account completing the link.
+          this.run('DELETE FROM verified_numbers WHERE phone=? AND user_id=?',d.phone,existing.user_id);
         }
         if(d.verified_phone&&d.verified_phone!==d.phone&&!this.get("SELECT 1 FROM deployments WHERE verified_phone=? AND user_id=? AND id<>? AND state<>'cancelled'",d.verified_phone,d.user_id,d.id))this.run('DELETE FROM verified_numbers WHERE phone=? AND user_id=?',d.verified_phone,d.user_id);
-        this.run('INSERT OR IGNORE INTO verified_numbers (phone,user_id) VALUES (?,?)',d.phone,d.user_id);
+        this.run('INSERT INTO verified_numbers (phone,user_id) VALUES (?,?) ON CONFLICT(phone) DO UPDATE SET user_id=excluded.user_id',d.phone,d.user_id);
         this.run('UPDATE deployments SET verified_phone=? WHERE id=?',d.phone,d.id);
         this.v3.rememberPhone(d.user_id,d.phone);
       }
