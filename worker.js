@@ -406,8 +406,8 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={}})
           }catch(error){bot.log?.warn?.({event:'v2_link_warning_failed'},'V2 link warning could not be applied.');}
         }
         const quote=message.message.extendedTextMessage?.contextInfo;
-        const own=String(sock.user?.id||'').replace(/:\\d+@/,'@');
-        const quoted=!!quote?.quotedMessage&&(!jid.endsWith('@g.us')||String(quote.participant||'').replace(/:\\d+@/,'@')===own);
+        const own=String(sock.user?.id||'').replace(/:\d+@/,'@');
+        const quoted=!!quote?.quotedMessage&&(!jid.endsWith('@g.us')||String(quote.participant||'').replace(/:\d+@/,'@')===own);
         try{
           const reply=await bot.ai.answer(sender,text,{quoted,displayName:message.pushName||'User'});
           if(reply&&bot.canProcessMessages?.())await sock.sendMessage(jid,{text:reply},{quoted:message});
