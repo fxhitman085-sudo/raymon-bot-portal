@@ -21,6 +21,7 @@ function renderV3Access(user){
     previousRole=roleKey;
   }
   $('founder-payments-panel').hidden=$('founder-packages-panel').hidden=!user.isOwner;
+  $('founder-v2-pricing-panel').hidden=!user.isOwner;
   $('founder-ai-support-panel').hidden=!user.isOwner;
   $('founder-ai-admin-panel').hidden=!user.isOwner;
   $('view-owner').hidden=!canAdmin();
@@ -94,6 +95,39 @@ function bindPanel(panel,load){
     if($(panel).open)load().catch(error=>note(error.message,true));
   });
 }
+const v2PriceFields=[
+  ['dailyRate','Daily deployment / 24-hour renewal'],
+  ['aiPlatform','AI message · platform Groq key'],
+  ['aiByok','AI message · user Groq key'],
+  ['imageAnalysisPlatform','Image analysis · platform key'],
+  ['imageAnalysisByok','Image analysis · user key'],
+  ['imageGenerationPlatform','Image generation · platform key'],
+  ['imageGenerationByok','Image generation · user key'],
+  ['imageEditPlatform','Image editing · platform key'],
+  ['imageEditByok','Image editing · user key'],
+  ['mediaProcessing','Other media processing']
+];
+async function loadV2Pricing(){
+  const {pricing}=await request('/api/owner/v2-pricing');
+  const host=$('founder-v2-pricing'),form=element('form',undefined,'v3-form'),fields={};
+  for(const [key,label] of v2PriceFields){
+    fields[key]=v3Field(form,label,v3Input('number',{
+      min:0,max:100000,step:1,value:pricing[key],required:true,inputMode:'numeric'
+    }));
+  }
+  v3Submit(form,'Save RAYMON V2 prices',async()=>{
+    const values={};
+    for(const [key,field] of Object.entries(fields)){
+      if(!field.reportValidity())return;
+      values[key]=Number(field.value);
+    }
+    await request('/api/owner/v2-pricing',values);
+    note('RAYMON V2 coin pricing saved.');
+    await loadV2Pricing();
+  });
+  host.replaceChildren(form);
+}
+bindPanel('founder-v2-pricing-panel',loadV2Pricing);
 
 const ticketContainer=staff=>$(staff?'staff-inbox':'ticket-inbox');
 const ticketParams=(staff,extra)=>({staff:Number(staff),...extra});
