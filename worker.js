@@ -349,7 +349,6 @@ async function prepareRuntimeBot(){
 }
 async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={}}){
   if(botType==='raymon_v2'){
-    const v2=require('./bot-runtime-v2');
     const cfg=require('./bot-runtime-v2/config');
     const {RaymonV2Bot}=require('./bot-runtime-v2/lib/bot');
     const bot=new RaymonV2Bot({...cfg,ownerNumber:phone.slice(1),pairingNumber:phone.slice(1),
