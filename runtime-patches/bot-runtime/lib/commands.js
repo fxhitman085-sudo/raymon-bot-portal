@@ -84,7 +84,7 @@ function helpText(category,ctx) {
     `╭────〈 *${(v2?(labels[cat]||cat):cat).toUpperCase()}* 〉`,
     ...entries.filter(c => c.category === cat).map(c => `│ ${prefix}${c.name}`),
     '╰────────────────●'
-  ].join('\\n')).join('\\n\\n');
+  ].join('\n')).join('\n\n');
 }
 
 module.exports = { commandMap, executeCommand, isOwner, isMainOwner, helpText };
