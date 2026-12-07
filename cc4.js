@@ -274,7 +274,7 @@ async async function cc4LoadMaintenance(){
     message.placeholder='This bot is temporarily unavailable while we perform maintenance. Please try again later.';
     message.value=state.message||'';
     label.append(message);
-    const save=element('button','Save '+title+' settings,' ,'button primary');
+    const save=element('button','Save '+title+' settings','button primary');
     save.type='button';
     save.addEventListener('click',()=>action(save,async()=>{
       const bots=(await request('/api/owner/maintenance',{botType:key,enabled:toggle.checked,message:message.value.trim()})).bots;
