@@ -1180,3 +1180,18 @@ button[aria-busy="true"]::after {
 /* Dedicated RAYMON V2 identity in the deployment directory. */
 .deployment-icon-v2 { background-image:url('/portal-hero.jpg'); background-size:cover; background-position:18% center; border:1px solid #2679d8; box-shadow:0 0 14px #087bff55; }
 .deployment-icon-v2::before,.deployment-icon-v2::after { display:none; }
+
+
+/* Founder bot availability controls. */
+.cc4-maintenance-card { display:grid; gap:16px; margin:14px 0; padding:20px; }
+.cc4-maintenance-head { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.cc4-maintenance-head h3 { margin:0 0 5px; }
+.cc4-maintenance-head p { margin:0; }
+.cc4-maintenance-toggle { display:flex; align-items:center; gap:9px; white-space:nowrap; font-size:12px; font-weight:650; }
+.cc4-maintenance-toggle input { width:19px; height:19px; accent-color:var(--accent); }
+.cc4-maintenance-card > label { display:grid; gap:8px; font-size:12px; color:var(--muted); }
+.cc4-maintenance-card textarea { width:100%; min-height:84px; resize:vertical; }
+@media(max-width:600px) {
+  .cc4-maintenance-card { padding:15px; }
+  .cc4-maintenance-head { align-items:flex-start; flex-direction:column; }
+}
