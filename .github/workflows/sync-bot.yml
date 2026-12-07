@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
   repository_dispatch:
-    types: [raymon-bot-updated]
+    types: [raymon-bot-updated, raymon-v2-updated]
 permissions:
   contents: read
 concurrency:
