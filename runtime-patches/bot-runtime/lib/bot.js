@@ -315,7 +315,7 @@ class RaymonBot {
           try{
             const url=new URL(candidate),host=url.hostname.toLowerCase().replace(/^www\./,'');
             if(url.protocol==='https:'&&(host==='tiktok.com'||host.endsWith('.tiktok.com')||host==='instagram.com'||host.endsWith('.instagram.com'))){
-              await ctx.reply('I detected a '+(host.includes('instagram')?'public Instagram':'public TikTok')+' link. Use ,download preview '+candidate+' to inspect it, or ,download '+candidate+' medium video to add it to your download queue.');
+              const commandPrefix=ctx.prefix||ctx.config.prefix||'.';await ctx.reply('I detected a '+(host.includes('instagram')?'public Instagram':'public TikTok')+' link. Use '+commandPrefix+'download preview '+candidate+' to inspect it, or '+commandPrefix+'download '+candidate+' medium video to add it to your download queue.');
               continue;
             }
           }catch{}
