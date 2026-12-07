@@ -242,14 +242,14 @@ function draw(data){
   for(const [key,label] of [['raymon','RAYMON BOT'],['raymon_v2','RAYMON V2']]){
     const option=$('bot-type').querySelector('option[value="'+key+'"]');
     if(!option)continue;
-    const closed=!!availability[key]?.enabled&&!user.isOwner;
+    const closed=!!availability[key]?.enabled;
     option.disabled=closed;
     option.textContent=label+(closed?' — Under Maintenance':'');
   }
   const availableTypes=[...$('bot-type').options].filter(option=>!option.disabled);
   if($('bot-type').selectedOptions[0]?.disabled&&availableTypes.length)$('bot-type').value=availableTypes[0].value;
   const continueButton=$('number-step').querySelector('button[type="submit"]');
-  if(continueButton)continueButton.disabled=!user.isOwner&&availableTypes.length===0;
+  if(continueButton)continueButton.disabled=availableTypes.length===0;
   const listView=JSON.stringify([deployments.map(({id,phone,state,nextRenewal})=>({id,phone,state,nextRenewal})),user.banned,data.price]);
   if(listView!==botListView){
     botListView=listView;
