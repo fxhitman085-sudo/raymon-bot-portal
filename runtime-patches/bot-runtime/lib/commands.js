@@ -80,10 +80,18 @@ function helpText(category,ctx) {
   const v2=ctx?.config?.name==='RAYMON V2';
   const labels={'Owner controls':'Command Authority','Owner Control':'Command Authority','General':'Core Systems',
     'Group':'Community Operations','Media tools':'Creative Studio','Media':'Creative Studio','Tools':'Utility Lab','AI':'Intelligence Hub'};
+  if(v2){
+    return categories.map(cat=>{
+      const commands=entries.filter(command=>command.category===cat).map(command=>`${prefix}${command.name}`);
+      const rows=[];
+      for(let i=0;i<commands.length;i+=3)rows.push(commands.slice(i,i+3).join('   ·   '));
+      return `✦ ${labels[cat]||cat.toUpperCase()} ✦\\n${rows.join('\\n')}`;
+    }).join('\\n\\n');
+  }
   return categories.map(cat => [
-    `* ${(v2?(labels[cat]||cat):cat)} *`,
+    `* ${cat} *`,
     ...entries.filter(command => command.category === cat).map(command => `• ${prefix}${command.name}`)
-  ].join('\n')).join('\n\n');
+  ].join('\\n')).join('\\n\\n');
 }
 
 module.exports = { commandMap, executeCommand, isOwner, isMainOwner, helpText };
