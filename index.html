@@ -185,7 +185,7 @@
               <div id="diagnostic-report" role="status"></div>
             </details>
             <form id="pair-form">
-              <div id="number-step"><div class="phone-fields"><div><label for="country-code">Country code</label><input id="country-code" type="tel" inputmode="tel" autocomplete="tel-country-code" maxlength="5" placeholder="+234"></div>
+              <div id="number-step"><label for="bot-type">Choose bot</label><select id="bot-type"><option value="raymon">RAYMON BOT</option><option value="raymon_v2">RAYMON V2</option></select><div class="phone-fields"><div><label for="country-code">Country code</label><input id="country-code" type="tel" inputmode="tel" autocomplete="tel-country-code" maxlength="5" placeholder="+234"></div>
               <div><label for="phone">WhatsApp number</label><input id="phone" name="phone" type="tel" autocomplete="tel-national" inputmode="tel" maxlength="24" placeholder="800 000 0000" required></div></div>
               <button class="button primary" type="submit">Continue</button></div>
               <div id="customize-step" hidden>
@@ -213,6 +213,16 @@
                 <div id="edit-settings"></div>
                 <button class="button primary" type="submit">Save settings</button>
               </form>
+              <details id="bot-ai-panel" class="settings-section" hidden>
+                <summary>RAYMON V2 AI</summary>
+                <form id="bot-ai-form">
+                  <label for="bot-ai-name">AI name</label><input id="bot-ai-name" maxlength="32" value="Zimmy" required>
+                  <label for="bot-ai-mode">Groq API mode</label><select id="bot-ai-mode"><option value="platform">Use platform Groq API</option><option value="byok">Use my own Groq API key</option></select>
+                  <div id="bot-ai-key-wrap" hidden><label for="bot-ai-key">Your Groq API key</label><input id="bot-ai-key" type="password" autocomplete="new-password" placeholder="gsk_..." maxlength="300"></div>
+                  <p class="small">Your key is encrypted before storage and is never shown again after saving.</p>
+                  <button class="button primary" type="submit">Save AI settings</button>
+                </form>
+              </details>
               <details class="settings-section groups-settings">
                 <summary>Groups</summary>
                 <p class="small">Choose a group where this WhatsApp account is an admin.</p>
