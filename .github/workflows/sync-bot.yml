@@ -40,13 +40,24 @@ jobs:
           path: upstream-bot
           token: ${{ secrets.BOT_READ_TOKEN }}
           persist-credentials: false
+      - name: Check V2 repository access
+        id: v2access
+        env:
+          V2_READ_TOKEN: ${{ secrets.V2_READ_TOKEN }}
+          PORTAL_SYNC_TOKEN: ${{ secrets.PORTAL_SYNC_TOKEN }}
+        run: |
+          if [[ -n "$V2_READ_TOKEN" && -n "$PORTAL_SYNC_TOKEN" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Add V2_READ_TOKEN with read access to variefx-alt/raymon-v2-bot to package RAYMON V2."
+          fi
       - uses: actions/checkout@v4
-        if: steps.access.outputs.ready == 'true'
+        if: steps.v2access.outputs.ready == 'true'
         with:
           repository: variefx-alt/raymon-v2-bot
           ref: main
           path: upstream-v2
-          token: ${{ secrets.BOT_READ_TOKEN }}
+          token: ${{ secrets.V2_READ_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         if: steps.access.outputs.ready == 'true'
@@ -54,10 +65,13 @@ jobs:
           node-version: '24'
       - name: Package bot source
         id: bundle
-        if: steps.access.outputs.ready == 'true'
+        if: steps.access.outputs.ready == 'true' || steps.v2access.outputs.ready == 'true'
+        env:
+          BOT_READ_TOKEN: ${{ secrets.BOT_READ_TOKEN }}
+          V2_READ_TOKEN: ${{ secrets.V2_READ_TOKEN }}
         run: |
-          node scripts/package-bot-runtime.js upstream-bot
-          node scripts/package-v2-runtime.js upstream-v2
+          if [[ -n "$BOT_READ_TOKEN" ]]; then node scripts/package-bot-runtime.js upstream-bot; fi
+          if [[ -n "$V2_READ_TOKEN" ]]; then node scripts/package-v2-runtime.js upstream-v2; fi
           if ! git diff --quiet -- bot-runtime.tar.gz bot-runtime-v2.tar.gz || [[ -n "$(git status --porcelain -- bot-runtime-version.json bot-runtime-v2-version.json)" ]]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
