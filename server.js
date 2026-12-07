@@ -575,7 +575,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         const data=await body(req);
         if(data?.deploymentId!==undefined&&typeof data.deploymentId!=='string')throw new PortalError(400,'Select a bot.');
         store.pair(user.id,typeof data?.phone==='string'?data.phone.trim().replace(/[ ()-]/g,''):null,
-          {add:data?.add===true,id:data?.deploymentId,settings:data?.settings});
+          {add:data?.add===true,id:data?.deploymentId,settings:data?.settings,botType:data?.botType});
         return json(res,202,{ok:true});
       }
       if(method==='POST'&&route==='/api/bot-settings'){
