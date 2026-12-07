@@ -97,6 +97,9 @@ class Store {
         `));
       }finally{this.db.exec('PRAGMA foreign_keys=ON');}
     }
+    const deploymentColumns=this.all('PRAGMA table_info(deployments)');
+    if(!deploymentColumns.some(column=>column.name==='bot_type'))
+      this.db.exec("ALTER TABLE deployments ADD COLUMN bot_type TEXT NOT NULL DEFAULT 'raymon' CHECK(bot_type IN ('raymon','raymon_v2'))");
     this.db.exec(`CREATE TABLE IF NOT EXISTS bot_settings (
       deployment_id TEXT PRIMARY KEY REFERENCES deployments(id), revision TEXT,
       patch TEXT NOT NULL DEFAULT '{}', applied TEXT
@@ -443,13 +446,16 @@ class Store {
     if(!user||user.banned)throw new PortalError(403,BAN_MESSAGE);
     return user;
   }
-  pair(userId,phone,{add=false,id,settings}={}){
+  pair(userId,phone,{add=false,id,settings,botType}={}){
     if(typeof phone!=='string'||!/^\+[1-9][0-9]{7,14}$/.test(phone))
       throw new PortalError(400,'Enter your WhatsApp number with its country code, such as +234…');
     return this.tx(()=>{
       const user=this.requireActive(userId), now=this.clock();
       const current=add?null:this.deployment(userId,id);
       if(id!==undefined&&!current)throw new PortalError(404,'Bot not found.');
+      const selectedType=botType||current?.bot_type||'raymon';
+      if(!['raymon','raymon_v2'].includes(selectedType))throw new PortalError(400,'Select a supported bot type.');
+      if(current&&current.bot_type!==selectedType)throw new PortalError(409,'A deployment cannot change bot type. Create a separate deployment instead.');
       if(current?.linked)throw new PortalError(409,'Your WhatsApp is already linked. Use Resume bot.');
       if(current?.intent==='pair'&&current.pair_until>now&&current.phone===phone)return;
       if(current&&current.requested+45_000>now)throw new PortalError(429,'Wait 45 seconds between pairing attempts.');
@@ -461,10 +467,10 @@ class Store {
       const activeCount=this.deployments(userId).filter(bot=>bot.id!==current?.id).length;
       if(activeCount>=this.vip.slotLimit(userId))throw new PortalError(409,'Your bot slot allowance is full. Upgrade VIP or cancel an unused bot.');
       const botId=current?.id||randomUUID(),generation=randomUUID();
-      this.run(`INSERT INTO deployments (id,user_id,phone,generation,intent,state,pair_until,requested)
-        VALUES (?,?,?,?,'pair','queued',?,?)
+      this.run(`INSERT INTO deployments (id,user_id,phone,generation,intent,state,pair_until,requested,bot_type)
+        VALUES (?,?,?,?,'pair','queued',?,?,?)
         ON CONFLICT(id) DO UPDATE SET phone=excluded.phone,generation=excluded.generation,intent='pair',state='queued',
-        pair_until=excluded.pair_until,requested=excluded.requested,last_seen=0`,botId,userId,phone,generation,now+PAIR_WINDOW,now);
+        pair_until=excluded.pair_until,requested=excluded.requested,last_seen=0`,botId,userId,phone,generation,now+PAIR_WINDOW,now,selectedType);
       if(settings!==undefined)this.queueSettings(botId,settings);
       this.codes.delete(botId);
       this.event(userId,botId,'Pairing requested','Waiting for a pairing code from WhatsApp.');
@@ -639,7 +645,7 @@ class Store {
     const ownReferral=this.get('SELECT invitee_amount AS amount,paid_at AS paidAt FROM portal_referral_rewards WHERE invitee=?',user.id);
     const deployments=this.deployments(user.id).map(d=>{
       const code=this.codes.get(d.id);
-      return {id:d.id,phone:d.phone,requested:d.requested||null,state:this.state(d,user,now),linked:!!d.linked,settings:this.settingsView(d.id),paidUntil:d.paid_until||null,
+      return {id:d.id,botType:d.bot_type||'raymon',phone:d.phone,requested:d.requested||null,state:this.state(d,user,now),linked:!!d.linked,settings:this.settingsView(d.id),paidUntil:d.paid_until||null,
         nextRenewal:d.intent==='run'&&d.linked&&d.paid_until>now&&!user.banned?d.paid_until:null,
         lowBalanceAlert:this.lowBalance(d,user,now),
         workerAvailable:this.workerSeen!==null&&this.workerSeen+15_000>now,
@@ -675,9 +681,9 @@ class Store {
       WHERE lower(u.email) LIKE ? OR lower(u.name) LIKE ? OR EXISTS
       (SELECT 1 FROM deployments d WHERE d.user_id=u.id AND d.state<>'cancelled' AND d.phone LIKE ?)
       ORDER BY u.created DESC LIMIT 100`,q,q,phoneSearch?q:null);
-    const bots=this.all("SELECT id,phone,intent,state,paid_until,pair_until,last_seen FROM deployments WHERE user_id=? AND state<>'cancelled' ORDER BY requested,id",id||'');
+    const bots=this.all("SELECT id,bot_type,phone,intent,state,paid_until,pair_until,last_seen FROM deployments WHERE user_id=? AND state<>'cancelled' ORDER BY requested,id",id||'');
     const selected=id?this.user(id):null;
-    const deployments=selected?bots.map(d=>({id:d.id,phone:d.phone,state:this.state(d,selected)})):[];
+    const deployments=selected?bots.map(d=>({id:d.id,botType:d.bot_type||'raymon',phone:d.phone,state:this.state(d,selected)})):[ ];
     const stats=this.get(`SELECT (SELECT count(*) FROM users) AS users,
       (SELECT count(*) FROM deployments WHERE state<>'cancelled') AS deployments,
       (SELECT count(*) FROM deployments WHERE state='online' AND last_seen>?) AS online,
@@ -745,7 +751,7 @@ class Store {
         const settings=this.get('SELECT revision,patch FROM bot_settings WHERE deployment_id=?',d.id);
         const groups=this.groupRequests.get(d.id);
         const restart=this.get('SELECT token FROM portal_restart WHERE deployment_id=?',d.id)?.token;
-        return {id:d.id,phone:d.phone,generation:d.generation,intent:d.intent,
+        return {id:d.id,botType:d.bot_type||'raymon',phone:d.phone,generation:d.generation,intent:d.intent,
           ...(restart?{restart}:{}),
           community:community.task(this,d),
           menuRevision:this.upgrade5.workerMenu(d.id).revision||null,
