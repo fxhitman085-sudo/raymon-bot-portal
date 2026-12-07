@@ -382,14 +382,14 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={}})
         const source=[message.key.participant,message.key.participantAlt,message.key.remoteJidAlt,message.key.remoteJid]
           .find(value=>typeof value==='string'&&value.endsWith('@s.whatsapp.net'))||'';
         const sender=source.split('@')[0].split(':')[0];
-        if(!/^\\d{7,15}$/.test(sender))continue;
-        if(jid.endsWith('@g.us')&&/(?:https?:\\/\\/|www\\.)[^\\s<>()]+/i.test(text)){
+        if(!/^\d{7,15}$/.test(sender))continue;
+        if(jid.endsWith('@g.us')&&/(?:https?:\/\/|www\.)[^\s<>()]+/i.test(text)){
           try{
             const group=await sock.groupMetadata(jid);
             const participantId=message.key.participant||'';
             const participant=group.participants.find(item=>[item.id,item.phoneNumber,item.jid].includes(participantId));
             const admins=await bot.sessions?.onlineAdmins?.()||[];
-            const staff=admins.some(item=>String(item.phone||'').replace(/\\D/g,'')===sender);
+            const staff=admins.some(item=>String(item.phone||'').replace(/\D/g,'')===sender);
             const exempt=sender===bot.config.ownerNumber||staff||['admin','superadmin'].includes(participant?.admin);
             if(!exempt){
               const count=await warningStore.warn(jid,sender);
