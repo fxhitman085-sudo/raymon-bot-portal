@@ -56,13 +56,19 @@ function sendList(ctx,text,{target=ctx.jid,mentions=[],artwork=true}={}){
   const opts=target===ctx.jid&&ctx.message?{quoted:ctx.message}:{},contextInfo=await listChannelContext(ctx);
   if(isV2){
    const images=[process.env.V2_MENU_IMAGE_1||assets.v2[0],process.env.V2_MENU_IMAGE_2||assets.v2[1],process.env.V2_MENU_IMAGE_3||assets.v2[2]].filter(file=>/^https:\/\//i.test(file)||fs.existsSync(file));
+   const heading='✦ RAYMON V2 COMMAND CENTRE ✦';
+   const intro=heading+'\\nYour V2 command guide. Use '+(ctx.prefix||'.')+'help <command> for details.';
    if(images.length){
     const saved=Number(ctx.db.get('presentation.v2.next',0)),index=Number.isInteger(saved)&&saved>=0?saved%images.length:0;
-    await ctx.sock.sendMessage(target,{image:{url:images[index]},caption,mentions,...(contextInfo?{contextInfo}:{})},opts);
+    await ctx.sock.sendMessage(target,{image:{url:images[index]},caption:intro,...(contextInfo?{contextInfo}:{})},opts);
     ctx.db.set('presentation.v2.next',(index+1)%images.length);
-    return {ok:true,sent:true};
+   }else{
+    await ctx.sock.sendMessage(target,{text:intro,...(contextInfo?{contextInfo}:{})},opts);
    }
-   await ctx.sock.sendMessage(target,{text:caption,mentions,...(contextInfo?{contextInfo}:{})},opts);
+   const body=caption.replace(/^\\*RAYMON V2 — COMMAND MENU\\*\\n?/, '').trim();
+   for(const part of chunks(body,2800)){
+    await ctx.sock.sendMessage(target,{text:part,...(contextInfo?{contextInfo}:{})},opts);
+   }
    return {ok:true,sent:true};
   }
   const index=ctx.db.get('presentation.next',0)===1?1:0,file=index?assets.animation:assets.still;
