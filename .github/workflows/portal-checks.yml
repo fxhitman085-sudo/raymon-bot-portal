@@ -18,7 +18,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
       - run: test -s bot-runtime/assets/announcements.jpg
-      - run: node -e "require('./bot-runtime/lib/bot'); require('./worker')"
+      - run: node -e "require('./bot-runtime/lib/bot'); require('./bot-runtime-v2/lib/ai'); require('./bot-runtime-v2/lib/storage'); require('./worker')"
       - run: npm test
       - run: docker build .
       - name: Verify runtime packaging with a local source fixture
