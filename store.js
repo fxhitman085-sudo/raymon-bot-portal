@@ -594,14 +594,21 @@ class Store {
       if(current&&current.requested+45_000>now)throw new PortalError(429,'Wait 45 seconds between pairing attempts.');
       if(user.coins<this.vip.rate(userId,selectedType)&&!(current?.paid_until>now))throw new PortalError(409,'You need enough coins to start this bot.');
       const verifiedOwner=this.get('SELECT user_id FROM verified_numbers WHERE phone=?',phone);
-      if(verifiedOwner&&verifiedOwner.user_id!==userId){
-        // A verified_numbers row is only a reservation while that account still
-        // has a live linked deployment for the number. Remove orphaned claims
-        // left behind by deleted deployments so the owner can link it again.
-        const liveClaim=this.get("SELECT 1 FROM deployments WHERE verified_phone=? AND user_id=? AND state<>'cancelled' LIMIT 1",phone,verifiedOwner.user_id);
-        if(liveClaim)throw new PortalError(409,'This WhatsApp number is still linked to another active account deployment.');
-        this.run('DELETE FROM verified_numbers WHERE phone=? AND user_id=?',phone,verifiedOwner.user_id);
+      if(verifiedOwner){
+        // A reservation is valid only while the owning account has a genuinely
+        // linked, non-cancelled deployment using this number. Older deletions
+        // sometimes left verified_numbers behind after the deployment row vanished.
+        const liveClaim=this.get("SELECT 1 FROM deployments WHERE user_id=? AND id<>? AND state<>'cancelled' AND linked=1 AND (verified_phone=? OR phone=?) LIMIT 1",
+          verifiedOwner.user_id,current?.id||'',phone,phone);
+        if(verifiedOwner.user_id!==userId&&liveClaim)
+          throw new PortalError(409,'This WhatsApp number is still linked to another active account deployment.');
+        if(!liveClaim)this.run('DELETE FROM verified_numbers WHERE phone=? AND user_id=?',phone,verifiedOwner.user_id);
       }
+      // Also protect a real linked deployment even if its verified_numbers row
+      // was lost or its verified_phone column was not populated by an older release.
+      const linkedClaim=this.get("SELECT 1 FROM deployments WHERE phone=? AND user_id<>? AND id<>? AND linked=1 AND intent='run' AND state<>'cancelled' LIMIT 1",
+        phone,userId,current?.id||'');
+      if(linkedClaim)throw new PortalError(409,'This WhatsApp number is still linked to another active account deployment.');
       if(this.get("SELECT 1 FROM deployments WHERE phone=? AND user_id<>? AND id<>? AND intent='pair' AND pair_until>? AND state<>'cancelled' LIMIT 1",phone,userId,current?.id||'',now))
         throw new PortalError(409,'This WhatsApp number is already being paired by another account.');
       this.checkCapacity(current?.id);
@@ -712,7 +719,10 @@ class Store {
     if(count>=this.maxBots)throw new PortalError(503,'All bot slots are currently occupied. Try again later.');
   }
   cancel(d){
-    if(d.verified_phone&&!this.get("SELECT 1 FROM deployments WHERE verified_phone=? AND user_id=? AND id<>? AND state<>'cancelled'",d.verified_phone,d.user_id,d.id))this.run('DELETE FROM verified_numbers WHERE phone=? AND user_id=?',d.verified_phone,d.user_id);
+    const reserved=d.verified_phone||d.phone;
+    if(reserved&&!this.get("SELECT 1 FROM deployments WHERE user_id=? AND id<>? AND state<>'cancelled' AND linked=1 AND (verified_phone=? OR phone=?) LIMIT 1",
+      d.user_id,d.id,reserved,reserved))
+      this.run('DELETE FROM verified_numbers WHERE phone=? AND user_id=?',reserved,d.user_id);
     this.run("UPDATE deployments SET intent='pause',state='cancelled',linked=0,pair_until=0,verified_phone=NULL WHERE id=?",d.id);
     this.codes.delete(d.id);
     this.event(d.user_id,d.id,'Deployment cancelled','This deployment was removed from your active list.');
@@ -971,7 +981,7 @@ class Store {
       if(d.intent==='pair'){
         const existing=this.get('SELECT user_id FROM verified_numbers WHERE phone=?',d.phone);
         if(existing&&existing.user_id!==d.user_id){
-          const liveClaim=this.get("SELECT 1 FROM deployments WHERE verified_phone=? AND user_id=? AND state<>'cancelled' AND id<>? LIMIT 1",d.phone,existing.user_id,d.id);
+          const liveClaim=this.get("SELECT 1 FROM deployments WHERE user_id=? AND state<>'cancelled' AND linked=1 AND id<>? AND (verified_phone=? OR phone=?) LIMIT 1",existing.user_id,d.id,d.phone,d.phone);
           if(liveClaim){
             this.run("UPDATE deployments SET intent='pause',state='pair_failed',pair_until=0 WHERE id=?",d.id);
             this.codes.delete(d.id);
