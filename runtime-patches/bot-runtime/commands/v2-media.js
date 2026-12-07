@@ -197,7 +197,7 @@ module.exports=[
   const limit=item.type==='image'?MAX_IMAGE:MAX_VIDEO,input=await readMedia(item,limit);
   if(item.type==='image'){
    const output=await imageConvert(input,format);
-   return send(ctx,{document:output,mimetype:format==='png'?'image/png':format==='webp'?'image/webp':'image/jpeg',fileName:'raymon-converted.'+mimeExt(format),caption:'Converted by RAYMON V2'});
+   return send(ctx,{image:output,caption:'Converted to '+mimeExt(format).toUpperCase()+' • RAYMON V2'});
   }
   const source=await temp(ctx,item.type==='video'?'mp4':'audio'),target=await temp(ctx,format);
   try{
@@ -208,7 +208,7 @@ module.exports=[
    else args.push('-map','0:a:0','-vn','-c:a','libopus','-b:a','96k');
    args.push(target);await run('ffmpeg',args,60000);
    const output=await fs.readFile(target);if(output.length>MAX_VIDEO)throw Error('Converted file is too large to send.');
-   return send(ctx,{document:output,mimetype:format==='mp4'?'video/mp4':format==='mp3'?'audio/mpeg':'audio/ogg',fileName:'raymon-converted.'+format,caption:'Converted by RAYMON V2'});
+   return format==='mp4'?send(ctx,{video:output,mimetype:'video/mp4',caption:'Converted to MP4 • RAYMON V2'}):send(ctx,{audio:output,mimetype:format==='mp3'?'audio/mpeg':'audio/ogg',caption:'Converted to '+format.toUpperCase()+' • RAYMON V2'});
   }finally{await Promise.all([source,target].map(f=>fs.rm(f,{force:true}))); }
  }),
  cmd('compress','Compress a replied image or video',',compress (reply to an image or video)',async(ctx)=>{
