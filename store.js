@@ -6,7 +6,7 @@ const {Recovery}=require('./recovery');
 const {DEFAULTS,validate,groupId,groupOptions}=require('./bot-settings');
 const {DatabaseSync}=require('node:sqlite');
 const {PortalV3,ACCOUNT_PERMISSIONS,ADMIN_ACTIONS}=require('./portal-v3');
-const {randomUUID,createHash}=require('node:crypto');
+const {randomUUID,createHash,createCipheriv,createDecipheriv,randomBytes}=require('node:crypto');
 
 const DAY=86_400_000, PRICE=10, PAIR_WINDOW=180_000;
 const PAIRING_REPORT_TTL=12_000;
@@ -19,6 +19,27 @@ class PortalError extends Error {
   constructor(status,message){super(message);this.status=status;}
 }
 
+function deploymentSecretKey(){
+  const raw=process.env.DEPLOYMENT_SECRET_KEY||'';
+  if(/^[a-f0-9]{64}$/i.test(raw))return Buffer.from(raw,'hex');
+  const decoded=Buffer.from(raw,'base64');
+  return decoded.length===32?decoded:null;
+}
+function encryptDeploymentSecret(value){
+  const key=deploymentSecretKey();
+  if(!key)throw new PortalError(503,'Secure deployment key is not configured. Set DEPLOYMENT_SECRET_KEY before BYOK can be saved.');
+  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);
+  const encrypted=Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);
+  return Buffer.concat([iv,cipher.getAuthTag(),encrypted]).toString('base64');
+}
+function decryptDeploymentSecret(value){
+  if(!value)return null;
+  const key=deploymentSecretKey();if(!key)throw new PortalError(503,'Secure deployment key is not configured.');
+  const bytes=Buffer.from(value,'base64');if(bytes.length<29)throw new Error('Invalid encrypted deployment secret.');
+  const decipher=createDecipheriv('aes-256-gcm',key,bytes.subarray(0,12));
+  decipher.setAuthTag(bytes.subarray(12,28));
+  return Buffer.concat([decipher.update(bytes.subarray(28)),decipher.final()]).toString('utf8');
+}
 class Store {
   constructor(file,clock=Date.now,maxBots=8){
     this.clock=clock;
@@ -100,7 +121,12 @@ class Store {
     const deploymentColumns=this.all('PRAGMA table_info(deployments)');
     if(!deploymentColumns.some(column=>column.name==='bot_type'))
       this.db.exec("ALTER TABLE deployments ADD COLUMN bot_type TEXT NOT NULL DEFAULT 'raymon' CHECK(bot_type IN ('raymon','raymon_v2'))");
-    this.db.exec(`CREATE TABLE IF NOT EXISTS bot_settings (
+    this.db.exec(`CREATE TABLE IF NOT EXISTS deployment_ai (
+      deployment_id TEXT PRIMARY KEY REFERENCES deployments(id), ai_name TEXT NOT NULL DEFAULT 'Zimmy',
+      api_mode TEXT NOT NULL DEFAULT 'platform' CHECK(api_mode IN ('platform','byok')),
+      encrypted_api_key TEXT, updated INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS bot_settings (
       deployment_id TEXT PRIMARY KEY REFERENCES deployments(id), revision TEXT,
       patch TEXT NOT NULL DEFAULT '{}', applied TEXT
     );
@@ -477,6 +503,34 @@ class Store {
       this.event(userId,botId,'Pairing requested','Waiting for a pairing code from WhatsApp.');
     });
   }
+  deploymentAi(id,{includeSecret=false}={}){
+    const row=this.get('SELECT ai_name,api_mode,encrypted_api_key FROM deployment_ai WHERE deployment_id=?',id);
+    const value={aiName:row?.ai_name||'Zimmy',apiMode:row?.api_mode||'platform'};
+    if(includeSecret&&value.apiMode==='byok')value.groqApiKey=decryptDeploymentSecret(row?.encrypted_api_key);
+    return value;
+  }
+  saveDeploymentAi(userId,id,input){
+    return this.tx(()=>{
+      this.requireActive(userId);
+      const deployment=this.deployment(userId,id);
+      if(!deployment)throw new PortalError(404,'Bot deployment not found.');
+      const aiName=typeof input?.aiName==='string'?input.aiName.trim():'';
+      const apiMode=input?.apiMode||'platform';
+      if(!/^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,31}$/u.test(aiName))throw new PortalError(400,'AI name must be 1–32 letters, numbers, spaces, dots, dashes or underscores.');
+      if(!['platform','byok'].includes(apiMode))throw new PortalError(400,'Choose the platform Groq key or your own Groq key.');
+      let encrypted=null;
+      if(apiMode==='byok'){
+        const key=typeof input.apiKey==='string'?input.apiKey.trim():'';
+        if(!/^gsk_[A-Za-z0-9_-]{20,290}$/.test(key))throw new PortalError(400,'Enter a valid Groq API key.');
+        encrypted=encryptDeploymentSecret(key);
+      }
+      this.run(\`INSERT INTO deployment_ai (deployment_id,ai_name,api_mode,encrypted_api_key,updated) VALUES (?,?,?,?,?)
+        ON CONFLICT(deployment_id) DO UPDATE SET ai_name=excluded.ai_name,api_mode=excluded.api_mode,
+        encrypted_api_key=excluded.encrypted_api_key,updated=excluded.updated\`,id,aiName,apiMode,encrypted,this.clock());
+      this.event(userId,id,'AI settings updated','AI name and Groq API mode were saved securely.');
+      return {aiName,apiMode};
+    });
+  }
   queueSettings(id,input){
     let changes;
     try{changes=validate(input);}catch(error){throw new PortalError(400,error.message);}
@@ -646,7 +700,7 @@ class Store {
     const ownReferral=this.get('SELECT invitee_amount AS amount,paid_at AS paidAt FROM portal_referral_rewards WHERE invitee=?',user.id);
     const deployments=this.deployments(user.id).map(d=>{
       const code=this.codes.get(d.id);
-      return {id:d.id,botType:d.bot_type||'raymon',phone:d.phone,requested:d.requested||null,state:this.state(d,user,now),linked:!!d.linked,settings:this.settingsView(d.id),paidUntil:d.paid_until||null,
+      return {id:d.id,botType:d.bot_type||'raymon',phone:d.phone,requested:d.requested||null,state:this.state(d,user,now),linked:!!d.linked,ai:this.deploymentAi(d.id),settings:this.settingsView(d.id),paidUntil:d.paid_until||null,
         nextRenewal:d.intent==='run'&&d.linked&&d.paid_until>now&&!user.banned?d.paid_until:null,
         lowBalanceAlert:this.lowBalance(d,user,now),
         workerAvailable:this.workerSeen!==null&&this.workerSeen+15_000>now,
@@ -752,7 +806,7 @@ class Store {
         const settings=this.get('SELECT revision,patch FROM bot_settings WHERE deployment_id=?',d.id);
         const groups=this.groupRequests.get(d.id);
         const restart=this.get('SELECT token FROM portal_restart WHERE deployment_id=?',d.id)?.token;
-        return {id:d.id,botType:d.bot_type||'raymon',phone:d.phone,generation:d.generation,intent:d.intent,
+        return {id:d.id,botType:d.bot_type||'raymon',phone:d.phone,generation:d.generation,intent:d.intent,...(d.bot_type==='raymon_v2'?this.deploymentAi(d.id,{includeSecret:true}):{}),
           ...(restart?{restart}:{}),
           community:community.task(this,d),
           menuRevision:this.upgrade5.workerMenu(d.id).revision||null,
