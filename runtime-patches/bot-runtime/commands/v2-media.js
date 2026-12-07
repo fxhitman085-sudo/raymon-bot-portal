@@ -183,9 +183,9 @@ module.exports=[
  }),
  cmd('describe','Understand and describe a replied image with Groq vision',',describe (reply to an image)',async(ctx)=>{
   const item=quoted(ctx);if(item?.type!=='image')return fail('Reply to an image with ,describe.');
-  if(!ctx.ai?.captionImage)return fail('Groq vision is not available in this deployment.');
+  if(!ctx.ai?.describeImage)return fail('Groq vision is not available in this deployment.');
   const input=await readMedia(item,MAX_IMAGE);
-  const description=await ctx.ai.captionImage(input,'accurate, detailed image description');
+  const description=await ctx.ai.describeImage(input);
   return {ok:true,message:Array.isArray(description)?description.join('\n'):String(description)};
  }),
  cmd('convert','Convert replied images, videos or audio to another format',',convert jpg|png|webp|mp4|mp3|ogg',async(ctx,args)=>{
