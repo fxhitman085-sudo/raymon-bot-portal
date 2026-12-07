@@ -321,3 +321,5 @@ module.exports=[
  }),
  cmd('mediahelp','Show RAYMON V2 media commands','.mediahelp',async(ctx)=>{const p=prefix(ctx);return {ok:true,message:'*RAYMON V2 MEDIA STUDIO*\n'+p+'media — detect replied media and suggest tools\n'+p+'describe — describe a photo with Groq vision\n'+p+'convert — convert image/audio/video formats\n'+p+'compress — reduce image/video size\n'+p+'background — replace a photo background\n'+p+'edit — edit a photo with natural language\n'+p+'imagine — generate an image from text\n'+p+'batch add / run / clear — process up to five images\n'+p+'download <URL> [low|medium|high] [video|audio] — public TikTok / Instagram download\n'+p+'download preview <URL> — inspect a supported post\n'+p+'download queue / history — view download jobs\n\nAI image tools require FAL_KEY. Image understanding uses Groq vision. Video/audio processing requires FFmpeg.'};})
 ];
+module.exports.detectLink=detectLink;
+
