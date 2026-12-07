@@ -10,7 +10,7 @@ class GroqAssistant{
  async vision(image,instruction){
   if(!this.apiKey)throw new Error('Groq API key is not configured for this deployment.');
   const bytes=await sharp(image,{limitInputPixels:40_000_000}).rotate().resize({width:1280,height:1280,fit:'inside',withoutEnlargement:true}).jpeg({quality:82}).toBuffer();
-  const model=process.env.GROQ_VISION_MODEL||'meta-llama/llama-4-scout-17b-16e-instruct';
+  const model=process.env.GROQ_VISION_MODEL||'qwen/qwen3.8-27b';
   const response=await fetch('https://api.groq.com/openai/v1/chat/completions',{
    method:'POST',headers:{Authorization:'Bearer '+this.apiKey,'Content-Type':'application/json'},
    body:JSON.stringify({model,messages:[{role:'user',content:[
