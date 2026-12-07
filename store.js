@@ -594,9 +594,16 @@ class Store {
       if(current&&current.requested+45_000>now)throw new PortalError(429,'Wait 45 seconds between pairing attempts.');
       if(user.coins<this.vip.rate(userId,selectedType)&&!(current?.paid_until>now))throw new PortalError(409,'You need enough coins to start this bot.');
       const verifiedOwner=this.get('SELECT user_id FROM verified_numbers WHERE phone=?',phone);
-      if((verifiedOwner&&verifiedOwner.user_id!==userId)||
-        this.get("SELECT 1 FROM deployments WHERE phone=? AND user_id<>? AND id<>? AND intent='pair' AND pair_until>?",phone,userId,current?.id||'',now))
-        throw new PortalError(409,'This WhatsApp number is registered or already being paired.');
+      if(verifiedOwner&&verifiedOwner.user_id!==userId){
+        // A verified_numbers row is only a reservation while that account still
+        // has a live linked deployment for the number. Remove orphaned claims
+        // left behind by deleted deployments so the owner can link it again.
+        const liveClaim=this.get("SELECT 1 FROM deployments WHERE verified_phone=? AND user_id=? AND linked=1 AND state<>'cancelled' LIMIT 1",phone,verifiedOwner.user_id);
+        if(liveClaim)throw new PortalError(409,'This WhatsApp number is still linked to another active account deployment.');
+        this.run('DELETE FROM verified_numbers WHERE phone=? AND user_id=?',phone,verifiedOwner.user_id);
+      }
+      if(this.get("SELECT 1 FROM deployments WHERE phone=? AND user_id<>? AND id<>? AND intent='pair' AND pair_until>? AND state<>'cancelled' LIMIT 1",phone,userId,current?.id||'',now))
+        throw new PortalError(409,'This WhatsApp number is already being paired by another account.');
       this.checkCapacity(current?.id);
       const activeCount=this.deployments(userId).filter(bot=>bot.id!==current?.id).length;
       if(activeCount>=this.vip.slotLimit(userId))throw new PortalError(409,'Your bot slot allowance is full. Upgrade VIP or cancel an unused bot.');
