@@ -349,12 +349,81 @@ async function prepareRuntimeBot(){
 }
 async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={}}){
   if(botType==='raymon_v2'){
+    // Reuse the complete, tested Raymon command/media runtime while keeping V2's
+    // database, WhatsApp auth directory, prefix, AI identity and Groq key isolated.
+    const runtime=await createRuntimeBot({dir,authDir,phone,id,botType:'raymon',task});
+    const bot=runtime.bot;
     const cfg=require('./bot-runtime-v2/config');
-    const {RaymonV2Bot}=require('./bot-runtime-v2/lib/bot');
-    const bot=new RaymonV2Bot({...cfg,ownerNumber:phone.slice(1),pairingNumber:phone.slice(1),
-      dataDir:dir,authDir,tempDir:path.join(dir,'tmp'),sessionLabel:'portal-'+id.slice(0,8),
-      groqApiKey:task.groqApiKey||process.env.GROQ_API_KEY||cfg.groqApiKey,aiName:task.aiName||cfg.aiName});
-    return {bot,close:async()=>{}};
+    const {GroqAssistant}=require('./bot-runtime-v2/lib/ai');
+    const {Storage}=require('./bot-runtime-v2/lib/storage');
+    const warningStore=await new Storage(path.join(dir,'v2-group-state')).open();
+    bot.config.name='RAYMON V2';
+    bot.config.maxMediaBytes=50*1024*1024;
+    bot.db.set('mode','private');
+    bot.db.set('prefix',',');
+    bot.db.set('release.public-status-v1',true);
+    bot.ai=new GroqAssistant({
+      dataDir:path.join(dir,'v2-ai-data'),
+      apiKey:task.groqApiKey||process.env.GROQ_API_KEY||cfg.groqApiKey,
+      model:cfg.groqModel,
+      aiName:task.aiName||cfg.aiName
+    });
+    const {extractText}=require('./bot-runtime/lib/bot');
+    const originalMessages=bot.onMessages.bind(bot);
+    bot.onMessages=async(batch,sock)=>{
+      await originalMessages(batch,sock);
+      if(batch?.type!=='notify'||!bot.canProcessMessages?.())return;
+      for(const message of batch.messages||[]){
+        if(message.key?.fromMe||!message.message||!bot.canProcessMessages?.())continue;
+        const jid=message.key.remoteJid||'';
+        if(!jid||jid==='status@broadcast')continue;
+        const text=extractText(message);
+        if(!text.trim())continue;
+        const source=[message.key.participant,message.key.participantAlt,message.key.remoteJidAlt,message.key.remoteJid]
+          .find(value=>typeof value==='string'&&value.endsWith('@s.whatsapp.net'))||'';
+        const sender=source.split('@')[0].split(':')[0];
+        if(!/^\\d{7,15}$/.test(sender))continue;
+        if(jid.endsWith('@g.us')&&/(?:https?:\\/\\/|www\\.)[^\\s<>()]+/i.test(text)){
+          try{
+            const group=await sock.groupMetadata(jid);
+            const participantId=message.key.participant||'';
+            const participant=group.participants.find(item=>[item.id,item.phoneNumber,item.jid].includes(participantId));
+            const admins=await bot.sessions?.onlineAdmins?.()||[];
+            const staff=admins.some(item=>String(item.phone||'').replace(/\\D/g,'')===sender);
+            const exempt=sender===bot.config.ownerNumber||staff||['admin','superadmin'].includes(participant?.admin);
+            if(!exempt){
+              const count=await warningStore.warn(jid,sender);
+              await sock.sendMessage(jid,{text:'⚠️ @'+sender+' links are restricted. Warning '+count+'/3.',mentions:[participantId||jid]});
+              if(count>=3){
+                try{
+                  await sock.groupParticipantsUpdate(jid,[participantId],'remove');
+                  await warningStore.clear(jid,sender);
+                }catch{
+                  await sock.sendMessage(jid,{text:'Warning limit reached, but I could not remove the member. Check my admin permissions.'});
+                }
+              }
+            }
+          }catch(error){bot.log?.warn?.({event:'v2_link_warning_failed'},'V2 link warning could not be applied.');}
+        }
+        const quote=message.message.extendedTextMessage?.contextInfo;
+        const own=String(sock.user?.id||'').replace(/:\\d+@/,'@');
+        const quoted=!!quote?.quotedMessage&&(!jid.endsWith('@g.us')||String(quote.participant||'').replace(/:\\d+@/,'@')===own);
+        try{
+          const reply=await bot.ai.answer(sender,text,{quoted,displayName:message.pushName||'User'});
+          if(reply&&bot.canProcessMessages?.())await sock.sendMessage(jid,{text:reply},{quoted:message});
+        }catch(error){
+          if(bot.canProcessMessages?.())await sock.sendMessage(jid,{text:'AI is temporarily unavailable. Please try again shortly.'},{quoted:message}).catch(()=>{});
+          bot.log?.warn?.({event:'v2_groq_request_failed'},'V2 Groq request failed.');
+        }
+      }
+    };
+    const originalParticipants=bot.onParticipants.bind(bot);
+    bot.onParticipants=async(update,sock)=>{
+      await originalParticipants(update,sock);
+      if(update?.action==='remove')for(const participant of update.participants||[])
+        await warningStore.clear(update.id,String(participant).split('@')[0].split(':')[0]);
+    };
+    return {bot,close:async()=>{await warningStore.writeQueue;await runtime.close?.();}};
   }
   await prepareRuntimeBot();
   const config=require('./bot-runtime/config');
