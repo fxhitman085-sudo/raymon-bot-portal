@@ -310,26 +310,37 @@ async function prepareRuntimeBot(){
   const fetchLatest=require('@whiskeysockets/baileys').fetchLatestWaWebVersion;
   if(typeof fetchLatest!=='function')throw new Error('Baileys version lookup is unavailable.');
   if(!globalThis.__raymonFetchLatestWaWebVersion){
+    const currentFallback=[2,3000,1057620564];
+    const validVersion=value=>Array.isArray(value)&&value.length===3&&value.every(n=>Number.isInteger(n)&&n>0);
+    const fallback=()=>{
+      const configured=String(process.env.WA_WEB_VERSION||'').trim().split('.').map(Number);
+      const version=validVersion(configured)?configured:currentFallback;
+      return {version,isLatest:false,isFallback:true};
+    };
     let cached=null,cachedAt=0,inFlight=null,nextAttemptAt=0,failures=0;
     globalThis.__raymonFetchLatestWaWebVersion=async options=>{
       const now=Date.now();
-      if(cached&&now-cachedAt<20*60*1000)return cached;
+      const cacheTtl=cached?.isFallback?5*60*1000:20*60*1000;
+      if(cached&&now-cachedAt<cacheTtl)return cached;
       if(inFlight)return inFlight;
-      if(now<nextAttemptAt)return cached&&now-cachedAt<2*60*60*1000?cached:{isLatest:false,error:new Error('WhatsApp Web version lookup is cooling down after a failed request.')};
+      if(now<nextAttemptAt)return cached&&now-cachedAt<2*60*60*1000?cached:fallback();
       inFlight=(async()=>{
         try{
           const result=await fetchLatest(options);
           const version=result?.version;
-          if(result?.isLatest===true&&Array.isArray(version)&&version.length===3&&version.every(n=>Number.isInteger(n)&&n>0)){
-            cached=result;cachedAt=Date.now();failures=0;nextAttemptAt=0;return result;
+          if(result?.isLatest===true&&!result?.error&&validVersion(version)){
+            cached={...result,version:[...version]};cachedAt=Date.now();failures=0;nextAttemptAt=0;
+            return cached;
           }
           failures++;
           nextAttemptAt=Date.now()+Math.min(10*60*1000,30*1000*2**Math.min(failures,5));
-          return cached&&Date.now()-cachedAt<2*60*60*1000?cached:result;
-        }catch(error){
+          cached=fallback();cachedAt=Date.now();
+          return cached;
+        }catch{
           failures++;
           nextAttemptAt=Date.now()+Math.min(10*60*1000,30*1000*2**Math.min(failures,5));
-          return cached&&Date.now()-cachedAt<2*60*60*1000?cached:{isLatest:false,error};
+          cached=fallback();cachedAt=Date.now();
+          return cached;
         }finally{inFlight=null;}
       })();
       return inFlight;
