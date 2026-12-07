@@ -123,6 +123,8 @@ test('Founder maintenance independently blocks new deployments without interrupt
   assert.equal(availability.raymon_v2.enabled,true);
   assert.equal(availability.raymon_v2.message,'Updating V2');
   assert.throws(()=>store.pair(member,phone,{add:true,botType:'raymon_v2'}),{status:503,message:'Updating V2'});
+  // Maintenance is a hard deployment block, including attempts made by the Founder account.
+  assert.throws(()=>store.pair(owner,phone2,{add:true,botType:'raymon_v2'}),{status:503,message:'Updating V2'});
   store.pair(member,phone,{add:true,botType:'raymon'});
   const original=store.deployment(member);
   store.sync([report(original,'online')]);
