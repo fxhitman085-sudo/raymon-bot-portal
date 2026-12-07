@@ -116,6 +116,26 @@ test('starter coins are granted once and an existing owner cannot be replaced',t
   assert.equal(store.user(owner).is_owner,1);
 });
 
+test('Founder maintenance independently blocks new deployments without interrupting existing bots',t=>{
+  const {store,owner,member}=fixture(t);
+  assert.throws(()=>store.setBotMaintenance(member,{botType:'raymon_v2',enabled:true,message:'Updating V2'}),{status:403});
+  let availability=store.setBotMaintenance(owner,{botType:'raymon_v2',enabled:true,message:'Updating V2'});
+  assert.equal(availability.raymon_v2.enabled,true);
+  assert.equal(availability.raymon_v2.message,'Updating V2');
+  assert.throws(()=>store.pair(member,phone,{add:true,botType:'raymon_v2'}),{status:503,message:'Updating V2'});
+  store.pair(member,phone,{add:true,botType:'raymon'});
+  const original=store.deployment(member);
+  store.sync([report(original,'online')]);
+  store.setBotMaintenance(owner,{botType:'raymon',enabled:true,message:'Routine work'});
+  assert.equal(store.deployment(member).linked,1);
+  assert.throws(()=>store.pair(owner,phone2,{add:true,botType:'raymon'}),{status:503,message:'Routine work'});
+  store.setBotMaintenance(owner,{botType:'raymon_v2',enabled:false,message:''});
+  store.pair(owner,phone2,{add:true,botType:'raymon_v2'});
+  assert.equal(store.deployment(owner).bot_type,'raymon_v2');
+  assert.equal(store.botAvailability().raymon.enabled,true);
+  assert.equal(store.botAvailability().raymon_v2.enabled,false);
+});
+
 test('pairing charges only when online, renews once, and pauses when coins run out',t=>{
   const {store,advance,clock,owner,member}=fixture(t);
   store.pair(member,phone);
