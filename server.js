@@ -578,6 +578,11 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
           {add:data?.add===true,id:data?.deploymentId,settings:data?.settings,botType:data?.botType});
         return json(res,202,{ok:true});
       }
+      if(method==='POST'&&route==='/api/deployment-ai'){
+        const data=await body(req);
+        const saved=store.saveDeploymentAi(user.id,data?.deploymentId,data);
+        return json(res,200,{ok:true,ai:saved});
+      }
       if(method==='POST'&&route==='/api/bot-settings'){
         const data=await body(req);
         store.saveSettings(user.id,data?.deploymentId,data?.settings);
