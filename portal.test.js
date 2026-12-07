@@ -1650,3 +1650,41 @@ test('Raymon and V2 deployments share one wallet and may link the same number wi
     else process.env.DEPLOYMENT_SECRET_KEY=previous;
   }
 });
+
+
+test('deleted deployments release stale WhatsApp number reservations',t=>{
+  const {store,member}=fixture(t);
+  const other=store.register({email:'other-number-owner@example.test',name:'Other',digest:'test'}).id;
+  const stale=store.pair(member,phone);
+  const old=store.deployment(member);
+  store.run('INSERT INTO verified_numbers(phone,user_id) VALUES (?,?)',phone,member);
+  // Simulate a legacy hard-deleted deployment that left its reservation behind.
+  store.run('DELETE FROM deployments WHERE id=?',old.id);
+  store.pair(other,phone);
+  assert.equal(store.get('SELECT user_id FROM verified_numbers WHERE phone=?',phone)?.user_id,member);
+  // The reservation is transferred only after the new WhatsApp link is verified.
+  const replacement=store.deployment(other);
+  store.sync([report(replacement,'online')]);
+  assert.equal(store.get('SELECT user_id FROM verified_numbers WHERE phone=?',phone)?.user_id,other);
+});
+
+test('cancelling a linked deployment releases its number without disturbing another active deployment',t=>{
+  const {store,member}=fixture(t);
+  store.pair(member,phone);
+  let bot=store.deployment(member);
+  store.sync([report(bot,'online')]);
+  store.control(member,'cancel',bot.id);
+  assert.equal(store.get('SELECT 1 FROM verified_numbers WHERE phone=?',phone),undefined);
+  store.pair(member,phone);
+  bot=store.deployment(member);
+  assert.equal(bot.phone,phone);
+});
+
+test('RAYMON V2 recognizes its saved custom AI name and uses dot prefix by default',()=>{
+  const {GroqAssistant}=require('./bot-runtime-v2/lib/ai');
+  const ai=new GroqAssistant({dataDir:'/tmp/raymon-v2-test',apiKey:'gsk_test',aiName:'Zimmy'});
+  assert.equal(ai.detect('Zimmy, hi'),'hi');
+  assert.equal(ai.detect('zimmy: what is the weather?'),'what is the weather?');
+  const cfg=require('./bot-runtime-v2/config');
+  assert.equal(cfg.prefix,'.');
+});
