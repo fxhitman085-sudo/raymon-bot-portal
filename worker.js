@@ -353,7 +353,7 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={}})
     const {RaymonV2Bot}=require('./bot-runtime-v2/lib/bot');
     const bot=new RaymonV2Bot({...cfg,ownerNumber:phone.slice(1),pairingNumber:phone.slice(1),
       dataDir:dir,authDir,tempDir:path.join(dir,'tmp'),sessionLabel:'portal-'+id.slice(0,8),
-      groqApiKey:process.env.GROQ_API_KEY||cfg.groqApiKey,aiName:task.aiName||cfg.aiName});
+      groqApiKey:task.groqApiKey||process.env.GROQ_API_KEY||cfg.groqApiKey,aiName:task.aiName||cfg.aiName});
     return {bot,close:async()=>{}};
   }
   await prepareRuntimeBot();
