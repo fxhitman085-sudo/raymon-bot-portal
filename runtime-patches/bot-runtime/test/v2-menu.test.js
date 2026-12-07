@@ -16,7 +16,7 @@ test('V2 menu is real WhatsApp text with separate readable category sections',()
  assert.match(text,/V2 CONTROL CENTRE/);
  assert.match(text,/MEDIA & DOWNLOADS/);
  assert.match(text,/GENERAL/);
- assert.match(text,/\\.download/);
+ assert.ok(text.includes('.download'));
  assert.doesNotMatch(text,/hidden-command/);
 });
 
