@@ -246,6 +246,10 @@ function draw(data){
     option.disabled=closed;
     option.textContent=label+(closed?' — Under Maintenance':'');
   }
+  const availableTypes=[...$('bot-type').options].filter(option=>!option.disabled);
+  if($('bot-type').selectedOptions[0]?.disabled&&availableTypes.length)$('bot-type').value=availableTypes[0].value;
+  const continueButton=$('number-step').querySelector('button[type="submit"]');
+  if(continueButton)continueButton.disabled=!user.isOwner&&availableTypes.length===0;
   const listView=JSON.stringify([deployments.map(({id,phone,state,nextRenewal})=>({id,phone,state,nextRenewal})),user.banned,data.price]);
   if(listView!==botListView){
     botListView=listView;
