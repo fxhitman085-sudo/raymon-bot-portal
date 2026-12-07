@@ -598,7 +598,7 @@ class Store {
         // A verified_numbers row is only a reservation while that account still
         // has a live linked deployment for the number. Remove orphaned claims
         // left behind by deleted deployments so the owner can link it again.
-        const liveClaim=this.get("SELECT 1 FROM deployments WHERE verified_phone=? AND user_id=? AND linked=1 AND state<>'cancelled' LIMIT 1",phone,verifiedOwner.user_id);
+        const liveClaim=this.get("SELECT 1 FROM deployments WHERE verified_phone=? AND user_id=? AND state<>'cancelled' LIMIT 1",phone,verifiedOwner.user_id);
         if(liveClaim)throw new PortalError(409,'This WhatsApp number is still linked to another active account deployment.');
         this.run('DELETE FROM verified_numbers WHERE phone=? AND user_id=?',phone,verifiedOwner.user_id);
       }
@@ -971,7 +971,7 @@ class Store {
       if(d.intent==='pair'){
         const existing=this.get('SELECT user_id FROM verified_numbers WHERE phone=?',d.phone);
         if(existing&&existing.user_id!==d.user_id){
-          const liveClaim=this.get("SELECT 1 FROM deployments WHERE verified_phone=? AND user_id=? AND linked=1 AND state<>'cancelled' AND id<>? LIMIT 1",d.phone,existing.user_id,d.id);
+          const liveClaim=this.get("SELECT 1 FROM deployments WHERE verified_phone=? AND user_id=? AND state<>'cancelled' AND id<>? LIMIT 1",d.phone,existing.user_id,d.id);
           if(liveClaim){
             this.run("UPDATE deployments SET intent='pause',state='pair_failed',pair_until=0 WHERE id=?",d.id);
             this.codes.delete(d.id);
