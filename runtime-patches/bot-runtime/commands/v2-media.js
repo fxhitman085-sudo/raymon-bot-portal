@@ -9,10 +9,10 @@ const {downloadContentFromMessage}=require('@whiskeysockets/baileys');
 
 const MB=1024*1024,MAX_IMAGE=12*MB,MAX_VIDEO=35*MB,MAX_BATCH=5,MAX_BATCH_BYTES=30*MB;
 const jobs=new Map(),batches=new Map(),downloadHistory=new Map(),downloadQueues=new Map(),downloadWorkers=new Map();
-const cmd=(name,description,usage,execute)=>({name,description,usage,category:'Media tools',prefixOnly:true,v2Only:true,execute});
+const cmd=(name,description,usage,execute)=>({name,description,usage:String(usage||'').replace(/^,/ ,'.'),category:'Media tools',prefixOnly:true,v2Only:true,execute});
 const fail=message=>({ok:false,message});
 const who=ctx=>String(ctx.senderNumber||ctx.sender||ctx.senderJid||ctx.jid||'unknown');
-const prefix=ctx=>ctx.prefix||ctx.config.prefix||',';
+const prefix=ctx=>ctx.prefix||ctx.config.prefix||'.';
 function unwrap(message){
  let m=message;
  for(let i=0;m&&i<8;i++){
@@ -44,23 +44,25 @@ async function temp(ctx,ext){
  await fs.mkdir(dir,{recursive:true,mode:0o700});
  return path.join(dir,'v2-'+process.pid+'-'+randomUUID()+'.'+ext);
 }
-function run(program,args,timeout=45000){
+function run(program,args,timeout=90000){
  return new Promise((resolve,reject)=>{
-  const child=spawn(program,args,{stdio:['ignore','ignore','pipe'],timeout,killSignal:'SIGKILL'});
-  let stderr='';
-  child.stderr.on('data',chunk=>{stderr=(stderr+chunk.toString()).slice(-600);});
-  child.once('error',error=>reject(error.code==='ENOENT'?Error(program+' is not installed on this host.'):error));
-  child.once('close',code=>code===0?resolve():reject(Error(program+' failed: '+stderr)));
+  const child=spawn(program,args,{stdio:['ignore','ignore','pipe']});
+  let stderr='',settled=false;
+  const timer=setTimeout(()=>{child.kill('SIGKILL');},timeout);
+  child.stderr.on('data',chunk=>{stderr=(stderr+chunk.toString()).slice(-900);});
+  child.once('error',error=>{if(settled)return;settled=true;clearTimeout(timer);reject(error.code==='ENOENT'?Error(program+' is not installed on this host.'):error);});
+  child.once('close',(code,signal)=>{if(settled)return;settled=true;clearTimeout(timer);if(code===0)resolve();else reject(Error(program+' failed'+(signal?' ('+signal+')':'')+': '+stderr.slice(-700)));});
  });
 }
 function runCapture(program,args,timeout=60000){
  return new Promise((resolve,reject)=>{
-  const child=spawn(program,args,{stdio:['ignore','pipe','pipe'],timeout,killSignal:'SIGKILL'});
-  let stdout='',stderr='',overflow=false;
+  const child=spawn(program,args,{stdio:['ignore','pipe','pipe']});
+  let stdout='',stderr='',overflow=false,settled=false;
+  const timer=setTimeout(()=>child.kill('SIGKILL'),timeout);
   child.stdout.on('data',chunk=>{stdout+=chunk.toString();if(stdout.length>2*1024*1024){overflow=true;child.kill('SIGKILL');}});
   child.stderr.on('data',chunk=>{stderr=(stderr+chunk.toString()).slice(-1200);});
-  child.once('error',error=>reject(error.code==='ENOENT'?Error(program+' is not installed on this host.'):error));
-  child.once('close',code=>code===0&&!overflow?resolve(stdout.trim()):reject(Error(overflow?'Downloader metadata was too large.':program+' failed: '+stderr.slice(-700))));
+  child.once('error',error=>{if(settled)return;settled=true;clearTimeout(timer);reject(error.code==='ENOENT'?Error(program+' is not installed on this host.'):error);});
+  child.once('close',code=>{if(settled)return;settled=true;clearTimeout(timer);if(code===0&&!overflow)resolve(stdout.trim());else reject(Error(overflow?'Downloader metadata was too large.':program+' failed: '+stderr.slice(-700)));});
  });
 }
 async function send(ctx,payload){
@@ -119,30 +121,31 @@ async function performDownload(ctx,detected,quality,format){
  const dir=await fs.mkdtemp(path.join(base,'v2-download-'));
  try{
   const output=path.join(dir,'%(id)s.%(ext)s');
-  const selector=quality==='low'?'worst[ext=mp4]/worst':quality==='high'?'best[height<=1080]/best':'best[height<=720]/best';
-  await run('yt-dlp',['--no-warnings','--no-progress','--no-playlist','--no-part','--no-mtime','--max-filesize','35M','--socket-timeout','20','--retries','1','--merge-output-format','mp4','--format',selector,'--output',output,detected.url],90000);
+  const selector=quality==='low'?'worst[ext=mp4]/worst':quality==='high'?'bestvideo[height<=1080]+bestaudio/best[height<=1080]/best':'bestvideo[height<=720]+bestaudio/best[height<=720]/best';
+  const args=['--no-warnings','--no-progress','--no-playlist','--no-part','--no-mtime','--restrict-filenames','--socket-timeout','25','--retries','2','--fragment-retries','2','--extractor-retries','2','--max-filesize','35M','--merge-output-format','mp4','--output',output,'--format',selector,detected.url];
+  await run('yt-dlp',args,120000);
   const names=await fs.readdir(dir);
-  const file=names.find(name=>/\.(mp4|m4v|mov|webm|jpg|jpeg|png|webp)$/i.test(name));
-  if(!file)throw Error('No supported public media file was returned.');
+  const file=names.find(name=>/\\.(mp4|m4v|mov|webm|jpg|jpeg|png|webp)$/i.test(name));
+  if(!file)throw Error('No supported public media file was returned. The post may be private, removed or temporarily unavailable.');
   const full=path.join(dir,file),stat=await fs.stat(full);
-  if(!stat.isFile()||stat.size>MAX_VIDEO)throw Error('The downloaded file exceeds the supported size limit.');
+  if(!stat.isFile()||stat.size>MAX_VIDEO)throw Error('The downloaded file exceeds the 35 MB WhatsApp delivery limit.');
   let bytes=await fs.readFile(full),ext=path.extname(file).toLowerCase();
   if(['.jpg','.jpeg','.png','.webp'].includes(ext)){
    if(format==='audio')throw Error('This post contains a photo, not an audio track.');
-   await ctx.sock.sendMessage(ctx.jid,{image:bytes,caption:'Downloaded public '+detected.platform+' media'},{quoted:ctx.message});
+   await ctx.sock.sendMessage(ctx.jid,{image:bytes,caption:'Downloaded public '+detected.platform+' media • RAYMON V2'},{quoted:ctx.message});
   }else if(format==='audio'){
-   const source=full,target=path.join(dir,'audio.mp3');
-   await run('ffmpeg',['-nostdin','-y','-threads','1','-i',source,'-vn','-c:a','libmp3lame','-b:a','128k',target],45000);
-   bytes=await fs.readFile(target);if(bytes.length>MAX_VIDEO)throw Error('The extracted audio exceeds the send limit.');
+   const target=path.join(dir,'audio.mp3');
+   await run('ffmpeg',['-nostdin','-y','-threads','1','-i',full,'-vn','-c:a','libmp3lame','-b:a','128k',target],60000);
+   bytes=await fs.readFile(target);if(bytes.length>MAX_VIDEO)throw Error('The extracted audio exceeds the WhatsApp send limit.');
    await ctx.sock.sendMessage(ctx.jid,{audio:bytes,mimetype:'audio/mpeg',fileName:'raymon-audio.mp3'},{quoted:ctx.message});
   }else{
    if(ext!=='.mp4'){
-    const source=full,target=path.join(dir,'video.mp4');
-    await run('ffmpeg',['-nostdin','-y','-threads','1','-i',source,'-c:v','libx264','-preset','veryfast','-crf','28','-c:a','aac','-b:a','96k','-movflags','+faststart',target],60000);
+    const target=path.join(dir,'video.mp4');
+    await run('ffmpeg',['-nostdin','-y','-threads','1','-i',full,'-c:v','libx264','-preset','veryfast','-crf','28','-c:a','aac','-b:a','96k','-movflags','+faststart',target],90000);
     bytes=await fs.readFile(target);
    }
-   if(bytes.length>MAX_VIDEO)throw Error('The video exceeds the WhatsApp send limit.');
-   await ctx.sock.sendMessage(ctx.jid,{video:bytes,mimetype:'video/mp4',caption:'Downloaded public '+detected.platform+' media'},{quoted:ctx.message});
+   if(bytes.length>MAX_VIDEO)throw Error('The video exceeds the 35 MB WhatsApp send limit.');
+   await ctx.sock.sendMessage(ctx.jid,{video:bytes,mimetype:'video/mp4',caption:'Downloaded public '+detected.platform+' media • RAYMON V2'},{quoted:ctx.message});
   }
   const history=downloadHistory.get(who(ctx))||[];
   history.push({platform:detected.platform,title:detected.platform+' media',url:detected.url,at:Date.now()});
@@ -166,11 +169,13 @@ function startDownloadWorker(key){
  downloadWorkers.set(key,worker);
 }
 function detectLink(text){
- const raw=String(text||'').match(/https?:\/\/[^\s<>()]+/i)?.[0];if(!raw)return null;
+ const raw=String(text||'').match(/https?:\\/\\/[^\\s<>()]+/i)?.[0];if(!raw)return null;
  try{
-  const url=new URL(raw),host=url.hostname.toLowerCase().replace(/^www\./,'');
-  if(host==='tiktok.com'||host.endsWith('.tiktok.com'))return {platform:'TikTok',host,url:raw};
-  if(host==='instagram.com'||host.endsWith('.instagram.com'))return {platform:'Instagram',host,url:raw};
+  const url=new URL(raw.replace(/[),.!?;]+$/,''));
+  const host=url.hostname.toLowerCase().replace(/^www\\./,'');
+  if(url.protocol!=='https:'||url.username||url.password)return null;
+  if(host==='tiktok.com'||host.endsWith('.tiktok.com'))return {platform:'TikTok',host,url:url.toString()};
+  if(host==='instagram.com'||host.endsWith('.instagram.com')||host==='instagr.am'||host.endsWith('.instagr.am'))return {platform:'Instagram',host,url:url.toString()};
   return null;
  }catch{return null;}
 }
@@ -284,7 +289,7 @@ module.exports=[
   return fail('Use ,batch add (reply to each image), ,batch run webp|jpg|png|compress, or ,batch clear.');
  }),
 
- cmd('download','Download public TikTok videos and supported public Instagram posts',',download <URL> [low|medium|high] [video|audio]',async(ctx,args)=>{
+ cmd('download','Download public TikTok videos and supported public Instagram posts','.download <URL> [low|medium|high] [video|audio]',async(ctx,args)=>{
   const action=String(args[0]||'').toLowerCase(),key=who(ctx);
   if(action==='history'){
    const history=downloadHistory.get(key)||[];
@@ -295,7 +300,7 @@ module.exports=[
    return {ok:true,message:'Downloads waiting: '+queue.length+'. Jobs run one at a time.'};
   }
   const preview=action==='preview',raw=preview?args[1]:args[0];
-  if(!raw)return fail('Usage: ,download <public TikTok or Instagram URL> [low|medium|high] [video|audio], ,download preview <URL>, ,download queue, or ,download history.');
+  if(!raw)return fail('Usage: '+prefix(ctx)+'download <public TikTok or Instagram URL> [low|medium|high] [video|audio], '+prefix(ctx)+'download preview <URL>, '+prefix(ctx)+'download queue, or '+prefix(ctx)+'download history.');
   const detected=detectLink(raw);if(!detected)return fail('Only public TikTok and Instagram links are supported.');
   if(preview){
    try{
