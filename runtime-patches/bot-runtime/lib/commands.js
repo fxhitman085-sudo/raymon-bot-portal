@@ -81,9 +81,8 @@ function helpText(category,ctx) {
   const labels={'Owner controls':'Command Authority','Owner Control':'Command Authority','General':'Core Systems',
     'Group':'Community Operations','Media tools':'Creative Studio','Media':'Creative Studio','Tools':'Utility Lab','AI':'Intelligence Hub'};
   return categories.map(cat => [
-    `╭────〈 *${(v2?(labels[cat]||cat):cat).toUpperCase()}* 〉`,
-    ...entries.filter(c => c.category === cat).map(c => `│ ${prefix}${c.name}`),
-    '╰────────────────●'
+    `* ${(v2?(labels[cat]||cat):cat)} *`,
+    ...entries.filter(command => command.category === cat).map(command => `• ${prefix}${command.name}`)
   ].join('\n')).join('\n\n');
 }
 
