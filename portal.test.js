@@ -1573,3 +1573,33 @@ test('RAYMON AI ADMIN refuses ambiguous pending confirmations without changing a
   assert.equal(store.get('SELECT count(*) AS n FROM ai_admin_pending_actions WHERE used=1').n,0);
 });
 
+
+
+test('Raymon and V2 deployments share one wallet and may link the same number with encrypted Groq BYOK',t=>{
+  const {store,owner,member}=fixture(t);
+  store.admin(owner,member,{action:'grant',amount:40,reason:'Dual runtime test'});
+  store.pair(member,phone,{botType:'raymon'});
+  const original=store.deployment(member);
+  store.sync([report(original,'online')]);
+  store.pair(member,phone,{add:true,botType:'raymon_v2'});
+  const v2=store.deployments(member).find(bot=>bot.bot_type==='raymon_v2');
+  assert.ok(v2);
+  store.sync([report(v2,'online')]);
+  assert.equal(store.deployments(member).length,2);
+  assert.equal(store.deployments(member).filter(bot=>bot.phone===phone).length,2);
+  const previous=process.env.DEPLOYMENT_SECRET_KEY;
+  process.env.DEPLOYMENT_SECRET_KEY='a'.repeat(64);
+  try{
+    const key='gsk_'+'x'.repeat(40);
+    store.saveDeploymentAi(member,v2.id,{aiName:'Zimmy',apiMode:'byok',apiKey:key});
+    const tasks=store.sync([report(original,'online'),report(v2,'online')]);
+    const task=tasks.find(bot=>bot.id===v2.id);
+    assert.equal(task.aiName,'Zimmy');
+    assert.equal(task.apiMode,'byok');
+    assert.equal(task.groqApiKey,key);
+    assert.equal(store.dashboard(store.user(member)).deployments.find(bot=>bot.id===v2.id).ai.apiMode,'byok');
+  }finally{
+    if(previous===undefined)delete process.env.DEPLOYMENT_SECRET_KEY;
+    else process.env.DEPLOYMENT_SECRET_KEY=previous;
+  }
+});
