@@ -1661,8 +1661,8 @@ test('deleted deployments release stale WhatsApp number reservations',t=>{
   // Simulate a legacy deleted/cancelled deployment whose number row survived.
   store.run("UPDATE deployments SET state='cancelled',intent='pause',linked=0,verified_phone=NULL WHERE id=?",old.id);
   store.pair(other,phone);
-  assert.equal(store.get('SELECT user_id FROM verified_numbers WHERE phone=?',phone)?.user_id,member);
-  // The reservation is transferred only after the new WhatsApp link is verified.
+  assert.equal(store.get('SELECT user_id FROM verified_numbers WHERE phone=?',phone),undefined);
+  // A new reservation is created only after the new WhatsApp link is verified.
   const replacement=store.deployment(other);
   store.sync([report(replacement,'online')]);
   assert.equal(store.get('SELECT user_id FROM verified_numbers WHERE phone=?',phone)?.user_id,other);
