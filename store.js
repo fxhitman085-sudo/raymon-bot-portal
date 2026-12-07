@@ -514,6 +514,7 @@ class Store {
       this.requireActive(userId);
       const deployment=this.deployment(userId,id);
       if(!deployment)throw new PortalError(404,'Bot deployment not found.');
+      if(deployment.bot_type!=='raymon_v2')throw new PortalError(400,'AI deployment settings are available for RAYMON V2 only.');
       const aiName=typeof input?.aiName==='string'?input.aiName.trim():'';
       const apiMode=input?.apiMode||'platform';
       if(!/^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,31}$/u.test(aiName))throw new PortalError(400,'AI name must be 1–32 letters, numbers, spaces, dots, dashes or underscores.');
