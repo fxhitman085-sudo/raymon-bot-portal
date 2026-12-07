@@ -1,5 +1,5 @@
 name: Sync RAYMON BOT
-# Immediate sync on portal pushes; manual reruns also package the latest upstream bot source.
+# Immediate sync on portal pushes; manual reruns also package the latest upstream bot source. Restore the original command menu when interactive WhatsApp buttons are unavailable.
 on:
   push:
     branches: [main]
