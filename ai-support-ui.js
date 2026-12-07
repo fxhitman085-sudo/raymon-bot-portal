@@ -79,7 +79,7 @@
     home=await request('/api/ai-support/home');
     const select=$('ai-support-bot'),prior=select.value;
     select.replaceChildren(new Option('General portal support',''));
-    for(const bot of home.bots)select.append(new Option((bot.phone||'WhatsApp bot')+' · '+bot.state,bot.id));
+    for(const bot of home.bots)select.append(new Option((bot.name|| (bot.botType==='raymon_v2'?'RAYMON V2':'RAYMON BOT'))+' · '+(bot.phone||'WhatsApp number')+' · '+bot.state,bot.id));
     select.value=home.bots.some(bot=>bot.id===prior)?prior:'';
     selectedBot=select.value;renderUsage(home.usage);renderAccount(home.account);renderHistory(home.conversations);
     if(!home.configured){
