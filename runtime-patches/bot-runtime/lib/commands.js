@@ -73,6 +73,7 @@ function helpText(category,ctx) {
   const exact=commandMap.get((query.startsWith(prefix)?query.slice(prefix.length):query.replace(/^\./,'')).toLowerCase());
   const usage=command=>command.usage.replace(/(^|[\s(])\.(?=[a-z])/gi,(_,before)=>before+prefix);
   if(exact?.mainOwnerOnly&&!isMainOwner(ctx||{}))return '';
+  if(exact?.v2Only&&ctx?.config?.name!=='RAYMON V2')return '';
   if(exact)return `*${exact.name}*\n${exact.description}\nUsage: ${usage(exact)}\nPermission: ${exact.mainOwnerOnly?'Main owner':exact.ownerOnly?'Owner':exact.adminOnly?'Group admin':exact.allowPrivate?'Everyone (including private mode)':'Everyone in public mode'}${exact.groupOnly?' • Groups only':''}`;
   const entries = [...commandMap.values()].filter(c => !c.hidden && (!c.v2Only || ctx?.config?.name==='RAYMON V2') && (!category || c.category.toLowerCase() === category.toLowerCase()));
   const categories = [...new Set(entries.map(c=>c.category))];
