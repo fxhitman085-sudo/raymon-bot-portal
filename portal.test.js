@@ -216,6 +216,21 @@ test('coin adjustments are owner-only and bans cancel active work',t=>{
   assert.equal(store.user(member).coins,0);
 });
 
+test('one account can deploy Raymon and V2 with the same WhatsApp number',t=>{
+  const {store,owner,member}=fixture(t);
+  store.admin(owner,member,{action:'grant',amount:30,reason:'Fund both bot deployments'});
+  store.pair(member,phone,{add:true,botType:'raymon'});
+  store.pair(member,phone,{add:true,botType:'raymon_v2'});
+  const bots=store.deployments(member);
+  assert.equal(bots.length,2);
+  assert.deepEqual(bots.map(bot=>bot.bot_type).sort(),['raymon','raymon_v2']);
+  assert.deepEqual(bots.map(bot=>bot.phone),[phone,phone]);
+  store.sync(bots.map(bot=>report(bot,'online')));
+  assert.equal(store.get('SELECT count(*) AS count FROM verified_numbers WHERE phone=? AND user_id=?',phone,member).count,1);
+  assert.equal(store.deployments(member).filter(bot=>bot.linked).length,2);
+  assert.equal(store.user(member).coins,20);
+});
+
 test('five bots share one balance and users and owners can cancel individual deployments',t=>{
   let now=Date.now();
   const store=new Store(':memory:',()=>now);
