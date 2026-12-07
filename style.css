@@ -1265,7 +1265,7 @@ button[aria-busy="true"]::after {
 @media(max-width:690px) {
   .cc4-shell { display:flex; flex-direction:column; min-height:0; }
   .cc4-sidebar { border-right:0; border-bottom:1px solid var(--line); padding:12px; }
-  .cc4-nav { display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .cc4-nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
   .cc4-nav-group { align-content:start; }
   .cc4-nav-heading { padding:0 8px; }
   .cc4-link { min-height:42px; padding:9px 8px; font-size:11px; }
