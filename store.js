@@ -599,7 +599,7 @@ class Store {
       if(current&&current.bot_type!==selectedType)throw new PortalError(409,'A deployment cannot change bot type. Create a separate deployment instead.');
       if(!current&&!user.is_owner){
         const availability=this.botAvailability()[selectedType];
-        if(availability?.enabled)throw new PortalError(503,availability.message||selectedType==='raymon_v2'?'RAYMON V2 is temporarily unavailable for new deployments.':'RAYMON BOT is temporarily unavailable for new deployments.');
+        if(availability?.enabled)throw new PortalError(503,availability.message||(selectedType==='raymon_v2'?'RAYMON V2 is temporarily unavailable for new deployments.':'RAYMON BOT is temporarily unavailable for new deployments.'));
       }
       if(current?.linked)throw new PortalError(409,'Your WhatsApp is already linked. Use Resume bot.');
       if(current?.intent==='pair'&&current.pair_until>now&&current.phone===phone)return;
