@@ -63,8 +63,8 @@ function sendList(ctx,text,{target=ctx.jid,mentions=[],artwork=true}={}){
    const {commandMap}=require('./commands');
    const commands=[...commandMap.values()].filter(command=>!command.hidden&&(!command.v2Only||isV2));
    const menuText=buildV2MenuText({name:'RAYMON V2',prefix:ctx.prefix||'.',commands});
-   await ctx.sock.sendMessage(target,{image:{url:artwork},caption:'RAYMON V2 • COMMAND MENU',...(contextInfo?{contextInfo}:{})},opts);
-   await ctx.sock.sendMessage(target,{text:menuText,mentions});
+   if(menuText.length>1024)throw new Error('RAYMON V2 menu is too long for a single WhatsApp image caption (maximum 1024 characters). Shorten the menu before sending.');
+   await ctx.sock.sendMessage(target,{image:{url:artwork},caption:menuText,mentions,...(contextInfo?{contextInfo}:{})},opts);
    if(images.length)ctx.db.set('presentation.v2.next',(index+1)%images.length);
    return {ok:true,sent:true};
   }
