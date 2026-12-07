@@ -76,6 +76,9 @@ function cc4Build(){
   move('staff-inbox-panel','support');
   move('founder-staff-panel','staff');
   for(const id of ['founder-rewards','staff-promos-panel','staff-referrals-panel','staff-announcements'])move(id,'marketing');
+  move('founder-v2-pricing-panel','finance');
+  move('founder-ai-support-panel','support');
+  move('founder-ai-admin-panel','roles');
   move('staff-recovery-panel','recovery');
   move('founder-audit-panel','audit');
   const stat=$('platform-stats');
@@ -248,7 +251,7 @@ function cc4Show(page,fetchData=true){
   if(fetchData&&(page==='users'||(page==='marketing'&&current?.user?.isOwner))&&canAccounts())ownerList().catch(e=>note(e.message,true));
   if(fetchData&&(page==='staff'||page==='roles')&&!staffPanel?.hidden)loadStaff().catch(e=>note(e.message,true));
 }
-async async function cc4LoadMaintenance(){
+async function cc4LoadMaintenance(){
   if(!current?.user?.isOwner)return;
   const pane=$('cc4-pane-maintenance');
   pane.replaceChildren(element('p','Loading bot availability…','muted'));
@@ -286,7 +289,7 @@ async async function cc4LoadMaintenance(){
     pane.append(card);
   }
 }
-function cc4LoadOverview(){
+async function cc4LoadOverview(){
   if(!current?.user)return;
   const seq=++cc4Seq,metrics=await request('/api/v3/overview');
   if(seq!==cc4Seq||!current?.user)return;
