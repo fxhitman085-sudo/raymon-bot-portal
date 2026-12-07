@@ -1176,3 +1176,7 @@ button[aria-busy="true"]::after {
     scroll-behavior: auto !important; transition-duration: .01ms !important;
   }
 }
+
+/* Dedicated RAYMON V2 identity in the deployment directory. */
+.deployment-icon-v2 { background-image:url('/portal-hero.jpg'); background-size:cover; background-position:18% center; border:1px solid #2679d8; box-shadow:0 0 14px #087bff55; }
+.deployment-icon-v2::before,.deployment-icon-v2::after { display:none; }
