@@ -166,6 +166,108 @@ function commandSuggestions(type){
  document:['.mediainfo — inspect document details']})[type]||['.mediainfo — inspect the file'];
 }
 module.exports=[
+
+ cmd('media','Detect replied media and suggest useful operations',',media (reply to a file)',async(ctx)=>{
+  const item=quoted(ctx);if(!item)return fail('Reply to an image, video, audio, sticker or document with ,media.');
+  const size=Number(item.message.fileLength)||0;
+  const extra=item.type==='image'?await imageInfo(await readMedia(item,MAX_IMAGE)).catch(()=>null):null;
+  const details=extra?'\nDimensions: '+extra.width+' × '+extra.height+'\nFormat: '+extra.format:'';
+  return {ok:true,message:'Detected: '+item.type.toUpperCase()+'\nSize: '+(size?Math.ceil(size/1024)+' KB':'not provided')+details+'\n\nSuggested tools:\n'+commandSuggestions(item.type).join('\n')};
+ }),
+ cmd('describe','Understand and describe a replied image with Groq vision',',describe (reply to an image)',async(ctx)=>{
+  const item=quoted(ctx);if(item?.type!=='image')return fail('Reply to an image with ,describe.');
+  if(!ctx.ai?.describeImage)return fail('Groq vision is not available in this deployment.');
+  const input=await readMedia(item,MAX_IMAGE),description=await ctx.ai.describeImage(input);
+  return {ok:true,message:String(description)};
+ }),
+ cmd('convert','Convert replied images, videos or audio to another format',',convert jpg|png|webp|mp4|mp3|ogg',async(ctx,args)=>{
+  const format=String(args[0]||'').toLowerCase(),item=quoted(ctx);
+  if(!item)return fail('Reply to media and use ,convert jpg, png, webp, mp4, mp3 or ogg.');
+  if(!['jpg','jpeg','png','webp','mp4','mp3','ogg'].includes(format))return fail('Supported formats: jpg, png, webp, mp4, mp3 and ogg.');
+  const allowed=item.type==='image'?['jpg','jpeg','png','webp']:item.type==='video'?['mp4','mp3','ogg']:item.type==='audio'?['mp3','ogg']:[];
+  if(!allowed.includes(format))return fail('That output format is not supported for this media type.');
+  const input=await readMedia(item,item.type==='image'?MAX_IMAGE:MAX_VIDEO);
+  if(item.type==='image'){
+   const output=await imageConvert(input,format);
+   return send(ctx,{image:output,caption:'Converted to '+mimeExt(format).toUpperCase()+' • RAYMON V2'});
+  }
+  const source=await temp(ctx,item.type==='video'?'mp4':'audio'),target=await temp(ctx,format);
+  try{
+   await fs.writeFile(source,input,{mode:0o600});
+   const args=['-nostdin','-y','-threads','1','-i',source];
+   if(format==='mp4')args.push('-map','0:v:0?','-map','0:a:0?','-c:v','libx264','-preset','veryfast','-crf','28','-c:a','aac','-b:a','96k');
+   else if(format==='mp3')args.push('-map','0:a:0','-vn','-c:a','libmp3lame','-b:a','128k');
+   else args.push('-map','0:a:0','-vn','-c:a','libopus','-b:a','96k');
+   args.push(target);await run('ffmpeg',args,60000);
+   const output=await fs.readFile(target);if(output.length>MAX_VIDEO)throw Error('Converted file is too large to send.');
+   return format==='mp4'?send(ctx,{video:output,mimetype:'video/mp4',caption:'Converted to MP4 • RAYMON V2'}):send(ctx,{audio:output,mimetype:format==='mp3'?'audio/mpeg':'audio/ogg',caption:'Converted to '+format.toUpperCase()+' • RAYMON V2'});
+  }finally{await Promise.all([source,target].map(f=>fs.rm(f,{force:true})));}
+ }),
+ cmd('compress','Compress a replied image or video',',compress (reply to an image or video)',async(ctx)=>{
+  const item=quoted(ctx);if(!item||!['image','video'].includes(item.type))return fail('Reply to an image or video with ,compress.');
+  const input=await readMedia(item,item.type==='image'?MAX_IMAGE:MAX_VIDEO);
+  if(item.type==='image'){
+   const output=await sharp(input,{limitInputPixels:40_000_000}).rotate().resize({width:1920,height:1920,fit:'inside',withoutEnlargement:true}).jpeg({quality:72,mozjpeg:true}).toBuffer();
+   return send(ctx,{image:output,caption:'Compressed image • '+Math.ceil(input.length/1024)+' KB → '+Math.ceil(output.length/1024)+' KB'});
+  }
+  const source=await temp(ctx,'mp4'),target=await temp(ctx,'mp4');
+  try{
+   await fs.writeFile(source,input,{mode:0o600});
+   await run('ffmpeg',['-nostdin','-y','-threads','1','-i',source,'-vf','scale=1280:1280:force_original_aspect_ratio=decrease','-c:v','libx264','-preset','veryfast','-crf','30','-c:a','aac','-b:a','96k','-movflags','+faststart',target],90000);
+   const output=await fs.readFile(target);if(output.length>MAX_VIDEO)throw Error('Compressed video is still too large to send.');
+   return send(ctx,{video:output,mimetype:'video/mp4',caption:'Compressed video • '+Math.ceil(input.length/1024)+' KB → '+Math.ceil(output.length/1024)+' KB'});
+  }finally{await Promise.all([source,target].map(f=>fs.rm(f,{force:true})));}
+ }),
+ cmd('background','Replace the background of a replied image',',background <describe the new background>',async(ctx,args)=>{
+  const prompt=safePrompt(args.join(' '),400),item=quoted(ctx);
+  if(!item||item.type!=='image')return fail('Reply to a photo and write ,background followed by the new background you want.');
+  if(!prompt)return fail('Describe the replacement background, e.g. ,background a clean studio with soft lighting.');
+  const input=await readMedia(item,MAX_IMAGE);
+  const output=await falImage(ctx,'fal-ai/bria/background/replace',input,prompt,'image_edit');
+  return send(ctx,{image:output,caption:'Background replaced • RAYMON V2'});
+ }),
+ cmd('edit','Edit a replied image using natural language',',edit <what you want changed>',async(ctx,args)=>{
+  const prompt=safePrompt(args.join(' '),700),item=quoted(ctx);
+  if(!item||item.type!=='image')return fail('Reply to an image and use ,edit followed by your instruction.');
+  if(!prompt)return fail('Tell me what to change in the image.');
+  const input=await readMedia(item,MAX_IMAGE);
+  const output=await falImage(ctx,'fal-ai/flux-kontext/dev',input,prompt,'image_edit');
+  return send(ctx,{image:output,caption:'Image edit complete • RAYMON V2'});
+ }),
+ cmd('imagine','Generate an image from a text description',',imagine <describe your image>',async(ctx,args)=>{
+  const prompt=safePrompt(args.join(' '),700);if(!prompt)return fail('Describe the image you want me to create.');
+  const output=await falGenerate(ctx,prompt);
+  return send(ctx,{image:output,caption:'Generated by RAYMON V2'});
+ }),
+ cmd('batch','Collect up to five replied images and process them together',',batch add | run webp|jpg|png|compress | clear',async(ctx,args)=>{
+  const key=who(ctx),action=String(args[0]||'').toLowerCase();
+  if(action==='clear'){batches.delete(key);return {ok:true,message:'Your media batch has been cleared.'};}
+  if(action==='add'){
+   const item=quoted(ctx);if(item?.type!=='image')return fail('Reply to an image with ,batch add.');
+   const input=await readMedia(item,MAX_IMAGE),batch=batches.get(key)||[];
+   if(batch.length>=MAX_BATCH)return fail('A batch can contain up to five images.');
+   if(batch.reduce((sum,x)=>sum+x.length,0)+input.length>MAX_BATCH_BYTES)return fail('The batch size limit is 30 MB.');
+   batch.push(input);batches.set(key,batch);
+   return {ok:true,message:'Added image '+batch.length+'/'+MAX_BATCH+'. Add more images or use ,batch run webp, jpg, png or compress.'};
+  }
+  if(action==='run'){
+   const format=String(args[1]||'').toLowerCase(),batch=batches.get(key);
+   if(!batch?.length)return fail('Your batch is empty. Reply to images with ,batch add first.');
+   if(!['webp','jpg','png','compress'].includes(format))return fail('Choose webp, jpg, png or compress.');
+   if(jobs.has(key))return fail('Your media tools are already processing a file.');
+   jobs.set(key,true);
+   try{
+    for(let i=0;i<batch.length;i++){
+     const input=batch[i],output=await imageConvert(input,format==='compress'?'jpg':format,format==='compress'?65:82);
+     await ctx.sock.sendMessage(ctx.jid,{image:output,caption:'Batch '+(i+1)+'/'+batch.length+' • '+format+' • RAYMON V2'},{quoted:ctx.message});
+    }
+    const count=batch.length;batches.delete(key);
+    return {ok:true,message:'Processed and sent '+count+' images. Your batch is now cleared.'};
+   }finally{jobs.delete(key);}
+  }
+  return fail('Use ,batch add (reply to each image), ,batch run webp|jpg|png|compress, or ,batch clear.');
+ }),
+
  cmd('download','Download public TikTok videos and supported public Instagram posts',',download <URL> [low|medium|high] [video|audio]',async(ctx,args)=>{
   const action=String(args[0]||'').toLowerCase(),key=who(ctx);
   if(action==='history'){
