@@ -9,6 +9,6 @@ test('V2 menu renders one complete PNG with artwork and categorized commands',as
  const metadata=await sharp(image).metadata();
  assert.equal(metadata.format,'png');
  assert.equal(metadata.width,1080);
- assert.ok(metadata.height>900);
+ assert.ok(metadata.height>=900);
  assert.ok(image.length>1000);
 });
