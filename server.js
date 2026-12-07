@@ -308,6 +308,13 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         if(!Array.isArray(data?.reports)||data.reports.length>store.maxBots)throw new PortalError(400,'Invalid worker reports.');
         return json(res,200,{deployments:store.sync(data.reports).map(d=>({...d,recruitment:d.intent==='run'?store.recruitment.mail(d):null,applicationUrl:origin+'/#apply-admin',summons:d.intent==='run'?store.summons.pending(d):[]}))});
       }
+      if(method==='POST'&&route==='/internal/v2-usage'){
+        if(!equal(req.headers.authorization,'Bearer '+workerToken))throw new PortalError(403,'Worker access required.');
+        const data=await body(req);
+        if(typeof data?.deployment!=='string'||typeof data?.generation!=='string'||typeof data?.kind!=='string')
+          throw new PortalError(400,'Invalid V2 usage report.');
+        return json(res,200,store.chargeV2Usage(data.deployment,data.generation,data.kind));
+      }
       if(method==='GET'&&route.startsWith('/internal/menu/')){
         if(!equal(req.headers.authorization,'Bearer '+workerToken))throw new PortalError(403,'Worker access required.');
         const botId=route.slice('/internal/menu/'.length);
