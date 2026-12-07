@@ -14,6 +14,7 @@ const cc4Pages=[
   ['roles','Roles','sliders-horizontal','Role Permissions','Configure access for Adm Lvl 1–7'],
   ['marketing','Marketing','megaphone','Marketing Center','Rewards, referrals and announcements'],
   ['recovery','Recovery','key-round','Account Recovery','Verified password reset approvals'],
+  ['maintenance','Maintenance','wrench','Bot Maintenance','Control which bot products accept new deployments'],
   ['audit','Audit','scroll-text','Audit & Security','Administration records and accountability']
 ];
 let cc4Page='overview',cc4Ready=false,cc4Seq=0;
@@ -209,6 +210,7 @@ function cc4Allowed(key,user){
     case 'roles':return false;
     case 'marketing':return any('promos.view','referrals.view','announcements.publish');
     case 'recovery':return any('passwords.review');
+    case 'maintenance':return !!user?.isOwner;
     case 'audit':return any('staff.manage.lower');
     default:return false;
   }
@@ -242,10 +244,49 @@ function cc4Show(page,fetchData=true){
   if(fetchData&&page==='chat'&&typeof v5LoadModeration==='function')v5LoadModeration().catch(e=>note(e.message,true));
   if(fetchData&&page==='releases'&&typeof v5LoadReleases==='function')v5LoadReleases().catch(e=>note(e.message,true));
   if(fetchData&&page==='overview')cc4LoadOverview().catch(e=>note(e.message,true));
+  if(fetchData&&page==='maintenance')cc4LoadMaintenance().catch(e=>note(e.message,true));
   if(fetchData&&(page==='users'||(page==='marketing'&&current?.user?.isOwner))&&canAccounts())ownerList().catch(e=>note(e.message,true));
   if(fetchData&&(page==='staff'||page==='roles')&&!staffPanel?.hidden)loadStaff().catch(e=>note(e.message,true));
 }
-async function cc4LoadOverview(){
+async async function cc4LoadMaintenance(){
+  if(!current?.user?.isOwner)return;
+  const pane=$('cc4-pane-maintenance');
+  pane.replaceChildren(element('p','Loading bot availability…','muted'));
+  const result=await request('/api/owner/maintenance');
+  if(!pane.isConnected||cc4Page!=='maintenance')return;
+  pane.replaceChildren();
+  const intro=element('p','Choose independently whether each bot can accept new deployments. Existing connected bots continue running, and existing owners can still reconnect their own deployment.','cc4-subtitle');
+  pane.append(intro);
+  for(const [key,title] of [['raymon','RAYMON BOT'],['raymon_v2','RAYMON V2']]){
+    const state=result.bots[key]||{enabled:false,message:''};
+    const card=element('article',undefined,'panel cc4-maintenance-card');
+    const head=element('div',undefined,'cc4-maintenance-head');
+    const copy=element('div');
+    copy.append(element('h3',title),element('p',key==='raymon_v2'?'Second-generation bot deployments':'Original bot deployments','muted'));
+    const toggleLabel=element('label',undefined,'cc4-maintenance-toggle');
+    const toggle=element('input');toggle.type='checkbox';toggle.checked=state.enabled;
+    const toggleText=element('span',state.enabled?'Maintenance ON':'Available');
+    toggle.addEventListener('change',()=>{toggleText.textContent=toggle.checked?'Maintenance ON':'Available';});
+    toggleLabel.append(toggle,toggleText);
+    head.append(copy,toggleLabel);
+    const label=element('label','Notice shown to users when deployment is unavailable');
+    const message=element('textarea');message.rows=3;message.maxLength=300;
+    message.placeholder='This bot is temporarily unavailable while we perform maintenance. Please try again later.';
+    message.value=state.message||'';
+    label.append(message);
+    const save=element('button','Save '+title+' settings,' ,'button primary');
+    save.type='button';
+    save.addEventListener('click',()=>action(save,async()=>{
+      const bots=(await request('/api/owner/maintenance',{botType:key,enabled:toggle.checked,message:message.value.trim()})).bots;
+      toggle.checked=!!bots[key]?.enabled;
+      toggleText.textContent=toggle.checked?'Maintenance ON':'Available';
+      note(title+' availability settings saved.');
+    }));
+    card.append(head,label,save);
+    pane.append(card);
+  }
+}
+function cc4LoadOverview(){
   if(!current?.user)return;
   const seq=++cc4Seq,metrics=await request('/api/v3/overview');
   if(seq!==cc4Seq||!current?.user)return;
