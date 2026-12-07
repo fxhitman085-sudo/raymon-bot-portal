@@ -597,7 +597,7 @@ class Store {
       const selectedType=botType||current?.bot_type||'raymon';
       if(!['raymon','raymon_v2'].includes(selectedType))throw new PortalError(400,'Select a supported bot type.');
       if(current&&current.bot_type!==selectedType)throw new PortalError(409,'A deployment cannot change bot type. Create a separate deployment instead.');
-      if(!current&&!user.is_owner){
+      if(!current){
         const availability=this.botAvailability()[selectedType];
         if(availability?.enabled)throw new PortalError(503,availability.message||(selectedType==='raymon_v2'?'RAYMON V2 is temporarily unavailable for new deployments.':'RAYMON BOT is temporarily unavailable for new deployments.'));
       }
