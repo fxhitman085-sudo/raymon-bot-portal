@@ -8,6 +8,7 @@
   <title>RAYMON BOT — WhatsApp Dashboard</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
+  <script src="/catalogue-ui.js" defer></script>
   <script src="/portal-v3-ui.js" defer></script>
   <script src="/vip-ui.js" defer></script>
   <script src="/cc4.js" defer></script>
@@ -157,8 +158,18 @@
       </section>
       <div id="bot-view">
         <section id="deployments-view" aria-labelledby="bots-heading">
-          <div class="page-heading">
-            <h1 id="bots-heading" tabindex="-1">My bots</h1>
+          <section class="bot-catalogue" aria-labelledby="catalogue-heading">
+            <div class="catalogue-heading">
+              <div><p class="catalogue-kicker">RAYMON HOSTING</p><h1 id="catalogue-heading">Deploy Your Bot</h1>
+                <p class="muted">Choose a bot to connect your WhatsApp account.</p></div>
+            </div>
+            <label class="catalogue-search-label" for="catalogue-search">Search bots</label>
+            <input id="catalogue-search" class="catalogue-search" type="search" placeholder="Search available bots..." autocomplete="off">
+            <div class="catalogue-section-title"><h2>Available Bots</h2><span id="catalogue-count" class="small"></span></div>
+            <div id="bot-catalogue-grid" class="bot-catalogue-grid" aria-live="polite"></div>
+          </section>
+          <div class="page-heading my-deployments-heading">
+            <h2 id="bots-heading" tabindex="-1">My Deployments</h2>
             <button id="add-bot" class="button primary" type="button"><span aria-hidden="true">+</span> Add bot</button>
           </div>
           <p id="low-balance-alert" class="notice" role="status" hidden></p>
@@ -168,6 +179,7 @@
           <button id="back-to-bots" class="button quiet back" type="button"><span class="back-icon" aria-hidden="true"></span> My bots</button>
           <div class="page-heading manage-heading">
             <h1 id="manage-title" tabindex="-1">Manage bot</h1>
+            <p id="selected-bot-name" class="selected-bot-name" hidden></p>
             <span id="bot-state" class="bot-status"></span>
           </div>
           <article id="connection-panel" class="panel connection-panel">
