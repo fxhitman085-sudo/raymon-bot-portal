@@ -127,6 +127,7 @@ class Vip {
         randomUUID(),userId,tier,duration,cost,credit,null,now);
       this.s.event(userId,null,'VIP membership activated',plan.title+' VIP is active until '+new Date(expiry).toUTCString()+'.');
       this.s.identity.beginVipStint(userId,tier,now);
+      this.s.identity.beginVipStint(userId,tier,now);
       return {tier,expiry,cost,credit};
     });
   }
@@ -159,7 +160,6 @@ class Vip {
         this.s.event(row.user_id,null,'VIP renewed','Your membership renewed successfully.');
       });}catch(error){console.error('VIP renewal failed:',error.message);}
     }
-  }
     for(const row of this.s.all('SELECT user_id FROM vip_memberships'))this.s.identity.syncVipAchievements(row.user_id);
   }
   claim(userId){
