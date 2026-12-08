@@ -1,0 +1,109 @@
+'use strict';
+(()=>{
+  const $=id=>document.getElementById(id);
+  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+  const api=async(path,data)=>{
+    const r=await fetch(path,{method:data?'POST':'GET',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined,cache:'no-store'});
+    const v=await r.json();if(!r.ok)throw new Error(v.error||'Request failed');return v;
+  };
+  const categories=[['effects','Profile Effects'],['themes','Profile Themes'],['names','Name Templates'],['avatars','Avatar Themes']];
+  const badgeLabel=key=>{
+    const coin={'coin_3000':'Coin Collector I','coin_10000':'Coin Collector II','coin_50000':'Coin Collector III','coin_100000':'Coin Legend'};
+    if(coin[key])return coin[key];
+    const m=key.match(/^vip_(silver|gold|diamond)_(\d+)m$/);
+    return m?m[1].toUpperCase()+' VIP · '+(m[2]==='12'?'1 Year':m[2]+' Months'):key;
+  };
+  async function initEditor(){
+    const panel=$('identity-studio-panel');if(!panel)return;
+    const status=el('p','Loading Identity Studio…','muted'),grid=el('div',undefined,'identity-grid'),actions=el('div',undefined,'actions'),saved=el('div',undefined,'identity-saved'),badgeList=el('div',undefined,'identity-badges');
+    panel.append(status);
+    let data;
+    try{data=await api('/api/identity/catalogue');}catch(e){status.textContent=e.message;return;}
+    status.textContent='Choose a design in each category. Your selections combine into one profile appearance.';
+    for(const [category,label] of categories){
+      const wrap=el('section',undefined,'identity-category'),head=el('h3',label),select=el('select');
+      select.dataset.category=category;
+      const blank=el('option','Choose '+label);blank.value='';select.append(blank);
+      for(const d of data.catalogue.filter(x=>x.category===category)){
+        const o=el('option',d.name+(d.unlocked?'':' · '+d.accessTiers.map(t=>t.toUpperCase()).join('/')));
+        o.value=d.id;o.disabled=!d.unlocked;select.append(o);
+      }
+      select.value=data.selection[category]||'';
+      select.addEventListener('change',async()=>{
+        if(!select.value)return;
+        try{await api('/api/identity/design',{category,designId:select.value});status.textContent=label+' updated.';}
+        catch(e){status.textContent=e.message;select.value=data.selection[category]||'';}
+      });
+      wrap.append(head,select);grid.append(wrap);
+    }
+    const random=el('button','Randomise Appearance','button subtle'),save=el('button','Save Appearance','button primary');
+    random.type=save.type='button';
+    random.addEventListener('click',async()=>{
+      const unlocked=data.catalogue.filter(x=>x.unlocked),picked={};
+      for(const [category] of categories){const choices=unlocked.filter(x=>x.category===category);if(choices.length)picked[category]=choices[Math.floor(Math.random()*choices.length)].id;}
+      try{for(const [category,designId] of Object.entries(picked))await api('/api/identity/design',{category,designId});for(const s of grid.querySelectorAll('select'))s.value=picked[s.dataset.category]||'';status.textContent='Random appearance ready. Save it if you like it.';}
+      catch(e){status.textContent=e.message;}
+    });
+    save.addEventListener('click',async()=>{
+      const name=prompt('Name this appearance');if(!name)return;
+      try{await api('/api/identity/appearance',{name});await refreshSaved();status.textContent='Appearance saved.';}
+      catch(e){status.textContent=e.message;}
+    });
+    actions.append(random,save);
+    const savedHeading=el('h3','Saved appearances');saved.append(savedHeading);
+    const refreshSaved=async()=>{
+      saved.replaceChildren(savedHeading);
+      const result=await api('/api/identity/appearances');
+      if(!result.appearances.length)saved.append(el('p','No saved appearances yet.','muted'));
+      for(const item of result.appearances){
+        const row=el('div',undefined,'identity-saved-row'),name=el('strong',item.name),apply=el('button','Apply','button subtle'),remove=el('button','Delete','button subtle');
+        apply.type=remove.type='button';
+        apply.addEventListener('click',async()=>{try{await api('/api/identity/appearance/apply',{id:item.id});status.textContent='Appearance applied. Reload Identity Studio to refresh its preview.';}catch(e){status.textContent=e.message;}});
+        remove.addEventListener('click',async()=>{try{await api('/api/identity/appearance/delete',{id:item.id});await refreshSaved();}catch(e){status.textContent=e.message;}});
+        row.append(name,apply,remove);saved.append(row);
+      }
+    };
+    await refreshSaved();
+    const badgesHeading=el('h3','Your achievements'),note=el('p','Select which earned achievements appear on your public profile.','muted');
+    badgeList.append(badgesHeading,note);
+    try{
+      const result=await api('/api/identity/badges');
+      for(const badge of result.badges){
+        const label=el('label',undefined,'identity-badge-option'),input=el('input');input.type='checkbox';input.value=badge.badge_key;input.checked=true;label.append(input,el('span',badgeLabel(badge.badge_key)));badgeList.append(label);
+      }
+      const showcase=el('button','Save badge showcase','button subtle');showcase.type='button';
+      showcase.addEventListener('click',async()=>{try{await api('/api/identity/showcase',{badges:[...badgeList.querySelectorAll('input:checked')].map(x=>x.value)});status.textContent='Badge showcase saved.';}catch(e){status.textContent=e.message;}});
+      badgeList.append(showcase);
+    }catch(e){badgeList.append(el('p',e.message,'muted'));}
+    panel.append(grid,actions,saved,badgeList);
+  }
+  async function initPublicProfile(){
+    const username=decodeURIComponent(location.pathname.slice(3).split('/')[0]||'');
+    if(!username)return;
+    document.body.replaceChildren();
+    const main=el('main',undefined,'identity-public-page'),loading=el('p','Loading profile…','muted');main.append(loading);document.body.append(main);
+    try{
+      const {profile:p}=await api('/api/public-profile?username='+encodeURIComponent(username));
+      main.replaceChildren();
+      const banner=el('div',undefined,'identity-public-banner');
+      if(p.banner)banner.style.backgroundImage='url('+p.banner+')';
+      const head=el('header',undefined,'identity-public-head'),avatar=el('div',undefined,'identity-public-avatar');
+      if(p.avatarVersion){const img=el('img');img.src='/api/profile/avatar?user='+encodeURIComponent(p.username)+'&v='+encodeURIComponent(p.avatarVersion);img.alt='';avatar.append(img);}
+      const names=el('div',undefined,'identity-public-names');names.append(el('h1',p.displayName),el('p','@'+p.username));
+      if(p.vip)names.append(el('span',p.vip.tier.toUpperCase()+' VIP','identity-vip-pill'));
+      head.append(avatar,names);
+      const bio=el('section',undefined,'identity-public-section');bio.append(el('h2','About Me'),el('p',p.bio||'No bio added yet.'));
+      const designs=el('section',undefined,'identity-public-section');designs.append(el('h2','Profile Appearance'));
+      designs.append(el('p',Object.entries(p.designs||{}).map(([k,v])=>k+': '+v).join(' · ')||'Standard RAYMON profile'));
+      const badges=el('section',undefined,'identity-public-section');badges.append(el('h2','Achievements'));
+      for(const b of p.badges||[])badges.append(el('span',badgeLabel(b.badge_key),'identity-public-badge'));
+      const meta=el('section',undefined,'identity-public-meta');meta.append(el('span','Joined '+new Date(p.joinedAt).toLocaleDateString()),el('span',p.vip?'VIP active':'Standard member'));
+      if(p.profileViews!==null)meta.append(el('span',p.profileViews+' profile views'));
+      main.append(banner,head,bio,designs,badges,meta);
+    }catch(e){loading.textContent=e.message;}
+  }
+  document.addEventListener('DOMContentLoaded',()=>{
+    if(location.pathname.startsWith('/u/'))initPublicProfile();
+    else initEditor();
+  });
+})();
