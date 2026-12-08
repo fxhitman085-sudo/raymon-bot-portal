@@ -927,9 +927,9 @@ class Store {
       NOT EXISTS(SELECT 1 FROM hidden_admin_numbers WHERE user_id=u.id) AS showAdminNumber,
       EXISTS(SELECT 1 FROM owner WHERE user_id=u.id) AS founder,
       EXISTS(SELECT 1 FROM v3_admins WHERE user_id=u.id) AS staff FROM users u LEFT JOIN portal_profiles p ON p.user_id=u.id
-      WHERE lower(u.email) LIKE ? OR lower(u.name) LIKE ? OR EXISTS
+      WHERE lower(u.email) LIKE ? OR lower(u.name) LIKE ? OR lower(coalesce(p.username,'')) LIKE ? OR EXISTS
       (SELECT 1 FROM deployments d WHERE d.user_id=u.id AND d.state<>'cancelled' AND d.phone LIKE ?)
-      ORDER BY u.created DESC LIMIT 100`,q,q,phoneSearch?q:null);
+      ORDER BY u.created DESC LIMIT 100`,q,q,q,phoneSearch?q:null);
     const bots=this.all("SELECT id,bot_type,phone,intent,state,paid_until,pair_until,last_seen FROM deployments WHERE user_id=? AND state<>'cancelled' ORDER BY requested,id",id||'');
     const selected=id?this.user(id):null;
     const deployments=selected?bots.map(d=>({id:d.id,botType:d.bot_type||'raymon',phone:d.phone,state:this.state(d,selected)})):[ ];
