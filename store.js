@@ -260,6 +260,7 @@ class Store {
     this.recruitment=new (require('./recruitment').Recruitment)(this);
     this.summons=new (require('./summons').Summons)(this);
     this.vip=new Vip(this,PortalError);
+    this.identity=new (require('./identity-studio').IdentityStudio)(this,PortalError);
     this.diagnostics=new Diagnostics(this,PortalError);
     this.recovery=new Recovery(this);
     this.upgrade5=new UpgradeV5(this,PortalError);
