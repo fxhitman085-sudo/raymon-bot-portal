@@ -96,12 +96,13 @@ class IdentityStudio{
     const vip=this.s.vip.status(user.id),settings=this.settings();
     if(viewerId!==user.id&&settings.views_enabled)this.s.run('UPDATE identity_profiles SET profile_views=profile_views+1 WHERE user_id=?',user.id);
     const identity=this.s.get('SELECT bio,banner_data,profile_views FROM identity_profiles WHERE user_id=?',user.id)||{};
+    const vipStart=this.s.get('SELECT started FROM vip_memberships WHERE user_id=?',user.id)?.started||0;
     const badges=this.s.all('SELECT b.badge_key,b.awarded_at FROM identity_badges b JOIN identity_showcase s ON s.user_id=b.user_id AND s.badge_key=b.badge_key WHERE b.user_id=? AND b.revoked_at IS NULL ORDER BY b.awarded_at',user.id);
     const selected=this.s.all('SELECT category,design_id FROM identity_selections WHERE user_id=?',user.id);
     const avatar=this.s.avatar(user.id);
     return {username:user.username,displayName:user.name,joinedAt:user.created,vip:vip.tier&&vip.expires>this.s.clock()?{tier:vip.tier,expires:vip.expires}:null,
       bio:identity.bio||'',banner:identity.banner_data||'',avatarVersion:avatar?.version||null,
-      profileViews:settings.views_enabled?(identity.profile_views||0):null,designs:Object.fromEntries(selected.map(x=>[x.category,x.design_id])),badges};
+      profileViews:settings.views_enabled?(identity.profile_views||0):null,vipDuration:vip.tier&&vip.expires>this.s.clock()&&vipStart?Math.max(0,this.s.clock()-vipStart):null,designs:Object.fromEntries(selected.map(x=>[x.category,x.design_id])),badges};
   }
   updateProfile(userId,{bio,banner}){
     if(bio!==undefined&&(typeof bio!=='string'||bio.length>500))this.fail(400,'Bio must be 500 characters or fewer.');
@@ -206,7 +207,7 @@ class IdentityStudio{
       this.s.run('UPDATE identity_design_access SET access_tiers=?,enabled=? WHERE design_id=?',JSON.stringify(d.tiers),Number(d.enabled!==false),d.id);
     }
     this.s.v3.audit(actor,'identity.settings','all','Updated Identity Studio settings');
-    return {viewsEnabled:!!this.settings().views_enabled,tierLimits:this.limits()};
+    return {viewsEnabled:!!this.settings().views_enabled,tierLimits:this.limits(),designAccess:this.access()};
   }
 }
 module.exports={IdentityStudio,categories,catalogue,coinMilestones,thresholds};
