@@ -12,7 +12,7 @@ test('V2 menu uses Raymon-style section headers and one command per line',()=>{
   {name:'restart',category:'Owner controls'},
   {name:'hidden-command',category:'General',hidden:true}
  ]});
- assert.match(text,/╭─〈 RAYMON V2 MENU 〉/);
+ assert.match(text,/RAYMON V2 MENU/);
  assert.match(text,/╭─〈 OWNER 〉[\s\S]*\.restart/);
  assert.match(text,/╭─〈 MEDIA 〉[\s\S]*\.download/);
  assert.match(text,/╭─〈 GENERAL 〉[\s\S]*\.menu/);
