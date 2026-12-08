@@ -185,6 +185,16 @@ class Identity {
    vip:vip?.tier||null,vipStarted:vipPeriod?.started||vip?.started||null,about:state.about,designs,badges:badgeRows,views:cfg.views_enabled?views:null,
    banner:!!this.s.get('SELECT banner_data FROM identity_state WHERE user_id=? AND banner_data IS NOT NULL',user.id)};
  }
+ removeMedia(actor,userId,media,reason=''){
+  const staff=this.s.v3.permit(actor,'users.moderate'),target=this.s.user(userId);
+  if(!target||target.closed_at)this.fail(404,'Member not found.');
+  if(!staff.is_owner&&target.is_owner)this.fail(403,'Only the Founder can moderate the Founder profile.');
+  if(!['avatar','banner'].includes(media)||typeof reason!=='string'||reason.length>180)this.fail(400,'Choose a profile image to remove and enter a short reason.');
+  if(media==='avatar')this.s.setAvatar(userId,null);
+  else this.s.run('UPDATE identity_state SET banner_mime=NULL,banner_data=NULL WHERE user_id=?',userId);
+  this.s.v3.audit(actor,'identity.media_removed',userId,'Removed profile '+media+': '+reason);
+  return {ok:true};
+ }
  admin(actor,action,data){
   this.requireFounder(actor);
   if(action==='settings'){
