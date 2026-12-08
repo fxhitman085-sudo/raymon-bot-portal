@@ -171,7 +171,7 @@ class PortalV3 {
     store.tx(()=>{
       if(store.get("SELECT 1 FROM v3_migrations WHERE name='paid-referral-leaderboard-v1'"))return;
       const rows=store.all(`SELECT invitee,paid_at FROM portal_referral_rewards
-        WHERE paid_at IS NOT NULL ORDER BY paid_at,invitee`);
+        WHERE paid_at IS NOT NULL AND trigger='signup' ORDER BY paid_at,invitee`);
       for(const row of rows)this.qualifyRewarded(row.invitee,row.paid_at);
       store.run("INSERT INTO v3_migrations VALUES ('paid-referral-leaderboard-v1')");
     });
@@ -637,8 +637,8 @@ class PortalV3 {
     return fingerprint;
   }
   qualifyRewarded(invitee,qualifiedAt){
-    const reward=this.s.get('SELECT inviter,paid_at FROM portal_referral_rewards WHERE invitee=? AND paid_at IS NOT NULL',invitee);
-    if(!reward||!reward.paid_at)return;
+    const reward=this.s.get('SELECT inviter,paid_at,trigger FROM portal_referral_rewards WHERE invitee=? AND paid_at IS NOT NULL',invitee);
+    if(!reward||!reward.paid_at||reward.trigger!=='signup')return;
     const profile=this.s.get('SELECT referred_by FROM portal_profiles WHERE user_id=?',invitee);
     if(!profile?.referred_by||profile.referred_by!==reward.inviter||profile.referred_by===invitee)return;
     const fingerprint=digest('referral-reward:'+invitee);
