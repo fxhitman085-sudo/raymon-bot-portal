@@ -1,17 +1,17 @@
 'use strict';
 const CATEGORY_NAMES={
- 'owner controls':'OWNER','owner control':'OWNER',
- 'bot information':'INFO','bot info':'INFO',
- 'general':'GENERAL',
- 'group':'GROUP','moderation':'GROUP','group management':'GROUP','group moderation':'GROUP',
+ 'owner controls':'OWN','owner control':'OWN',
+ 'bot information':'BOT','bot info':'BOT',
+ 'general':'GEN',
+ 'group':'GRP','moderation':'GRP','group management':'GRP','group moderation':'GRP',
  'media tools':'MEDIA','media':'MEDIA',
  'ai':'AI','ai tools':'AI',
  'tools':'TOOLS','group tools':'TOOLS','tagall':'TOOLS',
- 'access':'ACCESS','announcements':'UPDATES','updates':'UPDATES',
+ 'access':'ACC','announcements':'UPD','updates':'UPD',
  'fun':'FUN','games':'FUN'
 };
-const CATEGORY_ORDER=['OWNER','INFO','AI','MEDIA','GROUP','GENERAL','TOOLS','FUN','UPDATES','ACCESS'];
-function displayCategory(value){const key=String(value||'GENERAL').trim().toLowerCase();return CATEGORY_NAMES[key]||key.toUpperCase().slice(0,10);}
+const CATEGORY_ORDER=['OWN','BOT','AI','MEDIA','GRP','GEN','TOOLS','FUN','UPD','ACC'];
+function displayCategory(value){const key=String(value||'GEN').trim().toLowerCase();return CATEGORY_NAMES[key]||key.toUpperCase().slice(0,8);}
 function prepareGroups(commands,prefix='.'){
  const groups=new Map();
  for(const command of commands||[]){
@@ -28,9 +28,9 @@ function prepareGroups(commands,prefix='.'){
 function buildV2MenuText({name='RAYMON V2',prefix='.',commands=[]}={}){
  const groups=prepareGroups(commands,prefix);
  const sections=groups.map(([category,items])=>[
-  '╭〈'+category+'〉',
+  '〈'+category+'〉',
   ...items
  ].join('\\n'));
- return [name+' MENU',...sections].join('\\n');
+ return [name,...sections].join('\\n');
 }
 module.exports={prepareGroups,buildV2MenuText};
