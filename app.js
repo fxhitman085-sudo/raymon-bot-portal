@@ -4,7 +4,7 @@ const names={queued:'Requesting code',awaiting_code:'Waiting for pairing',connec
   low_balance:'Out of coins',expired:'Code expired',needs_pairing:'Needs pairing',pair_failed:'Pairing failed',pair_no_code:'No pairing code received',suspended:'Suspended'};
 const formatDate=value=>new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 let recoveryId=sessionStorage.getItem('raymonRecoveryId');
-let current,selectedUser,selectedBotId,addingBot=false,botListView,pendingTransfer,workspaceView='home',manageOpen=false,refreshing=false,registering=false,recovering=!!recoveryId;
+let current,selectedUser,selectedBotId,selectedBotType=null,addingBot=false,botListView,pendingTransfer,workspaceView='home',manageOpen=false,refreshing=false,registering=false,recovering=!!recoveryId;
 let resetToken=null;
 let latestBotAvailability={};
 if(location.hash.startsWith('#reset='))history.replaceState(null,'',location.pathname+location.search);
@@ -239,6 +239,7 @@ function draw(data){
   $('add-bot').hidden=user.banned;
   const availability=data.botAvailability||{};
   latestBotAvailability=availability;
+  window.renderBotCatalogue?.(data.catalogue||[]);
   for(const [key,label] of [['raymon','RAYMON BOT'],['raymon_v2','RAYMON V2']]){
     const option=$('bot-type').querySelector('option[value="'+key+'"]');
     if(!option)continue;
@@ -305,6 +306,11 @@ function draw(data){
   $('bot-state').hidden=!d;
   $('bot-state').dataset.state=user.banned?'suspended':d?.state||'';
   $('manage-title').textContent=workspaceView==='deploy'?'Deploy Your WhatsApp Bot':d?maskPhone(d.phone):'Manage bot';
+  $('bot-type').hidden=workspaceView==='deploy';
+  $('bot-type').previousElementSibling.hidden=workspaceView==='deploy';
+  $('selected-bot-name').hidden=workspaceView!=='deploy';
+  $('selected-bot-name').textContent=workspaceView==='deploy'?(latestBotAvailability?.[selectedBotType]?.displayName|| (selectedBotType==='raymon_v2'?'RAYMON V2':'RAYMON BOT')):'';
+
   $('deploy-description').hidden=workspaceView!=='deploy';
   $('bot-renewal').hidden=!d?.linked;
   $('connection-panel').classList.toggle('pairing',!d?.linked);
@@ -381,19 +387,27 @@ async function action(button,callback){
   catch(error){note(error.message,true);}
   finally{button.disabled=false;button.removeAttribute('aria-busy');}
 }
-function beginDeployment(){
+function beginDeployment(botType='raymon'){
   if(!current?.user||current.user.banned)return;
+  if(!['raymon','raymon_v2'].includes(botType))return;
+  const availability=latestBotAvailability?.[botType];
+  if(availability?.enabled){note(availability.message||'This bot is currently under maintenance.',true);return;}
   addingBot=true;
+  selectedBotId=null;
+  selectedBotType=botType;
   manageOpen=true;
   resetSetup();
   $('phone').value='';
   $('country-code').value='+234';
-  $('bot-type').disabled=false;$('bot-type').value='raymon';$('v2-setup-options').hidden=true;$('setup-ai-name').value='Zimmy';$('setup-ai-mode').value='platform';$('setup-ai-key').value='';$('setup-ai-key-wrap').hidden=true;
+  $('bot-type').disabled=true;$('bot-type').value=botType;
+  $('v2-setup-options').hidden=botType!=='raymon_v2';
+  $('setup-ai-name').value='Zimmy';$('setup-ai-mode').value='platform';$('setup-ai-key').value='';$('setup-ai-key-wrap').hidden=true;
   workspaceView='deploy';
   draw(current);
   closeDrawer();
   navigateTo('manage-title');
 }
+window.beginCatalogueDeployment=beginDeployment;
 for(const id of ['add-bot','view-deploy','dashboard-deploy','first-deploy'])$(id).addEventListener('click',beginDeployment);
 function normalizedPhone(){
   const phone=$('phone').value.trim().replace(/[ ()-]/g,'');
@@ -411,9 +425,9 @@ async function requestPair(button,settings){
     await action(button,async()=>{
       const phone=normalizedPhone(),add=addingBot||!selectedBotId;
       const existing=current?.deployments.find(bot=>bot.id===selectedBotId);
-      const botType=add?$('bot-type').value:(existing?.botType||'raymon');
+      const botType=add?(selectedBotType||$('bot-type').value):(existing?.botType||'raymon');
       const maintenance=dataMaintenance(botType);
-      if(add&&maintenance?.enabled&&!current?.user?.isOwner)throw new Error(maintenance.message||botType+' is temporarily unavailable for new deployments.');
+      if(add&&maintenance?.enabled)throw new Error(maintenance.message||botType+' is temporarily unavailable for new deployments.');
       const target=add?{phone,add:true,botType}:{phone,deploymentId:selectedBotId,botType};
       await request('/api/pair',{...target,...(settings&&{settings})});
       const view=await request('/api/me');
@@ -424,6 +438,7 @@ async function requestPair(button,settings){
         await request('/api/deployment-ai',ai);
       }
       addingBot=false;
+      selectedBotType=null;
       resetSetup();
       $('phone').value='';
       draw(view);
@@ -700,6 +715,7 @@ function switchView(view){
 function showBots(){
   manageOpen=false;
   addingBot=false;
+  selectedBotType=null;
   resetSetup();
   switchView('bots');
 }
