@@ -12,7 +12,7 @@ const kdf={N:32768,r:8,p:3,maxmem:40*1024*1024};
 const dummySalt=randomBytes(16).toString('hex');
 
 const random=()=>randomBytes(32).toString('base64url');
-const staticFiles=new Map([['/',['index.html','text/html; charset=utf-8']],['/recruitment-ui.js',['recruitment-ui.js','text/javascript; charset=utf-8']],['/ai-support-ui.js',['ai-support-ui.js','text/javascript; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/catalogue-ui.js',['catalogue-ui.js','text/javascript; charset=utf-8']],['/portal-v3-ui.js',['portal-v3-ui.js','text/javascript; charset=utf-8']],['/vip-ui.js',['vip-ui.js','text/javascript; charset=utf-8']],['/cc4.js',['cc4.js','text/javascript; charset=utf-8']],['/community-v5-ui.js',['community-v5-ui.js','text/javascript; charset=utf-8']],['/vip-silver.svg',['vip-silver.svg','image/svg+xml']],['/vip-gold.svg',['vip-gold.svg','image/svg+xml']],['/vip-diamond.svg',['vip-diamond.svg','image/svg+xml']],['/style.css',['style.css','text/css; charset=utf-8']],['/portal-hero.jpg',['portal-hero.jpg','image/jpeg']],['/raymon-brand.jpg',['bot-runtime/assets/announcements.jpg','image/jpeg']]]);
+const staticFiles=new Map([['/',['index.html','text/html; charset=utf-8']],['/identity-ui.js',['identity-ui.js','text/javascript; charset=utf-8']],['/identity.html',['identity.html','text/html; charset=utf-8']],['/recruitment-ui.js',['recruitment-ui.js','text/javascript; charset=utf-8']],['/ai-support-ui.js',['ai-support-ui.js','text/javascript; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/catalogue-ui.js',['catalogue-ui.js','text/javascript; charset=utf-8']],['/portal-v3-ui.js',['portal-v3-ui.js','text/javascript; charset=utf-8']],['/vip-ui.js',['vip-ui.js','text/javascript; charset=utf-8']],['/cc4.js',['cc4.js','text/javascript; charset=utf-8']],['/community-v5-ui.js',['community-v5-ui.js','text/javascript; charset=utf-8']],['/vip-silver.svg',['vip-silver.svg','image/svg+xml']],['/vip-gold.svg',['vip-gold.svg','image/svg+xml']],['/vip-diamond.svg',['vip-diamond.svg','image/svg+xml']],['/style.css',['style.css','text/css; charset=utf-8']],['/portal-hero.jpg',['portal-hero.jpg','image/jpeg']],['/raymon-brand.jpg',['bot-runtime/assets/announcements.jpg','image/jpeg']]]);
 const equal=(left,right)=>typeof left==='string'&&typeof right==='string'&&Buffer.byteLength(left)===Buffer.byteLength(right)&&timingSafeEqual(Buffer.from(left),Buffer.from(right));
 const cookieValue=(req,name)=>req.headers.cookie?.split(';').map(part=>part.trim()).find(part=>part.startsWith(name+'='))?.slice(name.length+1);
 const json=(res,code,body)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(body));};
@@ -342,10 +342,20 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         const images=menu.enabled?menu.images.map(id=>(()=>{const bytes=store.get('SELECT jpeg FROM v5_menu_images WHERE id=?',id)?.jpeg;return bytes?Buffer.from(bytes).toString('base64'):null;})()).filter(Boolean):[];
         return json(res,200,{...menu,images});
       }
+      if(method==='GET'&&/^\\/u\\/[a-z0-9_]{3,24}$/i.test(route)){
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+        return res.end(fs.readFileSync(path.join(__dirname,'identity.html')));
+      }
       if(!route.startsWith('/api/'))throw new PortalError(404,'Page not found.');
       const session=cookieValue(req,sessionName);
       const user=store.session(session);
       if(method==='GET'&&route==='/api/me')return json(res,200,user?store.dashboard(user):{user:null,recoveryAvailable:true});
+      if(method==='GET'&&route==='/api/public-profile')return json(res,200,store.identity.publicProfile(url.searchParams.get('username'),user?.id||null));
+      if(method==='GET'&&route==='/api/public-avatar'){
+        const photo=store.identity.avatarFor(url.searchParams.get('username'));
+        if(!photo)throw new PortalError(404,'No profile photo.');
+        res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'public, max-age=300'});return res.end(photo.jpeg);
+      }
       if(method==='GET'&&route==='/api/availability')return json(res,200,{bots:store.botAvailability()});
       if(method==='GET'&&route==='/api/community')return json(res,200,{
         announcements:store.announcements(),community:publicUrl(links.community),support:'https://wa.me/message/264FM6MC5QN3G1'});
@@ -400,6 +410,21 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         return finishAuth(res,session,member,200,data.remember!==false);
       }
       if(!user)throw new PortalError(401,'Sign in to continue.');
+      if(route==='/api/identity'&&method==='GET')return json(res,200,{catalog:store.identity.catalog(user.id),state:store.identity.state(user.id),achievements:store.identity.achievements(user.id)});
+      if(route==='/api/identity'&&method==='POST')return json(res,200,{state:store.identity.save(user.id,await body(req))});
+      if(route==='/api/identity/preset'&&method==='POST'){
+        const data=await body(req);let presets;
+        if(data.action==='save')presets=store.identity.savePreset(user.id,data.name);
+        else if(data.action==='apply')return json(res,200,{state:store.identity.usePreset(user.id,data.id)});
+        else throw new PortalError(400,'Unknown saved appearance action.');
+        return json(res,200,{presets});
+      }
+      if(route==='/api/identity/showcase'&&method==='POST')return json(res,200,{state:store.identity.showcase(user.id,(await body(req)).ids)});
+      if(route==='/api/owner/identity'&&method==='GET')return json(res,200,store.identity.adminOverview(user.id));
+      if(route==='/api/owner/identity'&&method==='POST'){
+        rateLimit(req,user.id,'identity-founder');const data=await body(req);
+        return json(res,200,store.identity.admin(user.id,data.action,data));
+      }
       if(route==='/api/recruitment'){
         const api=store.recruitment,q=url.searchParams;
         if(method==='GET'){
