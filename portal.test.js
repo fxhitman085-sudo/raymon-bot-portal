@@ -75,7 +75,7 @@ test('daily claims reset at midnight in Lagos and owner controls are enforced',t
   assert.throws(()=>store.claimDaily(owner),{status:409});
 });
 
-test('referrals pay once, preserve pending amounts and respect the configured trigger',t=>{
+test('referrals pay once, appear on leaderboard immediately for signup rewards, and respect the configured trigger',t=>{
   const {store,owner,member}=fixture(t);
   const referral=store.user(member).referral_code;
   const register=email=>store.register({email,name:'Referred',digest:'test',referral});
