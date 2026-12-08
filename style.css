@@ -1329,3 +1329,48 @@ button[aria-busy="true"]::after {
   .catalogue-card-action { padding:8px 5px; font-size:.69rem; }
   .catalogue-heading h1 { font-size:1.9rem; }
 }
+
+
+/* RAYMON Identity Studio */
+.identity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.identity-category{padding:14px;border:1px solid var(--line,#343a46);border-radius:14px;min-width:0}
+.identity-category h3,.identity-saved h3,.identity-badges h3{margin:0 0 10px;font-size:1rem}
+.identity-category select{width:100%;min-width:0}
+.identity-saved,.identity-badges{display:grid;gap:10px;margin-top:22px}
+.identity-saved-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line,#343a46)}
+.identity-saved-row strong{flex:1;min-width:120px}
+.identity-badge-option{display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--line,#343a46);border-radius:999px;margin:4px}
+.identity-public-page{width:min(900px,calc(100% - 28px));margin:28px auto 60px;padding:0 0 30px;color:var(--text,#f5f6fa)}
+.identity-public-banner{height:220px;border-radius:22px 22px 0 0;background:linear-gradient(120deg,#121a2b,#293d5d,#111827);background-size:cover;background-position:center}
+.identity-public-head{display:flex;align-items:end;gap:18px;padding:0 22px;margin-top:-46px;position:relative}
+.identity-public-avatar{width:112px;height:112px;border-radius:28px;border:4px solid var(--panel,#161b25);background:var(--panel,#161b25);overflow:hidden;display:grid;place-items:center}
+.identity-public-avatar img{width:100%;height:100%;object-fit:cover}
+.identity-public-names h1{margin:0;font-size:clamp(1.4rem,4vw,2rem)}
+.identity-public-names p{margin:5px 0;color:var(--muted,#9ca3af)}
+.identity-vip-pill,.identity-public-badge{display:inline-flex;padding:7px 11px;border-radius:999px;background:rgba(132,157,205,.16);border:1px solid rgba(132,157,205,.35);font-size:.8rem;margin:5px 6px 0 0}
+.identity-public-section{margin:20px 0;padding:20px;border:1px solid var(--line,#343a46);border-radius:16px;background:var(--panel,#161b25)}
+.identity-public-section h2{font-size:1rem;margin:0 0 10px}
+.identity-public-section p{margin:0;color:var(--muted,#a8afbd);white-space:pre-wrap}
+.identity-public-meta{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted,#a8afbd);font-size:.85rem;padding:4px 8px}
+@media(max-width:600px){.identity-grid{grid-template-columns:1fr}.identity-public-banner{height:150px}.identity-public-head{padding:0 12px;gap:12px}.identity-public-avatar{width:82px;height:82px;border-radius:22px}.identity-public-section{padding:16px}}
+
+.identity-public-back{display:inline-flex;margin:0 0 14px;color:var(--muted);text-decoration:none;font-size:.9rem}
+.identity-public-back:hover{color:var(--text)}
+.identity-public-page[data-theme-id^="themes_"] .identity-public-section{background:linear-gradient(145deg,#141a25,#0d1119);box-shadow:0 12px 35px #0003}
+.identity-public-page[data-theme-id^="themes_0"] .identity-public-section{border-color:#53647c}
+.identity-public-page[data-effect-id^="effects_"] .identity-public-banner{background-image:radial-gradient(ellipse at 20% 20%,#4674b866,transparent 45%),radial-gradient(ellipse at 80% 70%,#9b6bcb55,transparent 48%),linear-gradient(120deg,#121a2b,#293d5d,#111827)}
+.identity-public-head[data-name-style^="names_0"] .identity-public-names h1{letter-spacing:.035em;text-shadow:0 0 18px #7da8ff55}
+.identity-public-avatar[data-avatar-theme^="avatars_"]{border-color:#9db9e6;box-shadow:0 0 0 3px #7195cc33,0 8px 28px #0005}
+.identity-public-badge{margin:4px 5px 4px 0}
+.identity-profile-form{display:grid;gap:9px;margin:18px 0}
+.identity-profile-form button{justify-self:start}
+.identity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.identity-badge-option input{width:16px;min-height:16px;accent-color:var(--accent)}
+#founder-identity-panel{margin-top:18px}
+#founder-identity-panel form{display:grid;gap:9px;margin:14px 0 20px}
+#founder-identity-panel h3{margin-top:20px}
+#founder-identity-panel .v3-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#identity-design-access .reward-toggle,#identity-founder-settings .reward-toggle{display:flex;align-items:center;gap:8px}
+#identity-design-access .reward-toggle input,#identity-founder-settings .reward-toggle input{width:auto;min-height:18px}
+#identity-moderation-form{margin-top:12px}
+@media(max-width:600px){#founder-identity-panel .v3-fields{grid-template-columns:1fr}.identity-public-head{align-items:center}.identity-public-names{min-width:0}.identity-public-names h1{overflow-wrap:anywhere}}

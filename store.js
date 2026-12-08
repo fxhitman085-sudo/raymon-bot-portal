@@ -260,6 +260,7 @@ class Store {
     this.recruitment=new (require('./recruitment').Recruitment)(this);
     this.summons=new (require('./summons').Summons)(this);
     this.vip=new Vip(this,PortalError);
+    this.identity=new (require('./identity-studio').IdentityStudio)(this,PortalError);
     this.diagnostics=new Diagnostics(this,PortalError);
     this.recovery=new Recovery(this);
     this.upgrade5=new UpgradeV5(this,PortalError);
@@ -281,6 +282,7 @@ class Store {
   credit(userId,delta,kind,reason,actor=null,id=randomUUID()){
     this.run('INSERT INTO ledger VALUES (?,?,?,?,?,?,?)',id,userId,delta,kind,reason,actor,this.clock());
     this.run('UPDATE users SET coins=coins+? WHERE id=?',delta,userId);
+    if(delta>0&&this.identity)this.identity.syncCoinAchievements(userId);
   }
   transfer(senderId,email,amount,requestId){
     if(!Number.isSafeInteger(amount)||amount<1||amount>1_000_000||
@@ -366,6 +368,13 @@ class Store {
     this.run('INSERT INTO portal_profiles (user_id,referral_code,referred_by) VALUES (?,?,?)',
       id,hash('raymon-referral:'+id).slice(0,16),ref?.user_id||null);
     if(username)this.updateUsername(id,username);
+    else{
+      const display=String(this.get('SELECT name FROM users WHERE id=?',id)?.name||'member');
+      const base=display.toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,14)||'member';
+      const suffix=String(id).replace(/[^a-z0-9]/gi,'').slice(0,8).toLowerCase();
+      this.updateUsername(id,base+'_'+suffix);
+    }
+    if(this.identity)this.run('INSERT OR IGNORE INTO identity_profiles(user_id) VALUES(?)',id);
   }
   rewardConfig(){
     return this.get(`SELECT daily_enabled AS dailyEnabled,daily_amount AS dailyAmount,

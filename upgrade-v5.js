@@ -119,14 +119,14 @@ class UpgradeV5 {
   this.s.requireActive(id);
   if(!this.hasAccess(id,'community_chat'))return {enabled:false,messages:[]};
   const cutoff=Number.isSafeInteger(after)&&after>=0?after:0;
-  const rows=this.s.all(`SELECT m.id,m.user_id AS userId,u.name,u.banned,p.closed_at,a.version AS avatarVersion,
+  const rows=this.s.all(`SELECT m.id,m.user_id AS userId,u.name,p.username,u.banned,p.closed_at,a.version AS avatarVersion,
       m.message,m.reply_to AS replyTo,m.created,m.edited,m.deleted,m.pinned
     FROM v5_chat_messages m JOIN users u ON u.id=m.user_id
     LEFT JOIN portal_profiles p ON p.user_id=u.id
     LEFT JOIN portal_avatars a ON a.user_id=u.id
     WHERE m.created>? AND (? IS NULL OR m.id=?) ORDER BY m.created DESC,m.rowid DESC LIMIT 100`,cutoff,target,target).reverse();
   return {enabled:true,messages:rows.map(r=>({
-   id:r.id,userId:r.userId,name:r.name,avatarVersion:r.banned||r.closed_at?null:r.avatarVersion,role:this.role(r.userId).role,
+   id:r.id,userId:r.userId,name:r.name,username:r.banned||r.closed_at?null:r.username,avatarVersion:r.banned||r.closed_at?null:r.avatarVersion,role:this.role(r.userId).role,
    tags:r.deleted?[]:this.s.all('SELECT tag FROM v5_chat_mentions WHERE message_id=?',r.id).map(m=>m.tag),vip:this.role(r.userId).vip,message:r.deleted?'':r.message,
    replyTo:r.replyTo,created:r.created,edited:r.edited,deleted:!!r.deleted,pinned:!!r.pinned
   }))};

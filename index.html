@@ -14,6 +14,7 @@
   <script src="/community-v5-ui.js" defer></script>
   <script src="/ai-support-ui.js" defer></script>
   <script src="/recruitment-ui.js" defer></script>
+  <script src="/identity-ui.js" defer></script>
 </head>
 <body>
   <header class="top"><div class="shell nav">
@@ -328,6 +329,7 @@
       </section>
       <section id="community-view" hidden>
         <div class="page-heading"><h1 id="community-heading" tabindex="-1">Community</h1></div>
+        <article class="panel" id="member-discovery"><h2>Find RAYMON Members</h2><form id="member-search-form"><label for="member-search-input">Search username or display name</label><div class="actions"><input id="member-search-input" maxlength="40" minlength="2" placeholder="Enter at least 2 characters"><button class="button subtle" type="submit">Search</button></div></form><div id="member-search-results" class="event-list" aria-live="polite"></div></article>
         <div class="actions community-links"><a class="button primary" id="community-link" target="_blank" rel="noopener noreferrer" hidden>Join the community</a><a href="https://wa.me/message/264FM6MC5QN3G1" target="_blank" rel="noopener noreferrer" id="community-support" class="button subtle">Support</a></div>
 
         <button type="button" id="rec-apply" class="button primary">Apply for Admin</button><section id="rec-form" class="panel" hidden></section>
@@ -389,6 +391,7 @@
           <button class="button primary" type="submit">Change Password</button></form></article>
         <article id="profile-appearance" class="panel profile-panel" hidden><h2>Appearance</h2>
           <form id="appearance-form"><label for="theme-select">Color theme</label><select id="theme-select"><option value="dark">Dark Mode</option><option value="light">Light Mode</option><option value="midnight">VIP Midnight</option><option value="silver">VIP Silver</option><option value="gold">VIP Gold</option><option value="ocean">VIP Ocean</option><option value="royal">VIP Royal</option><option value="diamond">VIP Diamond</option><option value="graphite">VIP Graphite</option></select><button type="submit" class="button primary">Save Appearance</button></form></article>
+        <article id="identity-studio-panel" class="panel profile-panel"><h2>RAYMON Identity Studio</h2><p class="muted">Personalise your public profile with built-in designs and saved appearances.</p></article>
         <article id="profile-danger" class="panel profile-panel danger-panel" hidden><h2>Danger Zone</h2>
           <p id="close-account-info">Closing your account ends access, cancels your deployments, and stops future deductions. Billing records and session files are retained.</p>
           <form id="close-account-form"><label for="close-password">Current Password</label><input id="close-password" type="password" autocomplete="current-password" required maxlength="128">
@@ -451,7 +454,7 @@
         </form></details>
         <div id="staff-accounts" class="table-scroll"><table><thead><tr><th>User</th><th id="staff-coin-heading">Coins</th><th>Account status</th></tr></thead><tbody id="users"></tbody></table></div>
         <div id="admin-detail" class="admin-detail" hidden>
-          <h3 id="selected-user" tabindex="-1"></h3><p class="muted" id="profile-summary"></p><nav id="profile-menu" aria-label="User profile actions"></nav>
+          <h3 id="selected-user" tabindex="-1"></h3><p class="muted" id="profile-summary"></p><form id="identity-moderation-form" class="v3-form"><input id="identity-moderation-user" type="hidden"><strong>Profile moderation</strong><label for="identity-moderation-field">Remove profile content</label><select id="identity-moderation-field"><option value="avatar">Profile picture</option><option value="banner">Profile banner</option></select><button class="button subtle" type="submit">Remove selected content</button></form><nav id="profile-menu" aria-label="User profile actions"></nav>
           <form id="owner-action" class="owner-form">
             <div><label for="action">Action</label><select id="action"><option value="grant">Add coins</option><option value="remove">Remove coins</option><option value="pause">Pause all bots</option><option value="ban">Ban user</option><option value="unban">Unban user</option></select></div>
             <div id="amount-field"><label for="amount">Coins</label><input id="amount" type="number" min="1" max="100000" value="10" inputmode="numeric"></div>
@@ -462,6 +465,36 @@
           <div id="appoint-area" hidden><button id="appoint-from-user" class="button subtle" type="button">Set administrator level</button></div>
           <div class="panels audit"><div id="staff-coin-history"><h3>Coin history</h3><ul class="history" id="selected-history"></ul></div><div id="founder-account-audit"><h3>Account actions</h3><ul class="history" id="selected-audit"></ul></div></div>
         </div>
+        <details id="founder-identity-panel" class="panel admin-announcements" hidden>
+          <summary>RAYMON Identity Studio · Founder Controls</summary>
+          <form id="identity-founder-settings">
+            <label class="reward-toggle"><input id="identity-views-enabled" type="checkbox"> Enable public profile view counters</label>
+            <div class="v3-fields">
+              <div><label for="identity-limit-silver">Silver saved appearances</label><input id="identity-limit-silver" type="number" min="0" max="50" required></div>
+              <div><label for="identity-limit-gold">Gold saved appearances</label><input id="identity-limit-gold" type="number" min="0" max="50" required></div>
+              <div><label for="identity-limit-diamond">Diamond saved appearances</label><input id="identity-limit-diamond" type="number" min="0" max="50" required></div>
+            </div>
+            <button class="button primary" type="submit">Save Identity Settings</button>
+          </form>
+          <h3>Configure an individual design</h3>
+          <form id="identity-design-access">
+            <label for="identity-design-category">Category</label><select id="identity-design-category"><option value="effects">Profile Effects</option><option value="themes">Profile Themes</option><option value="names">Name Templates</option><option value="avatars">Avatar Themes</option></select>
+            <label for="identity-design-id">Design</label><select id="identity-design-id"></select>
+            <label class="reward-toggle"><input id="identity-access-silver" type="checkbox"> Silver</label>
+            <label class="reward-toggle"><input id="identity-access-gold" type="checkbox"> Gold</label>
+            <label class="reward-toggle"><input id="identity-access-diamond" type="checkbox"> Diamond</label>
+            <label class="reward-toggle"><input id="identity-design-enabled" type="checkbox" checked> Available in catalogue</label>
+            <button class="button subtle" type="submit">Save Design Access</button>
+          </form>
+          <h3>Manually award or revoke an achievement</h3>
+          <form id="identity-founder-award">
+            <label for="identity-award-user">Member account ID</label><input id="identity-award-user" required>
+            <label for="identity-award-badge">Achievement</label><select id="identity-award-badge"></select>
+            <label for="identity-award-action">Action</label><select id="identity-award-action"><option value="award">Award</option><option value="revoke">Revoke</option></select>
+            <button class="button primary" type="submit">Apply Achievement Action</button>
+          </form>
+          <p id="identity-founder-status" class="small muted" aria-live="polite"></p>
+        </details>
         <div id="v3-admin-tools" class="v3-stack">
           <details id="staff-vip-panel" class="panel" hidden><summary>👑 VIP Membership Management</summary><div id="staff-vip"></div></details>
           <details id="staff-diagnostic-panel" class="panel" hidden><summary>🛠️ Pairing Diagnostics Center</summary><div id="staff-diagnostic"></div></details>
