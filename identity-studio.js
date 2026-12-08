@@ -139,7 +139,7 @@ class IdentityStudio{
   earnedCoins(userId){return this.s.get('SELECT coalesce(sum(CASE WHEN delta>0 THEN delta ELSE 0 END),0) AS total FROM ledger WHERE user_id=?',userId).total;}
   syncCoinAchievements(userId){
     const total=this.earnedCoins(userId);
-    for(const m of coinMilestones)if(total>=m.amount&&!this.s.get('SELECT id FROM identity_badges WHERE user_id=? AND badge_key=? AND revoked_at IS NULL',userId,m.key))
+    for(const m of coinMilestones)if(total>=m.amount&&!this.s.get('SELECT id FROM identity_badges WHERE user_id=? AND badge_key=?',userId,m.key))
       this.s.run('INSERT INTO identity_badges(id,user_id,badge_key,source,awarded_at) VALUES(?,?,?,?,?)',randomUUID(),userId,m.key,'automatic',this.s.clock());
   }
   badges(userId){return this.s.all('SELECT badge_key,awarded_at FROM identity_badges WHERE user_id=? AND revoked_at IS NULL ORDER BY awarded_at',userId);}
