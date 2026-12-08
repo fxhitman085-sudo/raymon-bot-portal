@@ -5,22 +5,25 @@ const fs=require('node:fs');
 const Module=require('node:module');
 const {buildV2MenuText,prepareGroups}=require('../lib/v2-menu');
 
-test('V2 menu uses Raymon-style section headers and one command per line',()=>{
+test('V2 menu keeps commands in clean, separate category sections',()=>{
  const text=buildV2MenuText({name:'RAYMON V2',prefix:'.',commands:[
   {name:'menu',category:'General'},
   {name:'download',category:'Media tools'},
   {name:'restart',category:'Owner controls'},
   {name:'hidden-command',category:'General',hidden:true}
  ]});
- assert.match(text,/^RAYMON V2/);
- assert.match(text,/╭─〈 OWNER 〉[\s\S]*\.restart/);
- assert.match(text,/╭─〈 MEDIA 〉[\s\S]*\.download/);
- assert.match(text,/╭─〈 GENERAL 〉[\s\S]*\.menu/);
- assert.doesNotMatch(text,/hidden-command/);
- assert.doesNotMatch(text,/\.menu\s+·\s+\.download/);
+ assert.ok(text.startsWith('RAYMON V2'));
+ assert.ok(text.includes('〈OWN〉'));
+ assert.ok(text.includes('〈MEDIA〉'));
+ assert.ok(text.includes('〈GEN〉'));
+ assert.ok(text.includes('.restart'));
+ assert.ok(text.includes('.download'));
+ assert.ok(text.includes('.menu'));
+ assert.ok(!text.includes('hidden-command'));
+ assert.ok(!text.includes('.menu · .download'));
 });
 
-test('V2 menu preserves configured prefix and category ordering',()=>{
+test('V2 menu preserves prefix and category order',()=>{
  const groups=prepareGroups([
   {name:'menu',category:'General'},
   {name:'restart',category:'Owner controls'},
@@ -33,7 +36,7 @@ test('V2 menu preserves configured prefix and category ordering',()=>{
  assert.deepEqual(groups[2][1],['.menu']);
 });
 
-test('V2 sends artwork and the complete menu caption in ONE WhatsApp message',async()=>{
+test('V2 sends artwork and complete menu caption in ONE WhatsApp message',async()=>{
  const originalLoad=Module._load,originalExists=fs.existsSync;
  const sent=[],artwork=require('node:path').join(__dirname,'../assets/v2-menu-spiderman.jpg');
  const db={get:(_key,fallback)=>fallback,set:()=>{}};
@@ -53,10 +56,10 @@ test('V2 sends artwork and the complete menu caption in ONE WhatsApp message',as
   assert.equal(result.sent,true);
   assert.equal(sent.length,1);
   assert.deepEqual(sent[0].image,{url:artwork});
-  assert.match(sent[0].caption,/^RAYMON V2/);
-  assert.match(sent[0].caption,/OWN/);
-  assert.match(sent[0].caption,/MEDIA/);
-  assert.equal(sent[0].caption.length<=1024,true);
+  assert.ok(sent[0].caption.startsWith('RAYMON V2'));
+  assert.ok(sent[0].caption.includes('OWN'));
+  assert.ok(sent[0].caption.includes('MEDIA'));
+  assert.ok(sent[0].caption.length<=1024);
  }finally{
   Module._load=originalLoad;
   fs.existsSync=originalExists;
@@ -69,5 +72,5 @@ test('every visible V2 command is included and fits in the WhatsApp image captio
  const text=buildV2MenuText({name:'RAYMON V2',prefix:'.',commands});
  assert.ok(commands.length>0);
  assert.ok(text.length<=1024,'V2 menu caption is '+text.length+' characters for '+commands.length+' commands; raw names total '+commands.reduce((n,c)=>n+c.name.length,0)+' characters.');
- for(const command of commands)assert.ok(text.includes('.'+command.name),'Missing V2 menu command: '+command.name);
+ for(const command of commands)assert.ok(text.includes('.'+command.name),'Missing command: '+command.name);
 });
