@@ -268,7 +268,9 @@ class Vip {
       if(!staff.is_owner&&this.s.user(userId)?.is_owner)this.fail(403,'Only the Founder can manage Founder VIP.');
       const m=this.s.get('SELECT 1 FROM vip_memberships WHERE user_id=?',userId);
       if(!m)this.fail(404,'Membership not found.');
-      this.s.run('UPDATE vip_memberships SET expiry=?,auto_renew=0 WHERE user_id=?',this.s.clock(),userId);
+      const now=this.s.clock();
+      this.s.run('UPDATE vip_memberships SET expiry=?,auto_renew=0 WHERE user_id=?',now,userId);
+      this.s.identity?.vipEnded(userId,this.s.get('SELECT tier FROM vip_memberships WHERE user_id=?',userId)?.tier,now);
       this.s.v3.audit(actor,'vip.revoke',userId,'VIP membership revoked');
       return {ok:true};
     });
