@@ -107,10 +107,14 @@ function renderPresets(rows){
  if(!rows.length){host.append(make('p','No saved appearances yet.','identity-muted'));return;}
  for(const item of rows){
   const row=make('div',undefined,'identity-preset');row.append(make('strong',item.name));
+  const actions=make('div',undefined,'identity-actions');
   const button=make('button','Apply','button subtle');button.type='button';button.addEventListener('click',async()=>{
    try{const result=await api('/api/identity/preset',{action:'apply',id:item.id});for(const [cat,[key]] of Object.entries(categoryMap))byId('design-'+cat).value=result.state[key]||'';byId('identity-about').value=result.state.about||'';updatePreview();}
    catch(e){showError(e.message);}
-  });row.append(button);host.append(row);
+  });
+  const update=make('button','Update with current design','button subtle');update.type='button';update.addEventListener('click',async()=>{const name=prompt('Appearance name',item.name);if(!name)return;try{const {presets}=await api('/api/identity/preset',{action:'update',id:item.id,name});renderPresets(presets);}catch(e){showError(e.message);}});
+  const remove=make('button','Delete','button subtle');remove.type='button';remove.addEventListener('click',async()=>{if(!confirm('Delete this saved appearance?'))return;try{const {presets}=await api('/api/identity/preset',{action:'remove',id:item.id});renderPresets(presets);}catch(e){showError(e.message);}});
+  actions.append(button,update,remove);row.append(actions);host.append(row);
  }
 }
 function renderAchievements(rows,selected){
