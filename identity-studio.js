@@ -104,6 +104,7 @@ class IdentityStudio{
       bio:identity.bio||'',banner:identity.banner_data||'',avatarVersion:avatar?.version||null,
       profileViews:settings.views_enabled?(identity.profile_views||0):null,vipDuration:vip.tier&&vip.expires>this.s.clock()&&vipStart?Math.max(0,this.s.clock()-vipStart):null,designs:Object.fromEntries(selected.map(x=>[x.category,x.design_id])),badges};
   }
+  profileSettings(userId){return this.s.get('SELECT bio,banner_data AS banner FROM identity_profiles WHERE user_id=?',userId)||{bio:'',banner:''};}
   updateProfile(userId,{bio,banner}){
     if(bio!==undefined&&(typeof bio!=='string'||bio.length>500))this.fail(400,'Bio must be 500 characters or fewer.');
     if(banner!==undefined&&(typeof banner!=='string'||banner.length>2_800_000))this.fail(400,'Banner must be a supported image under 2 MB.');
