@@ -95,7 +95,7 @@ function updatePreview(){
 }
 async function saveStudio(){
  await api('/api/identity',appearancePayload());
- if(window.note)window.note('Your profile appearance has been updated.');
+ if(typeof note==='function')note('Your profile appearance has been updated.');
 }
 async function randomise(){
  const {state}=await api('/api/identity/randomise',{});
@@ -131,7 +131,7 @@ async function uploadBanner(){
  const file=byId('identity-banner-file').files[0];if(!file)throw new Error('Choose a banner first.');
  if(file.size>3*1024*1024)throw new Error('Banner must be under 3 MB.');
  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(new Error('Could not read banner.'));reader.readAsDataURL(file);});
- await api('/api/identity/banner',{mime:file.type,data});if(window.note)window.note('Banner uploaded and displayed on your profile.');
+ await api('/api/identity/banner',{mime:file.type,data});if(typeof note==='function')note('Banner uploaded and displayed on your profile.');
 }
 function wireStudio(){
  byId('identity-save').addEventListener('click',()=>saveStudio().catch(e=>showError(e.message)));
@@ -144,7 +144,7 @@ function wireStudio(){
  byId('identity-banner-upload').addEventListener('click',()=>uploadBanner().catch(e=>showError(e.message)));
  byId('identity-showcase-save').addEventListener('click',async()=>{
   const ids=[...byId('identity-achievements').querySelectorAll('input:checked')].map(x=>x.value);
-  try{await api('/api/identity/showcase',{ids});if(window.note)window.note('Badge showcase saved.');}
+  try{await api('/api/identity/showcase',{ids});if(typeof note==='function')note('Badge showcase saved.');}
   catch(e){showError(e.message);}
  });
 }
@@ -163,7 +163,7 @@ async function founderLoad(){
    const label=make('label',tier.toUpperCase()+' saved appearances');label.append(field);form.append(label);limits[tier]=field;
   }
   const save=make('button','Save profile settings','button primary');save.type='submit';form.append(save);
-  form.addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/owner/identity',{action:'settings',viewsEnabled:enabled.checked,limits:Object.fromEntries(Object.entries(limits).map(([k,v])=>[k,Number(v.value)]))});if(window.note)window.note('Profile settings saved.');}catch(err){if(window.note)window.note(err.message,true);}});
+  form.addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/owner/identity',{action:'settings',viewsEnabled:enabled.checked,limits:Object.fromEntries(Object.entries(limits).map(([k,v])=>[k,Number(v.value)]))});if(typeof note==='function')note('Profile settings saved.');}catch(err){if(typeof note==='function')note(err.message,true);}});
   host.append(form,make('h3','Design access · 200 built-in designs'));
   const designHost=make('div',undefined,'v3-stack');
   for(const d of data.designs){
@@ -171,7 +171,7 @@ async function founderLoad(){
    const tier=document.createElement('select');for(const t of ['silver','gold','diamond']){const o=make('option',t.toUpperCase());o.value=t;tier.append(o);}tier.value=d.requiredTier;
    const active=document.createElement('input');active.type='checkbox';active.checked=!!d.active;
    const saveDesign=make('button','Save','button subtle');saveDesign.type='button';
-   saveDesign.addEventListener('click',async()=>{try{await api('/api/owner/identity',{action:'design',id:d.id,requiredTier:tier.value,active:active.checked});if(window.note)window.note('Design access updated.');}catch(e){if(window.note)window.note(e.message,true);}});
+   saveDesign.addEventListener('click',async()=>{try{await api('/api/owner/identity',{action:'design',id:d.id,requiredTier:tier.value,active:active.checked});if(typeof note==='function')note('Design access updated.');}catch(e){if(typeof note==='function')note(e.message,true);}});
    row.append(tier,make('label','Available'),active,saveDesign);designHost.append(row);
   }
   host.append(designHost,make('h3','Manually award or revoke an achievement'));
@@ -179,13 +179,13 @@ async function founderLoad(){
   const search=document.createElement('input');search.placeholder='Member username, email or name';search.required=true;
   const result=document.createElement('select');result.required=true;
   const find=make('button','Find member','button subtle');find.type='button';
-  find.addEventListener('click',async()=>{try{const value=await api('/api/owner?'+new URLSearchParams({search:search.value}));result.replaceChildren();for(const u of value.users||value.accounts||[]){const o=make('option',u.name+' · '+u.email);o.value=u.id;result.append(o);}}catch(e){if(window.note)window.note(e.message,true);}});
+  find.addEventListener('click',async()=>{try{const value=await api('/api/owner?'+new URLSearchParams({search:search.value}));result.replaceChildren();for(const u of value.users||value.accounts||[]){const o=make('option',u.name+' · '+u.email);o.value=u.id;result.append(o);}}catch(e){if(typeof note==='function')note(e.message,true);}});
   const achievement=document.createElement('select');for(const a of achievementNames){const o=make('option',a.label);o.value=a.id;achievement.append(o);}
   const mode=document.createElement('select');for(const m of ['award','revoke']){const o=make('option',m==='award'?'Award':'Revoke');o.value=m;mode.append(o);}
   const reason=document.createElement('input');reason.maxLength=180;reason.placeholder='Reason for audit log';reason.required=true;
   awardForm.append(search,find,result,achievement,mode,reason);
   const submit=make('button','Apply achievement action','button primary');submit.type='submit';awardForm.append(submit);
-  awardForm.addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/owner/identity',{action:'achievement',userId:result.value,achievementId:achievement.value,mode:mode.value,reason:reason.value});if(window.note)window.note('Achievement action saved.');}catch(err){if(window.note)window.note(err.message,true);}});
+  awardForm.addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/owner/identity',{action:'achievement',userId:result.value,achievementId:achievement.value,mode:mode.value,reason:reason.value});if(typeof note==='function')note('Achievement action saved.');}catch(err){if(typeof note==='function')note(err.message,true);}});
   host.append(awardForm,make('h3','Recent achievement actions'));
   for(const item of data.recent)host.append(make('p',item.name+' · '+item.action+' · '+item.achievement_id+' · '+new Date(item.created).toLocaleString(),'identity-muted'));
  }catch(error){host.textContent=error.message;host.dataset.loaded='0';}
@@ -198,7 +198,7 @@ if(byId('identity-page')){
  const launch=byId('view-identity');
  if(launch)launch.addEventListener('click',()=>location.assign('/identity-studio'));
  const ownProfile=byId('view-public-profile');
- if(ownProfile)ownProfile.addEventListener('click',()=>{const username=typeof current!=='undefined'?current?.user?.username:null;if(username)location.assign('/u/'+encodeURIComponent(username));else if(window.note)window.note('Set a username before opening your public profile.',true);});
+ if(ownProfile)ownProfile.addEventListener('click',()=>{const username=typeof current!=='undefined'?current?.user?.username:null;if(username)location.assign('/u/'+encodeURIComponent(username));else if(typeof note==='function')note('Set a username before opening your public profile.',true);});
  const panel=byId('founder-identity-panel');
  if(panel)panel.addEventListener('toggle',()=>{if(panel.open)founderLoad();});
 }
