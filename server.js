@@ -12,7 +12,7 @@ const kdf={N:32768,r:8,p:3,maxmem:40*1024*1024};
 const dummySalt=randomBytes(16).toString('hex');
 
 const random=()=>randomBytes(32).toString('base64url');
-const staticFiles=new Map([['/',['index.html','text/html; charset=utf-8']],['/recruitment-ui.js',['recruitment-ui.js','text/javascript; charset=utf-8']],['/ai-support-ui.js',['ai-support-ui.js','text/javascript; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/catalogue-ui.js',['catalogue-ui.js','text/javascript; charset=utf-8']],['/portal-v3-ui.js',['portal-v3-ui.js','text/javascript; charset=utf-8']],['/vip-ui.js',['vip-ui.js','text/javascript; charset=utf-8']],['/cc4.js',['cc4.js','text/javascript; charset=utf-8']],['/community-v5-ui.js',['community-v5-ui.js','text/javascript; charset=utf-8']],['/vip-silver.svg',['vip-silver.svg','image/svg+xml']],['/vip-gold.svg',['vip-gold.svg','image/svg+xml']],['/vip-diamond.svg',['vip-diamond.svg','image/svg+xml']],['/style.css',['style.css','text/css; charset=utf-8']],['/portal-hero.jpg',['portal-hero.jpg','image/jpeg']],['/raymon-brand.jpg',['bot-runtime/assets/announcements.jpg','image/jpeg']]]);
+const staticFiles=new Map([['/',['index.html','text/html; charset=utf-8']],['/recruitment-ui.js',['recruitment-ui.js','text/javascript; charset=utf-8']],['/identity-ui.js',['identity-ui.js','text/javascript; charset=utf-8']],['/ai-support-ui.js',['ai-support-ui.js','text/javascript; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/catalogue-ui.js',['catalogue-ui.js','text/javascript; charset=utf-8']],['/portal-v3-ui.js',['portal-v3-ui.js','text/javascript; charset=utf-8']],['/vip-ui.js',['vip-ui.js','text/javascript; charset=utf-8']],['/cc4.js',['cc4.js','text/javascript; charset=utf-8']],['/community-v5-ui.js',['community-v5-ui.js','text/javascript; charset=utf-8']],['/vip-silver.svg',['vip-silver.svg','image/svg+xml']],['/vip-gold.svg',['vip-gold.svg','image/svg+xml']],['/vip-diamond.svg',['vip-diamond.svg','image/svg+xml']],['/style.css',['style.css','text/css; charset=utf-8']],['/portal-hero.jpg',['portal-hero.jpg','image/jpeg']],['/raymon-brand.jpg',['bot-runtime/assets/announcements.jpg','image/jpeg']]]);
 const equal=(left,right)=>typeof left==='string'&&typeof right==='string'&&Buffer.byteLength(left)===Buffer.byteLength(right)&&timingSafeEqual(Buffer.from(left),Buffer.from(right));
 const cookieValue=(req,name)=>req.headers.cookie?.split(';').map(part=>part.trim()).find(part=>part.startsWith(name+'='))?.slice(name.length+1);
 const json=(res,code,body)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(body));};
@@ -342,6 +342,13 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         const images=menu.enabled?menu.images.map(id=>(()=>{const bytes=store.get('SELECT jpeg FROM v5_menu_images WHERE id=?',id)?.jpeg;return bytes?Buffer.from(bytes).toString('base64'):null;})()).filter(Boolean):[];
         return json(res,200,{...menu,images});
       }
+      if(method==='GET'&&route==='/api/public-profile'){
+        const viewer=store.session(cookieValue(req,sessionName));
+        const username=url.searchParams.get('username')||'';
+        const profile=store.identity.publicProfile(username,viewer?.id||null);
+        if(!profile)throw new PortalError(404,'This profile is unavailable.');
+        return json(res,200,{profile});
+      }
       if(!route.startsWith('/api/'))throw new PortalError(404,'Page not found.');
       const session=cookieValue(req,sessionName);
       const user=store.session(session);
@@ -640,6 +647,27 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       }
       if(route==='/api/group-settings'&&method==='GET'){
         return json(res,200,store.groupResult(user.id,url.searchParams.get('bot'),url.searchParams.get('token')));
+      }
+      if(method==='GET'&&route==='/api/identity/catalogue')return json(res,200,{catalogue:store.identity.catalogueFor(user.id),selection:store.identity.selections(user.id),appearances:store.identity.appearances(user.id),badges:store.identity.badges(user.id)});
+      if(method==='GET'&&route==='/api/identity/appearances')return json(res,200,{appearances:store.identity.appearances(user.id)});
+      if(method==='GET'&&route==='/api/identity/badges')return json(res,200,{badges:store.identity.badges(user.id),earnedCoins:store.identity.earnedCoins(user.id)});
+      if(method==='POST'&&route==='/api/identity/profile')return json(res,200,store.identity.updateProfile(user.id,await body(req)));
+      if(method==='POST'&&route==='/api/identity/design')return json(res,200,{selection:store.identity.selectDesign(user.id,await body(req))});
+      if(method==='POST'&&route==='/api/identity/appearance'){
+        const data=await body(req);return json(res,200,store.identity.saveAppearance(user.id,data?.name));
+      }
+      if(method==='POST'&&route==='/api/identity/appearance/apply'){
+        const data=await body(req);return json(res,200,{selection:store.identity.applyAppearance(user.id,data?.id)});
+      }
+      if(method==='POST'&&route==='/api/identity/appearance/delete'){
+        const data=await body(req);return json(res,200,store.identity.deleteAppearance(user.id,data?.id));
+      }
+      if(method==='POST'&&route==='/api/identity/showcase'){
+        const data=await body(req);return json(res,200,store.identity.showcase(user.id,data?.badges));
+      }
+      if(method==='POST'&&route==='/api/founder/identity-settings')return json(res,200,store.identity.founderSettings(user.id,await body(req)));
+      if(method==='POST'&&route==='/api/founder/identity-award'){
+        const data=await body(req);return json(res,200,store.identity.founderAward(user.id,data?.userId,data?.badgeKey,data?.action));
       }
       if(method==='POST'&&route==='/api/profile'){
         const data=await body(req), username=optionalUsername(data?.username);
