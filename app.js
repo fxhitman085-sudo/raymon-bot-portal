@@ -711,7 +711,18 @@ async function ownerList(){
     $('profile-summary').textContent=[target.email,target.founder?'Founder':target.staff?'Administrator':'User',target.closed_at?'Closed':target.banned?'Banned':'Active',can('coins.view')?numberFormat.format(target.coins)+' coins':''].filter(Boolean).join(' · ');
     $('admin-detail').hidden=false;
     renderAdminAccountControls(target);
-    profileMenu(target);
+    const moderation=$('identity-moderation-tools');moderation.replaceChildren();
+    if((current.user.isOwner||current.user.staff?.permissions?.includes('users.moderate'))&&!target.founder&&!target.closed_at){
+      moderation.append(element('h3','Profile moderation'));
+      for(const [media,label] of [['avatar','Remove profile picture'],['banner','Remove profile banner']]){
+        const control=element('button',label,'button subtle');control.type='button';
+        control.addEventListener('click',()=>action(control,async()=>{
+          const reason=window.prompt('Reason for removing this '+media+'?');if(!reason?.trim())return;
+          await request('/api/identity/moderate',{userId:target.id,media,reason:reason.trim().slice(0,180)});
+          note('Profile '+media+' removed.');
+        }));moderation.append(control);
+      }
+    }
     cards.replaceChildren();
     for(const bot of data.deployments){
       const card=element('div',undefined,'bot-card');
