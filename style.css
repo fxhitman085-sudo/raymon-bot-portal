@@ -1329,3 +1329,27 @@ button[aria-busy="true"]::after {
   .catalogue-card-action { padding:8px 5px; font-size:.69rem; }
   .catalogue-heading h1 { font-size:1.9rem; }
 }
+
+
+/* RAYMON Identity Studio */
+.identity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.identity-category{padding:14px;border:1px solid var(--line,#343a46);border-radius:14px;min-width:0}
+.identity-category h3,.identity-saved h3,.identity-badges h3{margin:0 0 10px;font-size:1rem}
+.identity-category select{width:100%;min-width:0}
+.identity-saved,.identity-badges{display:grid;gap:10px;margin-top:22px}
+.identity-saved-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line,#343a46)}
+.identity-saved-row strong{flex:1;min-width:120px}
+.identity-badge-option{display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--line,#343a46);border-radius:999px;margin:4px}
+.identity-public-page{width:min(900px,calc(100% - 28px));margin:28px auto 60px;padding:0 0 30px;color:var(--text,#f5f6fa)}
+.identity-public-banner{height:220px;border-radius:22px 22px 0 0;background:linear-gradient(120deg,#121a2b,#293d5d,#111827);background-size:cover;background-position:center}
+.identity-public-head{display:flex;align-items:end;gap:18px;padding:0 22px;margin-top:-46px;position:relative}
+.identity-public-avatar{width:112px;height:112px;border-radius:28px;border:4px solid var(--panel,#161b25);background:var(--panel,#161b25);overflow:hidden;display:grid;place-items:center}
+.identity-public-avatar img{width:100%;height:100%;object-fit:cover}
+.identity-public-names h1{margin:0;font-size:clamp(1.4rem,4vw,2rem)}
+.identity-public-names p{margin:5px 0;color:var(--muted,#9ca3af)}
+.identity-vip-pill,.identity-public-badge{display:inline-flex;padding:7px 11px;border-radius:999px;background:rgba(132,157,205,.16);border:1px solid rgba(132,157,205,.35);font-size:.8rem;margin:5px 6px 0 0}
+.identity-public-section{margin:20px 0;padding:20px;border:1px solid var(--line,#343a46);border-radius:16px;background:var(--panel,#161b25)}
+.identity-public-section h2{font-size:1rem;margin:0 0 10px}
+.identity-public-section p{margin:0;color:var(--muted,#a8afbd);white-space:pre-wrap}
+.identity-public-meta{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted,#a8afbd);font-size:.85rem;padding:4px 8px}
+@media(max-width:600px){.identity-grid{grid-template-columns:1fr}.identity-public-banner{height:150px}.identity-public-head{padding:0 12px;gap:12px}.identity-public-avatar{width:82px;height:82px;border-radius:22px}.identity-public-section{padding:16px}}
