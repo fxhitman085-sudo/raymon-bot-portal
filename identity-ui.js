@@ -38,9 +38,7 @@ async function loadPublic(username){
   host.style.setProperty('--effect-hue',String(hueFor(designByCategory.effect?.styleKey)));
   host.style.setProperty('--name-hue',String(hueFor(designByCategory.name?.styleKey)));
   host.style.setProperty('--avatar-hue',String(hueFor(designByCategory.avatar?.styleKey)));
-  host.dataset.effect=designByCategory.effect?.styleKey||'';
-  host.dataset.name=designByCategory.name?.styleKey||'';
-  host.dataset.avatar=designByCategory.avatar?.styleKey||'';
+  for(const [key,value] of [['effect',designByCategory.effect?.styleKey],['name',designByCategory.name?.styleKey],['avatar',designByCategory.avatar?.styleKey]]){if(value)host.dataset[key]=value;else delete host.dataset[key];}
   byId('public-name').textContent=data.name;
   byId('public-username').textContent='@'+data.username;
   byId('public-about').textContent=data.about||'';
@@ -100,7 +98,7 @@ function updatePreview(){
  preview.style.setProperty('--effect-hue',String(hueFor(selected.effect)));
  preview.style.setProperty('--name-hue',String(hueFor(selected.name)));
  preview.style.setProperty('--avatar-hue',String(hueFor(selected.avatar)));
- preview.dataset.effect=selected.effect;preview.dataset.name=selected.name;preview.dataset.avatar=selected.avatar;
+ for(const [key,value] of Object.entries({effect:selected.effect,name:selected.name,avatar:selected.avatar})){if(value)preview.dataset[key]=value;else delete preview.dataset[key];}
  byId('identity-preview-copy').textContent=parts.length?parts.map((value,i)=>value.replaceAll('-',' ')).join('  ·  '):'Standard profile appearance';
 }
 async function saveStudio(){
