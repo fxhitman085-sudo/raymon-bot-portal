@@ -342,7 +342,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         const images=menu.enabled?menu.images.map(id=>(()=>{const bytes=store.get('SELECT jpeg FROM v5_menu_images WHERE id=?',id)?.jpeg;return bytes?Buffer.from(bytes).toString('base64'):null;})()).filter(Boolean):[];
         return json(res,200,{...menu,images});
       }
-      if(method==='GET'&&/^\/u\/[a-z0-9_]{3,24}$/i.test(route)){
+      if(method==='GET'&&(route==='/identity-studio'||/^\/u\/[a-z0-9_]{3,24}$/i.test(route))){
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
         return res.end(fs.readFileSync(path.join(__dirname,'identity.html')));
       }
