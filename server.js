@@ -342,6 +342,16 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         const images=menu.enabled?menu.images.map(id=>(()=>{const bytes=store.get('SELECT jpeg FROM v5_menu_images WHERE id=?',id)?.jpeg;return bytes?Buffer.from(bytes).toString('base64'):null;})()).filter(Boolean):[];
         return json(res,200,{...menu,images});
       }
+      if(method==='GET'&&route.startsWith('/u/')){
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(fs.readFileSync(path.join(__dirname,'index.html')));return;
+      }
+      if(method==='GET'&&route==='/api/public-avatar'){
+        const username=url.searchParams.get('username')||'';
+        const member=store.get('SELECT u.id,u.banned,p.closed_at FROM users u JOIN portal_profiles p ON p.user_id=u.id WHERE lower(p.username)=lower(?)',username);
+        const photo=member&&!member.banned&&!member.closed_at&&store.avatar(member.id);
+        if(!photo)throw new PortalError(404,'No profile photo.');
+        res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(photo.jpeg);
+      }
       if(method==='GET'&&route==='/api/public-profile'){
         const viewer=store.session(cookieValue(req,sessionName));
         const username=url.searchParams.get('username')||'';
