@@ -360,7 +360,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       if(method==='GET'&&route==='/api/public-avatar'){
         const photo=store.identity.avatarFor(url.searchParams.get('username'));
         if(!photo)throw new PortalError(404,'No profile photo.');
-        res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'public, max-age=300'});return res.end(photo.jpeg);
+        res.writeHead(200,{'Content-Type':photo.mime||'image/jpeg','Cache-Control':'public, max-age=300'});return res.end(photo.jpeg);
       }
       if(method==='GET'&&route==='/api/availability')return json(res,200,{bots:store.botAvailability()});
       if(method==='GET'&&route==='/api/community')return json(res,200,{
@@ -431,6 +431,8 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         const data=await body(req);let presets;
         if(data.action==='save')presets=store.identity.savePreset(user.id,data.name);
         else if(data.action==='apply')return json(res,200,{state:store.identity.usePreset(user.id,data.id)});
+        else if(data.action==='update')presets=store.identity.updatePreset(user.id,data.id,data.name);
+        else if(data.action==='remove')presets=store.identity.deletePreset(user.id,data.id);
         else throw new PortalError(400,'Unknown saved appearance action.');
         return json(res,200,{presets});
       }
@@ -869,6 +871,7 @@ if(require.main===module){
   const settlePrizes=()=>{
     try{store.v3.settleAutomatic();}catch(error){console.error('Could not process leaderboard prizes:',error.message);}
     try{store.vip.tick();}catch(error){console.error('VIP renewals failed:',error.message);}
+    try{store.identity.tick();}catch(error){console.error('Identity achievements delayed:',error.message);}
   };
   let grading=false;
   const gradeTimer=setInterval(async()=>{
