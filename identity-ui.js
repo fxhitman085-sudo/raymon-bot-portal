@@ -32,8 +32,12 @@ async function loadPublic(username){
   const host=byId('public-profile');host.classList.remove('identity-hidden');
   const designByCategory=Object.fromEntries(data.designs.map(d=>[d.category,d]));
   const theme=designByCategory.theme?.styleKey||'standard';
-  const hue=[...theme].reduce((n,ch)=>n+ch.charCodeAt(0),0)%360;
+  const hueFor=value=>[...String(value||'standard')].reduce((n,ch)=>n+ch.charCodeAt(0),0)%360;
+  const hue=hueFor(theme);
   host.style.setProperty('--profile-hue',String(hue));
+  host.style.setProperty('--effect-hue',String(hueFor(designByCategory.effect?.styleKey)));
+  host.style.setProperty('--name-hue',String(hueFor(designByCategory.name?.styleKey)));
+  host.style.setProperty('--avatar-hue',String(hueFor(designByCategory.avatar?.styleKey)));
   host.dataset.effect=designByCategory.effect?.styleKey||'';
   host.dataset.name=designByCategory.name?.styleKey||'';
   host.dataset.avatar=designByCategory.avatar?.styleKey||'';
@@ -90,8 +94,12 @@ function appearancePayload(){
 function updatePreview(){
  const selected=Object.fromEntries(Object.entries(categoryMap).map(([cat])=>[cat,byId('design-'+cat).selectedOptions[0]?.dataset.styleKey||'']));
  const parts=Object.values(selected).filter(Boolean);
- const theme=selected.theme||'standard',hue=[...theme].reduce((n,ch)=>n+ch.charCodeAt(0),0)%360;
+ const hueFor=value=>[...String(value||'standard')].reduce((n,ch)=>n+ch.charCodeAt(0),0)%360;
+ const theme=selected.theme||'standard',hue=hueFor(theme);
  const preview=byId('identity-preview-copy').parentElement;preview.style.setProperty('--profile-hue',String(hue));
+ preview.style.setProperty('--effect-hue',String(hueFor(selected.effect)));
+ preview.style.setProperty('--name-hue',String(hueFor(selected.name)));
+ preview.style.setProperty('--avatar-hue',String(hueFor(selected.avatar)));
  preview.dataset.effect=selected.effect;preview.dataset.name=selected.name;preview.dataset.avatar=selected.avatar;
  byId('identity-preview-copy').textContent=parts.length?parts.map((value,i)=>value.replaceAll('-',' ')).join('  ·  '):'Standard profile appearance';
 }
