@@ -408,7 +408,7 @@ function beginDeployment(botType='raymon'){
   navigateTo('manage-title');
 }
 window.beginCatalogueDeployment=beginDeployment;
-for(const id of ['add-bot','view-deploy','dashboard-deploy','first-deploy'])$(id).addEventListener('click',beginDeployment);
+for(const id of ['add-bot','view-deploy','dashboard-deploy','first-deploy'])$(id).addEventListener('click',showBots);
 function normalizedPhone(){
   const phone=$('phone').value.trim().replace(/[ ()-]/g,'');
   const prefix=$('country-code').value.trim();
@@ -710,7 +710,7 @@ function switchView(view){
   if(view==='vip'&&typeof loadVip==='function')loadVip().catch(error=>note(error.message,true));
   closeDrawer();
   renderNavigation();
-  navigateTo(workspacePages[view][2]);
+  navigateTo(view==='bots'?'catalogue-heading':workspacePages[view][2]);
 }
 function showBots(){
   manageOpen=false;
