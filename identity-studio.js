@@ -147,7 +147,16 @@ class IdentityStudio{
     const row=this.s.get('SELECT * FROM identity_appearances WHERE id=? AND user_id=?',id,userId);
     if(!row)this.fail(404,'Saved appearance not found.');
     const selection=JSON.parse(row.selection_json);
-    for(const [category,designId] of Object.entries(selection))this.selectDesign(userId,{category,designId});
+    for(const [category,designId] of Object.entries(selection)){
+      if(!categories.includes(category))this.fail(400,'Saved appearance contains an invalid category.');
+      const design=catalogue.find(x=>x.id===designId&&x.category===category);
+      const access=this.s.get('SELECT access_tiers FROM identity_design_access WHERE design_id=? AND enabled=1',designId);
+      if(!design||!access||!this.tier(userId)||!JSON.parse(access.access_tiers).includes(this.tier(userId)))this.fail(403,'A design in this saved appearance is no longer available to your VIP tier.');
+    }
+    this.s.tx(()=>{
+      this.s.run('DELETE FROM identity_selections WHERE user_id=?',userId);
+      for(const [category,designId] of Object.entries(selection))this.s.run('INSERT INTO identity_selections(user_id,category,design_id) VALUES(?,?,?)',userId,category,designId);
+    });
     return this.selections(userId);
   }
   deleteAppearance(userId,id){this.s.run('DELETE FROM identity_appearances WHERE id=? AND user_id=?',id,userId);return {ok:true};}
