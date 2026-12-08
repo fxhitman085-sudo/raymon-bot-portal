@@ -368,6 +368,12 @@ class Store {
     this.run('INSERT INTO portal_profiles (user_id,referral_code,referred_by) VALUES (?,?,?)',
       id,hash('raymon-referral:'+id).slice(0,16),ref?.user_id||null);
     if(username)this.updateUsername(id,username);
+    else{
+      const display=String(this.get('SELECT name FROM users WHERE id=?',id)?.name||'member');
+      const base=display.toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,14)||'member';
+      const suffix=String(id).replace(/[^a-z0-9]/gi,'').slice(0,8).toLowerCase();
+      this.updateUsername(id,base+'_'+suffix);
+    }
     if(this.identity)this.run('INSERT OR IGNORE INTO identity_profiles(user_id) VALUES(?)',id);
   }
   rewardConfig(){
