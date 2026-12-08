@@ -34,6 +34,27 @@ function fixture(t){
 const phone='+2348012345678',phone2='+2348098765432';
 const report=(d,status,extra={})=>({id:d.id,generation:d.generation,status,...extra});
 
+test('bot catalogue reflects Founder listing edits, maintenance and live deployment counts',t=>{
+  const {store,owner,member}=fixture(t);
+  store.pair(member,phone,{botType:'raymon'});
+  const original=store.deployment(member);
+  store.sync([report(original,'online')]);
+  const logo='data:image/webp;base64,YQ==';
+  store.setBotMaintenance(owner,{botType:'raymon_v2',enabled:true,message:'Updating V2',
+    name:'Raymon V2 Plus',description:'A refreshed second-generation bot.',logoData:logo});
+  const catalogue=store.botCatalogue(store.user(member));
+  const raymon=catalogue.find(bot=>bot.type==='raymon');
+  const v2=catalogue.find(bot=>bot.type==='raymon_v2');
+  assert.equal(raymon.activeDeployments,1);
+  assert.equal(raymon.deploymentCost,10);
+  assert.equal(raymon.dailyCost,10);
+  assert.equal(v2.name,'Raymon V2 Plus');
+  assert.equal(v2.description,'A refreshed second-generation bot.');
+  assert.equal(v2.logoData,logo);
+  assert.equal(v2.maintenance,true);
+  assert.throws(()=>store.pair(member,phone2,{add:true,botType:'raymon_v2'}),{status:503});
+});
+
 test('daily claims reset at midnight in Lagos and owner controls are enforced',t=>{
   const {store,owner,member,clock,advance}=fixture(t);
   const config={...store.rewardConfig(),dailyEnabled:true,referralEnabled:true,dailyAmount:7};
