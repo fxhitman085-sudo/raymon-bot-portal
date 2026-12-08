@@ -22,5 +22,7 @@ jobs:
           node --check identity-studio.js
           node --check identity-ui.js
           node --check app.js
+      - name: Build bundled bot runtimes
+        run: npm run build
       - name: Run existing test suite
         run: npm test
