@@ -103,6 +103,10 @@ class Store {
       );
     `);
     this.run("INSERT OR IGNORE INTO bot_maintenance (bot_type,enabled,message,updated_at) VALUES ('raymon',0,'',0),('raymon_v2',0,'',0)");
+    const catalogueColumns=this.all('PRAGMA table_info(bot_maintenance)').map(column=>column.name);
+    if(!catalogueColumns.includes('display_name'))this.db.exec("ALTER TABLE bot_maintenance ADD COLUMN display_name TEXT NOT NULL DEFAULT ''");
+    if(!catalogueColumns.includes('description'))this.db.exec("ALTER TABLE bot_maintenance ADD COLUMN description TEXT NOT NULL DEFAULT ''");
+    if(!catalogueColumns.includes('logo_data'))this.db.exec("ALTER TABLE bot_maintenance ADD COLUMN logo_data TEXT NOT NULL DEFAULT ''");
     const columns=this.all('PRAGMA table_info(deployments)');
     if(!columns.some(column=>column.name==='verified_phone')){
       this.db.exec('PRAGMA foreign_keys=OFF');
@@ -832,23 +836,52 @@ class Store {
       DO UPDATE SET paid_until=excluded.paid_until WHERE excluded.paid_until>renewal_notices.paid_until`,id,paidUntil);
   }
   botAvailability(){
-    const rows=this.all('SELECT bot_type,enabled,message,updated_at AS updatedAt FROM bot_maintenance');
-    const result={raymon:{enabled:false,message:'',updatedAt:0},raymon_v2:{enabled:false,message:'',updatedAt:0}};
-    for(const row of rows)result[row.bot_type]={enabled:!!row.enabled,message:row.message||'',updatedAt:row.updatedAt||0};
+    const rows=this.all('SELECT bot_type,enabled,message,updated_at AS updatedAt,display_name AS displayName,description,logo_data AS logoData FROM bot_maintenance');
+    const defaults={
+      raymon:{name:'RAYMON BOT',description:'The original WhatsApp automation bot, packed with everyday commands and tools.'},
+      raymon_v2:{name:'RAYMON V2',description:'The next-generation Raymon experience with advanced AI and media tools.'}
+    };
+    const result={};
+    for(const [key,value] of Object.entries(defaults))result[key]={enabled:false,message:'',updatedAt:0,displayName:value.name,description:value.description,logoData:''};
+    for(const row of rows)result[row.bot_type]={enabled:!!row.enabled,message:row.message||'',updatedAt:row.updatedAt||0,
+      displayName:row.displayName||defaults[row.bot_type].name,description:row.description||defaults[row.bot_type].description,logoData:row.logoData||''};
     return result;
+  }
+  botCatalogue(user){
+    const availability=this.botAvailability();
+    const counts=this.all(`SELECT bot_type,COUNT(*) AS count FROM deployments
+      WHERE intent='run' AND linked=1 AND state<>'cancelled' GROUP BY bot_type`);
+    const active=new Map(counts.map(row=>[row.bot_type,row.count]));
+    return ['raymon','raymon_v2'].map(type=>{
+      const item=availability[type],cost=this.vip.rate(user.id,type);
+      return {type,name:item.displayName,description:item.description,logoData:item.logoData,
+        maintenance:item.enabled,maintenanceMessage:item.message,activeDeployments:active.get(type)||0,
+        deploymentCost:cost,dailyCost:cost};
+    });
   }
   setBotMaintenance(actor,data){
     const user=this.v3.permit(actor,'founder');
     const botType=data?.botType;
     if(!['raymon','raymon_v2'].includes(botType)||typeof data.enabled!=='boolean')
       throw new PortalError(400,'Choose a valid bot and maintenance status.');
-    const message=typeof data.message==='string'?data.message.trim(): '';
-    if(message.length>300)throw new PortalError(400,'Maintenance notice must be 300 characters or fewer.');
-    const now=this.clock();
-    this.run(`INSERT INTO bot_maintenance (bot_type,enabled,message,updated_by,updated_at) VALUES (?,?,?,?,?)
-      ON CONFLICT(bot_type) DO UPDATE SET enabled=excluded.enabled,message=excluded.message,
-      updated_by=excluded.updated_by,updated_at=excluded.updated_at`,botType,Number(data.enabled),message,user.id,now);
-    this.v3.audit(user.id,'bot_maintenance',botType,(data.enabled?'Enabled':'Disabled')+' new deployments'+(message?': '+message:''));
+    const message=typeof data.message==='string'?data.message.trim():'';
+    const name=data.name===undefined?null:(typeof data.name==='string'?data.name.trim():'');
+    const description=data.description===undefined?null:(typeof data.description==='string'?data.description.trim():'');
+    const logoData=data.logoData===undefined?null:(typeof data.logoData==='string'?data.logoData:'');
+    if(message.length>300||name!==null&&(name.length<2||name.length>40)||description!==null&&description.length>140||
+      logoData!==null&&logoData.length>650000||logoData!==null&&logoData!==''&&!/^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(logoData))
+      throw new PortalError(400,'Check the bot name, description, notice or uploaded logo.');
+    const now=this.clock(),prior=this.get('SELECT * FROM bot_maintenance WHERE bot_type=?',botType);
+    this.run(`INSERT INTO bot_maintenance (bot_type,enabled,message,updated_by,updated_at,display_name,description,logo_data)
+      VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(bot_type) DO UPDATE SET enabled=excluded.enabled,message=excluded.message,
+      updated_by=excluded.updated_by,updated_at=excluded.updated_at,display_name=excluded.display_name,
+      description=excluded.description,logo_data=excluded.logo_data`,
+      botType,Number(data.enabled),message,user.id,now,
+      name===null?(prior?.display_name||''):name,
+      description===null?(prior?.description||''):description,
+      data.removeLogo===true?'':logoData===null?(prior?.logo_data||''):logoData);
+    this.v3.audit(user.id,'bot_maintenance',botType,(data.enabled?'Enabled':'Disabled')+' new deployments'+(message?': '+message:'')+
+      (name!==null?' · listing name updated':'')+(logoData!==null||data.removeLogo===true?' · listing artwork updated':''));
     return this.botAvailability();
   }
   dashboard(user){
@@ -882,7 +915,7 @@ class Store {
       dailyBonus,referralProgram:{enabled:!!rewards.referralEnabled,inviterAmount:rewards.inviterAmount,
         inviteeAmount:rewards.inviteeAmount,trigger:rewards.referralTrigger,
         ownBonus:ownReferral||null,...this.referralStats(user.id)},
-      deployment:deployments[0]||null,deployments,history:this.history(user.id),price:this.vip.rate(user.id,deployments[0]?.botType),botAvailability:this.botAvailability()};
+      deployment:deployments[0]||null,deployments,history:this.history(user.id),price:this.vip.rate(user.id,deployments[0]?.botType),botAvailability:this.botAvailability(),catalogue:this.botCatalogue(user)};
   }
   history(id){return this.all('SELECT delta,kind,reason,created FROM ledger WHERE user_id=? ORDER BY created DESC,rowid DESC LIMIT 50',id);}
   ownerData(search='',id,{phoneSearch=true}={}){
