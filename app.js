@@ -1098,7 +1098,7 @@ $('avatar-form').addEventListener('submit',event=>{
   event.preventDefault();
   action(event.submitter,async()=>{
     const file=$('avatar-file').files[0];
-    if(!file||file.size>3*1024*1024)throw new Error('Choose a JPG, PNG, or WebP photo under 3 MB.');
+    if(!file||file.size>3*1024*1024)throw new Error('Choose a JPG, PNG, WebP or GIF photo under 3 MB.');
     draw(await request('/api/profile/avatar',file));
     event.target.reset();
     note('Profile photo updated.');
