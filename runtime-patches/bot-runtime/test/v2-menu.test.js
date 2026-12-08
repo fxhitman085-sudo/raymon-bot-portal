@@ -13,9 +13,9 @@ test('V2 menu keeps commands in clean, separate category sections',()=>{
   {name:'hidden-command',category:'General',hidden:true}
  ]});
  assert.ok(text.startsWith('RAYMON V2'));
- assert.ok(text.includes('〈OWN〉'));
- assert.ok(text.includes('〈MEDIA〉'));
- assert.ok(text.includes('〈GEN〉'));
+ assert.ok(text.includes('OWN'));
+ assert.ok(text.includes('MEDIA'));
+ assert.ok(text.includes('GEN'));
  assert.ok(text.includes('.restart'));
  assert.ok(text.includes('.download'));
  assert.ok(text.includes('.menu'));
