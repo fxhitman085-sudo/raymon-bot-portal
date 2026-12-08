@@ -181,6 +181,15 @@ class IdentityStudio{
       }
     }
   }
+  moderateProfile(actor,userId,field){
+    this.s.v3.permit(actor,'users.manage');
+    if(!this.s.user(userId)||!['avatar','banner'].includes(field))this.fail(400,'Choose a valid member and profile item.');
+    if(field==='avatar')this.s.run('DELETE FROM portal_avatars WHERE user_id=?',userId);
+    else this.s.run("UPDATE identity_profiles SET banner_data='',updated=? WHERE user_id=?",this.s.clock(),userId);
+    this.s.v3.audit(actor,'profile.moderate',userId,'Removed profile '+field+' after review');
+    this.s.event(userId,null,'Profile content removed','An administrator removed your '+field+' because it did not meet RAYMON profile rules.');
+    return {ok:true};
+  }
   founderAward(actor,userId,badgeKey,action){
     this.s.v3.permit(actor,'founder');
     const allowed=[...coinMilestones.map(x=>x.key),...tiers.flatMap(t=>thresholds.map(x=>'vip_'+t+'_'+x.months+'m'))];
