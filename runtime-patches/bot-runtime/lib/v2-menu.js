@@ -1,17 +1,18 @@
 'use strict';
 const CATEGORY_NAMES={
- 'owner controls':'OWN','owner control':'OWN',
- 'bot information':'BOT','bot info':'BOT',
- 'general':'GEN',
- 'group':'GRP','moderation':'GRP','group management':'GRP','group moderation':'GRP',
- 'media tools':'MEDIA','media':'MEDIA',
- 'ai':'AI','ai tools':'AI',
- 'tools':'TOOLS','group tools':'TOOLS','tagall':'TOOLS',
- 'access':'ACC','announcements':'UPD','updates':'UPD',
- 'fun':'FUN','games':'FUN'
+ 'owner controls':'V2 CONTROL CENTRE','owner control':'V2 CONTROL CENTRE',
+ 'bot information':'BOT STATUS & INFO','bot info':'BOT STATUS & INFO',
+ 'general':'GENERAL',
+ 'account controls':'ACCOUNT CONTROLS',
+ 'away replies':'AWAY REPLIES',
+ 'games & fun':'GAMES & FUN','fun':'GAMES & FUN',
+ 'group moderation':'GROUP MODERATION','moderation':'GROUP MODERATION',
+ 'group utilities':'GROUP UTILITIES','group':'GROUP UTILITIES','tagall':'GROUP UTILITIES',
+ 'media tools':'MEDIA & DOWNLOADS','media':'MEDIA & DOWNLOADS',
+ 'ai':'AI INTELLIGENCE','ai tools':'AI INTELLIGENCE'
 };
-const CATEGORY_ORDER=['OWN','BOT','AI','MEDIA','GRP','GEN','TOOLS','FUN','UPD','ACC'];
-function displayCategory(value){const key=String(value||'GEN').trim().toLowerCase();return CATEGORY_NAMES[key]||key.toUpperCase().slice(0,8);}
+const CATEGORY_ORDER=['V2 CONTROL CENTRE','BOT STATUS & INFO','AI INTELLIGENCE','MEDIA & DOWNLOADS','GENERAL','ACCOUNT CONTROLS','AWAY REPLIES','GAMES & FUN','GROUP MODERATION','GROUP UTILITIES'];
+function displayCategory(value){const key=String(value||'GENERAL').trim().toLowerCase();return CATEGORY_NAMES[key]||key.toUpperCase().slice(0,16);}
 function prepareGroups(commands,prefix='.'){
  const groups=new Map();
  for(const command of commands||[]){
@@ -28,7 +29,7 @@ function prepareGroups(commands,prefix='.'){
 function buildV2MenuText({name='RAYMON V2',prefix='.',commands=[]}={}){
  const groups=prepareGroups(commands,prefix);
  const sections=groups.map(([category,items])=>[
-  '╭'+category,
+  '╭ '+category,
   ...items,
   '╰'
  ].join('\\n'));
