@@ -351,6 +351,11 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       const user=store.session(session);
       if(method==='GET'&&route==='/api/me')return json(res,200,user?store.dashboard(user):{user:null,recoveryAvailable:true});
       if(method==='GET'&&route==='/api/public-profile')return json(res,200,store.identity.publicProfile(url.searchParams.get('username'),user?.id||null));
+      if(method==='GET'&&route==='/api/public-banner'){
+        const banner=store.identity.bannerFor(url.searchParams.get('username'));
+        if(!banner)throw new PortalError(404,'No profile banner.');
+        res.writeHead(200,{'Content-Type':banner.mime,'Cache-Control':'public, max-age=300'});return res.end(banner.data);
+      }
       if(method==='GET'&&route==='/api/public-avatar'){
         const photo=store.identity.avatarFor(url.searchParams.get('username'));
         if(!photo)throw new PortalError(404,'No profile photo.');
@@ -412,6 +417,15 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       if(!user)throw new PortalError(401,'Sign in to continue.');
       if(route==='/api/identity'&&method==='GET')return json(res,200,{catalog:store.identity.catalog(user.id),state:store.identity.state(user.id),achievements:store.identity.achievements(user.id)});
       if(route==='/api/identity'&&method==='POST')return json(res,200,{state:store.identity.save(user.id,await body(req))});
+      if(route==='/api/identity/randomise'&&method==='POST')return json(res,200,{state:store.identity.randomise(user.id)});
+      if(route==='/api/identity/banner'&&method==='POST'){
+        rateLimit(req,user.id,'identity-banner');const data=await body(req,4_300_000);
+        if(typeof data.mime!=='string'||typeof data.data!=='string'||data.data.length>4_200_000)throw new PortalError(400,'Choose a supported banner under 3 MB.');
+        const bytes=Buffer.from(data.data,'base64');
+        const meta=await sharp(bytes,{limitInputPixels:30_000_000}).metadata().catch(()=>null);
+        if(!meta||!['jpeg','png','webp','gif'].includes(meta.format)||meta.format!==({ 'image/jpeg':'jpeg','image/png':'png','image/webp':'webp','image/gif':'gif'}[data.mime]))throw new PortalError(400,'Choose a valid JPG, PNG, WebP or GIF banner.');
+        store.identity.setBanner(user.id,data.mime,bytes);return json(res,200,{ok:true});
+      }
       if(route==='/api/identity/preset'&&method==='POST'){
         const data=await body(req);let presets;
         if(data.action==='save')presets=store.identity.savePreset(user.id,data.name);
