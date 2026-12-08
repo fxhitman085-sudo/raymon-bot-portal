@@ -18,7 +18,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
       - name: Check portal JavaScript syntax
-        run: node --check app.js && node --check cc4.js && node --check portal-v3-ui.js
+        run: node --check app.js && node --check catalogue-ui.js && node --check cc4.js && node --check portal-v3-ui.js
       - run: test -s bot-runtime/assets/announcements.jpg
       - run: |
           node -e "require('./bot-runtime/lib/bot'); const c=require('./bot-runtime/lib/commands').commandMap; for (const n of ['media','describe','convert','compress','background','edit','imagine','batch','download','mediahelp']) if (!c.has(n)) throw new Error('Missing V2 media command: '+n); require('./bot-runtime-v2/lib/ai'); require('./bot-runtime-v2/lib/storage'); require('./worker')"
