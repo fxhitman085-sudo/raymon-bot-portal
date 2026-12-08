@@ -126,8 +126,7 @@ class Vip {
       this.s.run('INSERT INTO vip_purchases VALUES (?,?,?,?,?,?,?,?)',
         randomUUID(),userId,tier,duration,cost,credit,null,now);
       this.s.event(userId,null,'VIP membership activated',plan.title+' VIP is active until '+new Date(expiry).toUTCString()+'.');
-      this.s.identity.beginVipStint(userId,tier,now);
-      this.s.identity.beginVipStint(userId,tier,now);
+      this.s.identity.beginVipStint(userId,tier,now,!existing||existing.tier!==tier);
       return {tier,expiry,cost,credit};
     });
   }
@@ -257,7 +256,7 @@ class Vip {
         VALUES (?,?,?,?,0,'monthly',?,?) ON CONFLICT(user_id) DO UPDATE SET tier=excluded.tier,expiry=excluded.expiry,
         snapshot=excluded.snapshot,auto_renew=0`,
         user.id,tier,expires,now,JSON.stringify(this.snapshot(plan)),current?.branding||'');
-      this.s.identity.beginVipStint(user.id,tier,now);
+      this.s.identity.beginVipStint(user.id,tier,now,!current||current.tier!==tier);
       this.s.v3.audit(actor,'vip.grant',user.id,tier+' for '+days+'d '+hours+'h '+minutes+'m');
       this.s.event(user.id,null,'VIP granted','Your '+tier+' membership is active.');
       return {ok:true};
