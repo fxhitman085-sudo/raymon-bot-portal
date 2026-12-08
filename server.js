@@ -437,6 +437,10 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         return json(res,200,{presets});
       }
       if(route==='/api/identity/showcase'&&method==='POST')return json(res,200,{state:store.identity.showcase(user.id,(await body(req)).ids)});
+      if(route==='/api/identity/moderate'&&method==='POST'){
+        rateLimit(req,user.id,'identity-moderation');const data=await body(req);
+        return json(res,200,store.identity.removeMedia(user.id,data.userId,data.media,data.reason||''));
+      }
       if(route==='/api/owner/identity'&&method==='GET')return json(res,200,store.identity.adminOverview(user.id));
       if(route==='/api/owner/identity'&&method==='POST'){
         rateLimit(req,user.id,'identity-founder');const data=await body(req);
