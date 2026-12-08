@@ -1,6 +1,6 @@
 'use strict';
 const CATEGORY_NAMES={
- 'owner controls':'V2 CONTROL CENTRE','owner control':'V2 CONTROL CENTRE',
+ 'owner controls':'V2 CONTROL','owner control':'V2 CONTROL',
  'bot information':'BOT STATUS & INFO','bot info':'BOT STATUS & INFO',
  'general':'GENERAL',
  'account controls':'ACCOUNT CONTROLS',
@@ -8,8 +8,8 @@ const CATEGORY_NAMES={
  'games & fun':'GAMES & FUN','fun':'GAMES & FUN',
  'group moderation':'GROUP MODERATION','moderation':'GROUP MODERATION',
  'group utilities':'GROUP UTILITIES','group':'GROUP UTILITIES','tagall':'GROUP UTILITIES',
- 'media tools':'MEDIA & DOWNLOADS','media':'MEDIA & DOWNLOADS',
- 'ai':'AI INTELLIGENCE','ai tools':'AI INTELLIGENCE'
+ 'media tools':'MEDIA & DL','media':'MEDIA & DL',
+ 'ai':'AI INTEL','ai tools':'AI INTEL'
 };
 const CATEGORY_ORDER=['V2 CONTROL CENTRE','BOT STATUS & INFO','AI INTELLIGENCE','MEDIA & DOWNLOADS','GENERAL','ACCOUNT CONTROLS','AWAY REPLIES','GAMES & FUN','GROUP MODERATION','GROUP UTILITIES'];
 function displayCategory(value){const key=String(value||'GENERAL').trim().toLowerCase();return CATEGORY_NAMES[key]||key.toUpperCase().slice(0,16);}
