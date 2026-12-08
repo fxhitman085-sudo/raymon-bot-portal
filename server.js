@@ -352,6 +352,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         if(!photo)throw new PortalError(404,'No profile photo.');
         res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(photo.jpeg);
       }
+      if(method==='GET'&&route==='/api/public-members')return json(res,200,{members:store.identity.searchMembers(url.searchParams.get('q')||'')});
       if(method==='GET'&&route==='/api/public-profile'){
         const viewer=store.session(cookieValue(req,sessionName));
         const username=url.searchParams.get('username')||'';
