@@ -119,7 +119,7 @@ class UpgradeV5 {
   this.s.requireActive(id);
   if(!this.hasAccess(id,'community_chat'))return {enabled:false,messages:[]};
   const cutoff=Number.isSafeInteger(after)&&after>=0?after:0;
-  const rows=this.s.all(`SELECT m.id,m.user_id AS userId,u.name,u.banned,p.closed_at,a.version AS avatarVersion,
+  const rows=this.s.all(`SELECT m.id,m.user_id AS userId,u.name,p.username,u.banned,p.closed_at,a.version AS avatarVersion,
       m.message,m.reply_to AS replyTo,m.created,m.edited,m.deleted,m.pinned
     FROM v5_chat_messages m JOIN users u ON u.id=m.user_id
     LEFT JOIN portal_profiles p ON p.user_id=u.id
