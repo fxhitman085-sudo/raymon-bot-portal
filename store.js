@@ -1,5 +1,6 @@
 const community=require('./community');
 const {Vip}=require('./vip');
+const {Identity}=require('./identity');
 const {UpgradeV5}=require('./upgrade-v5');
 const {Diagnostics}=require('./pairing-diagnostics');
 const {Recovery}=require('./recovery');
@@ -260,6 +261,7 @@ class Store {
     this.recruitment=new (require('./recruitment').Recruitment)(this);
     this.summons=new (require('./summons').Summons)(this);
     this.vip=new Vip(this,PortalError);
+    this.identity=new Identity(this,PortalError);
     this.diagnostics=new Diagnostics(this,PortalError);
     this.recovery=new Recovery(this);
     this.upgrade5=new UpgradeV5(this,PortalError);
@@ -281,6 +283,7 @@ class Store {
   credit(userId,delta,kind,reason,actor=null,id=randomUUID()){
     this.run('INSERT INTO ledger VALUES (?,?,?,?,?,?,?)',id,userId,delta,kind,reason,actor,this.clock());
     this.run('UPDATE users SET coins=coins+? WHERE id=?',delta,userId);
+    if(delta>0)this.identity?.awardAuto(userId);
   }
   transfer(senderId,email,amount,requestId){
     if(!Number.isSafeInteger(amount)||amount<1||amount>1_000_000||
@@ -365,7 +368,7 @@ class Store {
     const ref=referral&&this.get('SELECT user_id FROM portal_profiles WHERE referral_code=? AND closed_at IS NULL',referral);
     this.run('INSERT INTO portal_profiles (user_id,referral_code,referred_by) VALUES (?,?,?)',
       id,hash('raymon-referral:'+id).slice(0,16),ref?.user_id||null);
-    if(username)this.updateUsername(id,username);
+    this.updateUsername(id,username||('member_'+id.replace(/-/g,'').slice(0,10)));
   }
   rewardConfig(){
     return this.get(`SELECT daily_enabled AS dailyEnabled,daily_amount AS dailyAmount,
@@ -467,12 +470,12 @@ class Store {
       count(paid_at) AS completed,coalesce(sum(${amount}) FILTER (WHERE paid_at IS NOT NULL),0) AS earned
       FROM portal_referral_rewards${filter}`,...(inviter===null?[]:[inviter]));
   }
-  avatar(id){return this.get('SELECT version,jpeg FROM portal_avatars WHERE user_id=?',id);}
-  setAvatar(id,jpeg){
+  avatar(id){return this.get('SELECT version,jpeg,mime FROM portal_avatars WHERE user_id=?',id);}
+  setAvatar(id,jpeg,mime='image/jpeg'){
     this.requireActive(id);
     if(!jpeg)this.run('DELETE FROM portal_avatars WHERE user_id=?',id);
-    else this.run(`INSERT INTO portal_avatars VALUES (?,?,?) ON CONFLICT(user_id)
-      DO UPDATE SET version=excluded.version,jpeg=excluded.jpeg`,id,randomUUID(),jpeg);
+    else this.run(`INSERT INTO portal_avatars(user_id,version,jpeg,mime) VALUES (?,?,?,?) ON CONFLICT(user_id)
+      DO UPDATE SET version=excluded.version,jpeg=excluded.jpeg,mime=excluded.mime`,id,randomUUID(),jpeg,mime);
   }
   updateUsername(id,username){
     const other=this.get('SELECT user_id FROM portal_profiles WHERE username=?',username);
@@ -921,13 +924,13 @@ class Store {
   history(id){return this.all('SELECT delta,kind,reason,created FROM ledger WHERE user_id=? ORDER BY created DESC,rowid DESC LIMIT 50',id);}
   ownerData(search='',id,{phoneSearch=true}={}){
     const q='%'+search.toLowerCase().slice(0,100)+'%';
-    const users=this.all(`SELECT u.id,u.email,u.name,u.coins,u.banned,p.closed_at,
+    const users=this.all(`SELECT u.id,u.email,u.name,u.coins,u.banned,p.closed_at,p.username,
       NOT EXISTS(SELECT 1 FROM hidden_admin_numbers WHERE user_id=u.id) AS showAdminNumber,
       EXISTS(SELECT 1 FROM owner WHERE user_id=u.id) AS founder,
       EXISTS(SELECT 1 FROM v3_admins WHERE user_id=u.id) AS staff FROM users u LEFT JOIN portal_profiles p ON p.user_id=u.id
-      WHERE lower(u.email) LIKE ? OR lower(u.name) LIKE ? OR EXISTS
+      WHERE lower(u.email) LIKE ? OR lower(u.name) LIKE ? OR lower(coalesce(p.username,'')) LIKE ? OR EXISTS
       (SELECT 1 FROM deployments d WHERE d.user_id=u.id AND d.state<>'cancelled' AND d.phone LIKE ?)
-      ORDER BY u.created DESC LIMIT 100`,q,q,phoneSearch?q:null);
+      ORDER BY u.created DESC LIMIT 100`,q,q,q,phoneSearch?q:null);
     const bots=this.all("SELECT id,bot_type,phone,intent,state,paid_until,pair_until,last_seen FROM deployments WHERE user_id=? AND state<>'cancelled' ORDER BY requested,id",id||'');
     const selected=id?this.user(id):null;
     const deployments=selected?bots.map(d=>({id:d.id,botType:d.bot_type||'raymon',phone:d.phone,state:this.state(d,selected)})):[ ];

@@ -11,6 +11,7 @@ function memberAvatar(row){
  return avatar;
 }
 function openMemberProfile(row){
+ if(row.username){location.assign('/u/'+encodeURIComponent(row.username));return;}
  const dialog=element('dialog',undefined,'member-profile');
  dialog.setAttribute('aria-label','Member profile');
  const close=element('button','Close','button subtle');

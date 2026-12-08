@@ -12,7 +12,7 @@ const kdf={N:32768,r:8,p:3,maxmem:40*1024*1024};
 const dummySalt=randomBytes(16).toString('hex');
 
 const random=()=>randomBytes(32).toString('base64url');
-const staticFiles=new Map([['/',['index.html','text/html; charset=utf-8']],['/recruitment-ui.js',['recruitment-ui.js','text/javascript; charset=utf-8']],['/ai-support-ui.js',['ai-support-ui.js','text/javascript; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/catalogue-ui.js',['catalogue-ui.js','text/javascript; charset=utf-8']],['/portal-v3-ui.js',['portal-v3-ui.js','text/javascript; charset=utf-8']],['/vip-ui.js',['vip-ui.js','text/javascript; charset=utf-8']],['/cc4.js',['cc4.js','text/javascript; charset=utf-8']],['/community-v5-ui.js',['community-v5-ui.js','text/javascript; charset=utf-8']],['/vip-silver.svg',['vip-silver.svg','image/svg+xml']],['/vip-gold.svg',['vip-gold.svg','image/svg+xml']],['/vip-diamond.svg',['vip-diamond.svg','image/svg+xml']],['/style.css',['style.css','text/css; charset=utf-8']],['/portal-hero.jpg',['portal-hero.jpg','image/jpeg']],['/raymon-brand.jpg',['bot-runtime/assets/announcements.jpg','image/jpeg']]]);
+const staticFiles=new Map([['/',['index.html','text/html; charset=utf-8']],['/identity-ui.js',['identity-ui.js','text/javascript; charset=utf-8']],['/identity.html',['identity.html','text/html; charset=utf-8']],['/recruitment-ui.js',['recruitment-ui.js','text/javascript; charset=utf-8']],['/ai-support-ui.js',['ai-support-ui.js','text/javascript; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/catalogue-ui.js',['catalogue-ui.js','text/javascript; charset=utf-8']],['/portal-v3-ui.js',['portal-v3-ui.js','text/javascript; charset=utf-8']],['/vip-ui.js',['vip-ui.js','text/javascript; charset=utf-8']],['/cc4.js',['cc4.js','text/javascript; charset=utf-8']],['/community-v5-ui.js',['community-v5-ui.js','text/javascript; charset=utf-8']],['/vip-silver.svg',['vip-silver.svg','image/svg+xml']],['/vip-gold.svg',['vip-gold.svg','image/svg+xml']],['/vip-diamond.svg',['vip-diamond.svg','image/svg+xml']],['/style.css',['style.css','text/css; charset=utf-8']],['/portal-hero.jpg',['portal-hero.jpg','image/jpeg']],['/raymon-brand.jpg',['bot-runtime/assets/announcements.jpg','image/jpeg']]]);
 const equal=(left,right)=>typeof left==='string'&&typeof right==='string'&&Buffer.byteLength(left)===Buffer.byteLength(right)&&timingSafeEqual(Buffer.from(left),Buffer.from(right));
 const cookieValue=(req,name)=>req.headers.cookie?.split(';').map(part=>part.trim()).find(part=>part.startsWith(name+'='))?.slice(name.length+1);
 const json=(res,code,body)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(body));};
@@ -94,13 +94,14 @@ async function body(req,limit=32768){
   const raw=await readBody(req,limit);
   try{return JSON.parse(raw);}catch{throw new PortalError(400,'Invalid JSON.');}
 }
-async function avatarJpeg(bytes){
+async function avatarMedia(bytes){
   try{
     const image=sharp(bytes,{limitInputPixels:20_000_000});
-    const {format,pages}=await image.metadata();
-    if(!['jpeg','png','webp'].includes(format)||pages>1)throw Error('Unsupported image');
-    return await image.autoOrient().resize(256,256,{fit:'cover'}).flatten({background:'#ffffff'}).jpeg({quality:84}).toBuffer();
-  }catch{throw new PortalError(400,'Choose a valid JPG, PNG, or WebP photo under 3 MB.');}
+    const {format}=await image.metadata();
+    if(!['jpeg','png','webp','gif'].includes(format))throw Error('Unsupported image');
+    if(format==='gif')return {bytes,mime:'image/gif'};
+    return {bytes:await image.autoOrient().resize(256,256,{fit:'cover'}).flatten({background:'#ffffff'}).jpeg({quality:84}).toBuffer(),mime:'image/jpeg'};
+  }catch{throw new PortalError(400,'Choose a valid JPG, PNG, WebP or GIF photo under 3 MB.');}
 }
 
 async function catalogueWebp(value){
@@ -342,10 +343,25 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         const images=menu.enabled?menu.images.map(id=>(()=>{const bytes=store.get('SELECT jpeg FROM v5_menu_images WHERE id=?',id)?.jpeg;return bytes?Buffer.from(bytes).toString('base64'):null;})()).filter(Boolean):[];
         return json(res,200,{...menu,images});
       }
+      if(method==='GET'&&(route==='/identity-studio'||/^\/u\/[a-z0-9_]{3,24}$/i.test(route))){
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+        return res.end(fs.readFileSync(path.join(__dirname,'identity.html')));
+      }
       if(!route.startsWith('/api/'))throw new PortalError(404,'Page not found.');
       const session=cookieValue(req,sessionName);
       const user=store.session(session);
       if(method==='GET'&&route==='/api/me')return json(res,200,user?store.dashboard(user):{user:null,recoveryAvailable:true});
+      if(method==='GET'&&route==='/api/public-profile')return json(res,200,store.identity.publicProfile(url.searchParams.get('username'),user?.id||null));
+      if(method==='GET'&&route==='/api/public-banner'){
+        const banner=store.identity.bannerFor(url.searchParams.get('username'));
+        if(!banner)throw new PortalError(404,'No profile banner.');
+        res.writeHead(200,{'Content-Type':banner.mime,'Cache-Control':'public, max-age=300'});return res.end(banner.data);
+      }
+      if(method==='GET'&&route==='/api/public-avatar'){
+        const photo=store.identity.avatarFor(url.searchParams.get('username'));
+        if(!photo)throw new PortalError(404,'No profile photo.');
+        res.writeHead(200,{'Content-Type':photo.mime||'image/jpeg','Cache-Control':'public, max-age=300'});return res.end(photo.jpeg);
+      }
       if(method==='GET'&&route==='/api/availability')return json(res,200,{bots:store.botAvailability()});
       if(method==='GET'&&route==='/api/community')return json(res,200,{
         announcements:store.announcements(),community:publicUrl(links.community),support:'https://wa.me/message/264FM6MC5QN3G1'});
@@ -400,6 +416,36 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         return finishAuth(res,session,member,200,data.remember!==false);
       }
       if(!user)throw new PortalError(401,'Sign in to continue.');
+      if(route==='/api/identity'&&method==='GET')return json(res,200,{catalog:store.identity.catalog(user.id),state:store.identity.state(user.id),achievements:store.identity.achievements(user.id)});
+      if(route==='/api/identity'&&method==='POST')return json(res,200,{state:store.identity.save(user.id,await body(req))});
+      if(route==='/api/identity/randomise'&&method==='POST')return json(res,200,{state:store.identity.randomise(user.id)});
+      if(route==='/api/identity/banner'&&method==='POST'){
+        rateLimit(req,user.id,'identity-banner');const data=await body(req,4_300_000);
+        if(typeof data.mime!=='string'||typeof data.data!=='string'||data.data.length>4_200_000)throw new PortalError(400,'Choose a supported banner under 3 MB.');
+        const bytes=Buffer.from(data.data,'base64');
+        const meta=await sharp(bytes,{limitInputPixels:30_000_000}).metadata().catch(()=>null);
+        if(!meta||!['jpeg','png','webp','gif'].includes(meta.format)||meta.format!==({ 'image/jpeg':'jpeg','image/png':'png','image/webp':'webp','image/gif':'gif'}[data.mime]))throw new PortalError(400,'Choose a valid JPG, PNG, WebP or GIF banner.');
+        store.identity.setBanner(user.id,data.mime,bytes);return json(res,200,{ok:true});
+      }
+      if(route==='/api/identity/preset'&&method==='POST'){
+        const data=await body(req);let presets;
+        if(data.action==='save')presets=store.identity.savePreset(user.id,data.name);
+        else if(data.action==='apply')return json(res,200,{state:store.identity.usePreset(user.id,data.id)});
+        else if(data.action==='update')presets=store.identity.updatePreset(user.id,data.id,data.name);
+        else if(data.action==='remove')presets=store.identity.deletePreset(user.id,data.id);
+        else throw new PortalError(400,'Unknown saved appearance action.');
+        return json(res,200,{presets});
+      }
+      if(route==='/api/identity/showcase'&&method==='POST')return json(res,200,{state:store.identity.showcase(user.id,(await body(req)).ids)});
+      if(route==='/api/identity/moderate'&&method==='POST'){
+        rateLimit(req,user.id,'identity-moderation');const data=await body(req);
+        return json(res,200,store.identity.removeMedia(user.id,data.userId,data.media,data.reason||''));
+      }
+      if(route==='/api/owner/identity'&&method==='GET')return json(res,200,store.identity.adminOverview(user.id));
+      if(route==='/api/owner/identity'&&method==='POST'){
+        rateLimit(req,user.id,'identity-founder');const data=await body(req);
+        return json(res,200,store.identity.admin(user.id,data.action,data));
+      }
       if(route==='/api/recruitment'){
         const api=store.recruitment,q=url.searchParams;
         if(method==='GET'){
@@ -428,7 +474,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
           const member=store.user(url.searchParams.get('user'));
           const photo=member&&!member.banned&&!member.closed_at&&store.avatar(member.id);
           if(!photo)throw new PortalError(404,'No profile photo.');
-          res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'private, max-age=300'});
+          res.writeHead(200,{'Content-Type':photo.mime||'image/jpeg','Cache-Control':'private, max-age=300'});
           return res.end(photo.jpeg);
         }
         if(method==='GET'&&route==='/api/v5/mention-members')return json(res,200,{members:api.mentionMembers(user.id,url.searchParams.get('q'))});
@@ -652,7 +698,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         if(method==='GET'){
           const photo=store.avatar(user.id);
           if(!photo)throw new PortalError(404,'No profile photo.');
-          res.writeHead(200,{'Content-Type':'image/jpeg'});
+          res.writeHead(200,{'Content-Type':photo.mime||'image/jpeg'});
           return res.end(photo.jpeg);
         }
         if(method==='POST'){
@@ -660,9 +706,9 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
           const type=req.headers['content-type'];
           const jpeg=type==='application/json'
             ?((await body(req))?.remove===true?null:undefined)
-            :await avatarJpeg(await readBody(req,3*1024*1024));
+            :await avatarMedia(await readBody(req,3*1024*1024));
           if(jpeg===undefined)throw new PortalError(400,'Choose a photo or remove the current one.');
-          store.setAvatar(user.id,jpeg);
+          store.setAvatar(user.id,jpeg?.bytes||null,jpeg?.mime||'image/jpeg');
           return json(res,200,store.dashboard(store.user(user.id)));
         }
       }
@@ -829,6 +875,7 @@ if(require.main===module){
   const settlePrizes=()=>{
     try{store.v3.settleAutomatic();}catch(error){console.error('Could not process leaderboard prizes:',error.message);}
     try{store.vip.tick();}catch(error){console.error('VIP renewals failed:',error.message);}
+    try{store.identity.tick();}catch(error){console.error('Identity achievements delayed:',error.message);}
   };
   let grading=false;
   const gradeTimer=setInterval(async()=>{

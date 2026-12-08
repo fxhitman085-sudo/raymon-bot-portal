@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080a0e"><title>RAYMON Identity Studio</title><link rel="stylesheet" href="/style.css">
+<style>
+.identity-shell{max-width:980px;margin:28px auto 64px;padding:0 16px}.identity-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}.identity-top a{color:inherit;text-decoration:none}.identity-surface{background:var(--panel,#11151c);border:1px solid var(--line,#252b35);border-radius:20px;overflow:hidden}.identity-banner{height:190px;background:linear-gradient(125deg,#101b2d,#182a49 45%,#11151c);background-size:cover;background-position:center}.identity-main{padding:22px}.identity-user{display:flex;align-items:end;gap:15px;margin-top:-62px;position:relative}.identity-avatar{width:112px;height:112px;border-radius:28px;border:5px solid var(--panel,#11151c);background:#1b2433;display:grid;place-items:center;font-size:32px;font-weight:800;overflow:hidden}.identity-avatar img{width:100%;height:100%;object-fit:cover}.identity-vip{margin-left:auto}.identity-muted{color:var(--muted);font-size:.9rem}.identity-badges,.identity-designs{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}.identity-badge,.identity-design-chip{border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:.82rem;background:var(--raised,#171d27)}.identity-section{margin-top:22px}.identity-section h2{font-size:1.08rem;margin-bottom:10px}.identity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.identity-field{display:grid;gap:7px}.identity-field select,.identity-field input,.identity-field textarea{width:100%;min-width:0}.identity-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.identity-preset{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:8px}.identity-preview{border:1px solid var(--line);border-radius:16px;padding:16px;background:linear-gradient(135deg,hsl(var(--profile-hue,220) 35% 18% / .65),var(--raised,#171d27));margin-top:16px;transition:box-shadow .2s ease}
+.identity-preview[data-effect]{box-shadow:0 0 26px hsl(var(--effect-hue,220) 90% 60% / .22)}
+.identity-preview[data-name] #identity-preview-copy{color:hsl(var(--name-hue,220) 90% 82%)}
+.identity-preview[data-avatar]{border-color:hsl(var(--avatar-hue,220) 80% 65%)}.identity-empty{padding:24px;text-align:center;color:var(--muted)}.identity-back{display:inline-flex;margin-bottom:12px}.identity-note{color:var(--muted);font-size:.84rem}.identity-hidden{display:none!important}.identity-surface{background:linear-gradient(145deg,hsl(var(--profile-hue,220) 35% 17% / .38),var(--panel,#11151c) 55%)}
+#public-profile[data-effect]{box-shadow:0 0 32px hsl(var(--effect-hue,220) 90% 60% / .24)}
+#public-profile[data-name] #public-name{background:linear-gradient(100deg,hsl(var(--name-hue,220) 90% 78%),#fff);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 20px hsl(var(--name-hue,220) 90% 65% / .25)}
+#public-profile[data-avatar] .identity-avatar{border-color:hsl(var(--avatar-hue,220) 75% 65%);box-shadow:0 0 0 3px hsl(var(--avatar-hue,220) 80% 65% / .22),0 0 24px hsl(var(--avatar-hue,220) 80% 65% / .35)}
+@media(max-width:620px){.identity-grid{grid-template-columns:1fr}.identity-banner{height:140px}.identity-main{padding:16px}.identity-user{gap:10px}.identity-avatar{width:88px;height:88px;border-radius:22px}.identity-vip{font-size:.72rem}}
+</style></head><body><main class="identity-shell" id="identity-page">
+<header class="identity-top"><a href="/" aria-label="RAYMON home"><strong>RAYMON BOT</strong></a><a class="button subtle" href="/" id="identity-back">Back to portal</a></header>
+<section id="identity-loading" class="panel">Loading profile…</section>
+<section id="public-profile" class="identity-surface identity-hidden">
+<div id="public-banner" class="identity-banner"></div><div class="identity-main">
+<div class="identity-user"><div id="public-avatar" class="identity-avatar"></div><span id="public-vip" class="identity-vip"></span></div>
+<h1 id="public-name"></h1><p id="public-username" class="identity-muted"></p><p id="public-about"></p>
+<div id="public-designs" class="identity-designs"></div>
+<section class="identity-section"><h2>Badges & Achievements</h2><div id="public-badges" class="identity-badges"></div></section>
+<section class="identity-section"><div class="identity-grid"><div><span class="identity-muted">Member since</span><strong id="public-joined"></strong></div><div><span class="identity-muted">VIP membership</span><strong id="public-vip-duration"></strong></div><div id="public-views-wrap"><span class="identity-muted">Profile views</span><strong id="public-views"></strong></div></div></section>
+</div></section>
+<section id="identity-studio" class="identity-hidden">
+<div class="page-heading"><h1>Identity Studio</h1><p class="identity-muted">Build a profile that feels like yours. Preview changes before saving.</p></div>
+<div class="identity-surface"><div class="identity-main">
+<div class="identity-grid">
+<label class="identity-field">Profile Effect<select id="design-effect"></select></label>
+<label class="identity-field">Profile Theme<select id="design-theme"></select></label>
+<label class="identity-field">Name Template<select id="design-name"></select></label>
+<label class="identity-field">Avatar Theme<select id="design-avatar"></select></label>
+</div>
+<label class="identity-field" style="margin-top:14px">About Me<textarea id="identity-about" rows="3" maxlength="280" placeholder="Tell people a little about yourself"></textarea></label>
+<div class="identity-actions"><button id="identity-random" class="button subtle" type="button">Randomise Appearance</button><button id="identity-save" class="button primary" type="button">Apply Appearance</button><button id="identity-preset-save" class="button subtle" type="button">Save Appearance</button></div>
+<div class="identity-preview"><strong>Preview combination</strong><div id="identity-preview-copy" class="identity-muted">Your selected designs will appear together on your public profile.</div></div>
+<section class="identity-section"><h2>Profile Banner</h2><p class="identity-note">Upload a JPG, PNG, WebP or GIF. It appears immediately; you and your admins manage moderation.</p><input id="identity-banner-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><button id="identity-banner-upload" class="button subtle" type="button">Upload Banner</button></section>
+<section class="identity-section"><h2>Saved Appearances</h2><p class="identity-note" id="identity-save-limit"></p><div id="identity-presets"></div></section>
+<section class="identity-section"><h2>Choose showcased achievements</h2><p class="identity-note">Only achievements you've earned can be showcased.</p><div id="identity-achievements"></div><button id="identity-showcase-save" class="button subtle" type="button">Save Badge Selection</button></section>
+</div></div>
+</section>
+<section id="identity-error" class="panel identity-hidden"></section>
+</main><script src="/identity-ui.js" defer></script></body></html>

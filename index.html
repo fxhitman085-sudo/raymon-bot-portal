@@ -12,6 +12,7 @@
   <script src="/vip-ui.js" defer></script>
   <script src="/cc4.js" defer></script>
   <script src="/community-v5-ui.js" defer></script>
+  <script src="/identity-ui.js" defer></script>
   <script src="/ai-support-ui.js" defer></script>
   <script src="/recruitment-ui.js" defer></script>
 </head>
@@ -114,6 +115,7 @@
         <button id="view-community" class="nav-item" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2v4l5-4zM7 10h10"/></svg>Community</button>
         <button id="view-chat" class="nav-item" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2v4l5-4zM7 10h10"/></svg>Community Chat</button>
         <button id="view-vip" class="nav-item" type="button">👑 VIP Membership</button>
+        <button id="view-identity" class="nav-item" type="button">✦ Identity Studio</button>
         <button id="view-profile" class="nav-item" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>My Profile</button>
         <button id="view-owner" class="nav-item" type="button" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3 8-11V5l-8-3-8 3v6c0 8 8 11 8 11z"/><path d="m9 12 2 2 4-4"/></svg>Admin</button>
         <button id="view-rankings" class="nav-item" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8m-4-4v4M7 4h10v7a5 5 0 0 1-10 0V4ZM7 6H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4"/></svg>Leaderboard</button>
@@ -374,11 +376,11 @@
           <button class="button" data-profile-tab="danger" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg><span>Danger Zone</span></button>
         </nav>
         <article id="profile-information" class="panel profile-panel"><h2>Profile Information</h2>
-          <form id="avatar-form"><label for="avatar-file">Profile photo</label><input id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp" required>
+          <form id="avatar-form"><label for="avatar-file">Profile photo</label><input id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required>
           <div class="actions"><button class="button subtle" type="submit">Upload Photo</button><button id="remove-avatar" class="button subtle" type="button" hidden>Remove Photo</button></div></form>
           <form id="profile-form"><label for="profile-name">Display Name</label><input id="profile-name" autocomplete="name" maxlength="90" required>
           <label for="profile-username">Username</label><input id="profile-username" autocomplete="username" maxlength="24" pattern="[A-Za-z0-9_]{3,24}">
-          <label for="profile-address">Email</label><input id="profile-address" readonly>
+          <label for="profile-address">Email</label><input id="profile-address" readonly><button id="view-public-profile" class="button subtle" type="button">View Public Profile</button>
           <button id="restart-guide" class="button subtle" type="button">Restart setup guide</button>
           <label for="profile-referral">Referral Link</label><div class="copy-row"><input id="profile-referral" readonly><button class="button subtle copy-referral" type="button">Copy</button></div>
           <button class="button primary" type="submit">Save Changes</button></form></article>
@@ -451,7 +453,7 @@
         </form></details>
         <div id="staff-accounts" class="table-scroll"><table><thead><tr><th>User</th><th id="staff-coin-heading">Coins</th><th>Account status</th></tr></thead><tbody id="users"></tbody></table></div>
         <div id="admin-detail" class="admin-detail" hidden>
-          <h3 id="selected-user" tabindex="-1"></h3><p class="muted" id="profile-summary"></p><nav id="profile-menu" aria-label="User profile actions"></nav>
+          <h3 id="selected-user" tabindex="-1"></h3><p class="muted" id="profile-summary"></p><div id="identity-moderation-tools"></div><nav id="profile-menu" aria-label="User profile actions"></nav>
           <form id="owner-action" class="owner-form">
             <div><label for="action">Action</label><select id="action"><option value="grant">Add coins</option><option value="remove">Remove coins</option><option value="pause">Pause all bots</option><option value="ban">Ban user</option><option value="unban">Unban user</option></select></div>
             <div id="amount-field"><label for="amount">Coins</label><input id="amount" type="number" min="1" max="100000" value="10" inputmode="numeric"></div>
@@ -482,6 +484,7 @@
         <h3>Recent security signals</h3><div id="ai-security-events"></div>
         <h3>Enforcement history</h3><div id="ai-security-enforcement"></div>
       </details>\n          <details id="founder-packages-panel" class="panel" hidden><summary>Coin Packages</summary><div id="founder-packages"></div></details>
+          <details id="founder-identity-panel" class="panel" hidden><summary>Public Profiles & Identity Studio</summary><div id="founder-identity"></div></details>
           <details id="founder-payments-panel" class="panel" hidden><summary>Coin Payments</summary><div id="founder-payments"></div></details>
           <details id="founder-staff-panel" class="panel" hidden><summary>Administrators and Permissions</summary><div id="founder-staff"></div></details>
           <details id="founder-audit-panel" class="panel" hidden><summary>Admin Activity Log</summary><div id="founder-audit"></div></details>

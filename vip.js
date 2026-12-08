@@ -125,6 +125,7 @@ class Vip {
         userId,tier,expiry,now,Number(autoRenew),duration,JSON.stringify(snap),existing?.branding||'');
       this.s.run('INSERT INTO vip_purchases VALUES (?,?,?,?,?,?,?,?)',
         randomUUID(),userId,tier,duration,cost,credit,null,now);
+      this.s.identity?.vipStarted(userId,tier,now,expiry);
       this.s.event(userId,null,'VIP membership activated',plan.title+' VIP is active until '+new Date(expiry).toUTCString()+'.');
       return {tier,expiry,cost,credit};
     });
@@ -154,6 +155,7 @@ class Vip {
         const expiry=now+(member.duration==='weekly'?WEEK:MONTH);
         this.s.run('UPDATE vip_memberships SET expiry=?,started=?,snapshot=? WHERE user_id=?',
           expiry,now,JSON.stringify(this.snapshot(plan)),row.user_id);
+        this.s.identity?.vipRenewed(row.user_id,member.tier,expiry);
         this.s.run('INSERT INTO vip_purchases VALUES (?,?,?,?,?,?,?,?)',randomUUID(),row.user_id,member.tier,member.duration,cost,0,null,now);
         this.s.event(row.user_id,null,'VIP renewed','Your membership renewed successfully.');
       });}catch(error){console.error('VIP renewal failed:',error.message);}
@@ -254,6 +256,7 @@ class Vip {
         VALUES (?,?,?,?,0,'monthly',?,?) ON CONFLICT(user_id) DO UPDATE SET tier=excluded.tier,expiry=excluded.expiry,
         snapshot=excluded.snapshot,auto_renew=0`,
         user.id,tier,expires,now,JSON.stringify(this.snapshot(plan)),current?.branding||'');
+      this.s.identity?.vipStarted(user.id,tier,now,expires);
       this.s.v3.audit(actor,'vip.grant',user.id,tier+' for '+days+'d '+hours+'h '+minutes+'m');
       this.s.event(user.id,null,'VIP granted','Your '+tier+' membership is active.');
       return {ok:true};
@@ -265,7 +268,9 @@ class Vip {
       if(!staff.is_owner&&this.s.user(userId)?.is_owner)this.fail(403,'Only the Founder can manage Founder VIP.');
       const m=this.s.get('SELECT 1 FROM vip_memberships WHERE user_id=?',userId);
       if(!m)this.fail(404,'Membership not found.');
-      this.s.run('UPDATE vip_memberships SET expiry=?,auto_renew=0 WHERE user_id=?',this.s.clock(),userId);
+      const now=this.s.clock();
+      this.s.run('UPDATE vip_memberships SET expiry=?,auto_renew=0 WHERE user_id=?',now,userId);
+      this.s.identity?.vipEnded(userId,this.s.get('SELECT tier FROM vip_memberships WHERE user_id=?',userId)?.tier,now);
       this.s.v3.audit(actor,'vip.revoke',userId,'VIP membership revoked');
       return {ok:true};
     });
