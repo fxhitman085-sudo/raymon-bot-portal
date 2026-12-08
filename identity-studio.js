@@ -10,16 +10,16 @@ const thresholds=[{months:1,label:'1 Month'},{months:3,label:'3 Months'},{months
 const coinMilestones=[{amount:3000,key:'coin_3000',name:'Coin Collector I'},{amount:10000,key:'coin_10000',name:'Coin Collector II'},{amount:50000,key:'coin_50000',name:'Coin Collector III'},{amount:100000,key:'coin_100000',name:'Coin Legend'}];
 const slug=(s)=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function makeCatalogue(){
+  const combine=(a,b)=>a.flatMap(x=>b.map(y=>x+' '+y)).slice(0,50);
   const styles={
-    effects:['Aurora Glow','Pulse Halo','Neon Drift','Stardust','Prism Flare','Electric Aura','Soft Bloom','Orbit Sparks','Nova Burst','Chrome Shine'],
-    themes:['Midnight Luxe','Silverline','Golden Hour','Neon District','Arctic Glass','Solar Flare','Monochrome','Cyber Garden','Deep Space','Minimal Studio'],
-    names:['Signature','Monolith','Velocity','Prestige','Horizon','Arcade','Orbit','Prestige Serif','Nova','Eclipse'],
-    avatars:['Silver Crest','Gold Crest','Diamond Crest','Neon Ring','Orbit Frame','Aurora Frame','Chrome Edge','Prism Frame','Pulse Border','Minimal Halo']
+    effects:combine(['Aurora','Neon','Prism','Stardust','Electric','Cosmic','Velvet','Chrome','Ember','Frost'],['Halo','Pulse','Drift','Bloom','Sparks']),
+    themes:combine(['Midnight','Silverline','Golden','Neon','Arctic','Solar','Monochrome','Cyber','Deep Space','Minimal'],['Luxe','District','Glass','Garden','Studio']),
+    names:combine(['Signature','Monolith','Velocity','Prestige','Horizon','Arcade','Orbit','Nova','Eclipse','Legacy'],['Classic','Serif','Display','Outline','Motion']),
+    avatars:combine(['Silver','Gold','Diamond','Neon','Orbit','Aurora','Chrome','Prism','Pulse','Minimal'],['Crest','Ring','Frame','Halo','Edge'])
   };
   const out=[];
   for(const category of categories)for(let i=0;i<50;i++){
-    const group=styles[category][i%styles[category].length], n=Math.floor(i/styles[category].length)+1;
-    out.push({id:category+'_'+String(i+1).padStart(2,'0'),category,name:n===1?group:group+' '+n,
+    out.push({id:category+'_'+String(i+1).padStart(2,'0'),category,name:styles[category][i],
       index:i+1,defaultAccess:i<10?['silver','gold','diamond']:i<25?['gold','diamond']:['diamond']});
   }
   return out;
