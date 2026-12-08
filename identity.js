@@ -29,6 +29,10 @@ class Identity {
    const required_tier=i<10?'silver':i<25?'gold':'diamond';
    store.run('INSERT OR IGNORE INTO identity_designs(id,category,label,style_key,required_tier,active,sort_order) VALUES(?,?,?,?,?,1,?)',id,category,label,label.toLowerCase().replace(/[^a-z0-9]+/g,'-'),required_tier,i);
   });
+  for(const row of store.all('SELECT user_id FROM portal_profiles WHERE username IS NULL OR username=\'\'')){
+   const username='member_'+row.user_id.replace(/-/g,'').slice(0,10);
+   store.updateUsername(row.user_id,username);
+  }
  }
  fail(status,message){throw new this.Error(status,message);}
  requireFounder(actor){this.s.v3.permit(actor,'founder');}
