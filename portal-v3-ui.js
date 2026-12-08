@@ -21,6 +21,7 @@ function renderV3Access(user){
     previousRole=roleKey;
   }
   $('founder-payments-panel').hidden=$('founder-packages-panel').hidden=!user.isOwner;
+  $('founder-identity-panel').hidden=!user.isOwner;
   $('founder-v2-pricing-panel').hidden=!user.isOwner;
   $('founder-ai-support-panel').hidden=!user.isOwner;
   $('founder-ai-admin-panel').hidden=!user.isOwner;
