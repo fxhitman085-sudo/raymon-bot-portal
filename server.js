@@ -677,7 +677,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       }
       if(method==='GET'&&route==='/api/founder/identity-settings'){
         store.v3.permit(user.id,'founder');
-        const settings=store.identity.settings();return json(res,200,{viewsEnabled:!!settings.views_enabled,tierLimits:store.identity.limits(),designAccess:store.identity.access()});
+        const settings=store.identity.settings();return json(res,200,{viewsEnabled:!!settings.views_enabled,tierLimits:store.identity.limits(),designAccess:store.identity.access(),catalogue:require('./identity-studio').catalogue});
       }
       if(method==='POST'&&route==='/api/founder/identity-settings')return json(res,200,store.identity.founderSettings(user.id,await body(req)));
       if(method==='POST'&&route==='/api/founder/identity-award'){
