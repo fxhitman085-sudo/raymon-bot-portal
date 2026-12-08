@@ -280,20 +280,47 @@ async function cc4LoadMaintenance(){
     toggle.addEventListener('change',()=>{toggleText.textContent=toggle.checked?'Maintenance ON':'Available';});
     toggleLabel.append(toggle,toggleText);
     head.append(copy,toggleLabel);
-    const label=element('label','Notice shown to users when deployment is unavailable');
+    const nameLabel=element('label','Listing name');
+    const nameInput=element('input');nameInput.type='text';nameInput.maxLength=40;nameInput.value=state.displayName||title;
+    nameLabel.append(nameInput);
+    const descriptionLabel=element('label','Short listing description');
+    const description=element('textarea');description.rows=2;description.maxLength=140;
+    description.value=state.description||'';description.placeholder='Briefly describe this bot for users.';
+    descriptionLabel.append(description);
+    const logoLabel=element('label','Bot logo · shown only on the Deploy Bot listing card');
+    const logoInput=element('input');logoInput.type='file';logoInput.accept='image/png,image/jpeg,image/webp';
+    logoLabel.append(logoInput);
+    const logoHint=element('p',state.logoData?'A listing logo is currently uploaded.':'No custom listing logo uploaded.','small');
+    const removeLabel=element('label',undefined,'cc4-maintenance-toggle');
+    const removeLogo=element('input');removeLogo.type='checkbox';
+    removeLabel.append(removeLogo,element('span','Remove current listing logo'));
+    const noticeLabel=element('label','Notice shown to users when deployment is unavailable');
     const message=element('textarea');message.rows=3;message.maxLength=300;
     message.placeholder='This bot is temporarily unavailable while we perform maintenance. Please try again later.';
     message.value=state.message||'';
-    label.append(message);
+    noticeLabel.append(message);
     const save=element('button','Save '+title+' settings','button primary');
     save.type='button';
     save.addEventListener('click',()=>action(save,async()=>{
-      const bots=(await request('/api/owner/maintenance',{botType:key,enabled:toggle.checked,message:message.value.trim()})).bots;
+      const payload={botType:key,enabled:toggle.checked,message:message.value.trim(),
+        name:nameInput.value.trim(),description:description.value.trim(),removeLogo:removeLogo.checked};
+      const file=logoInput.files?.[0];
+      if(file){
+        if(file.size>2*1024*1024)throw new Error('Choose a logo under 2 MB.');
+        payload.logoUpload=await new Promise((resolve,reject)=>{
+          const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read that logo.'));
+          reader.readAsDataURL(file);
+        });
+      }
+      const bots=(await request('/api/owner/maintenance',payload)).bots;
       toggle.checked=!!bots[key]?.enabled;
       toggleText.textContent=toggle.checked?'Maintenance ON':'Available';
-      note(title+' availability settings saved.');
+      logoHint.textContent=bots[key]?.logoData?'A listing logo is currently uploaded.':'No custom listing logo uploaded.';
+      removeLogo.checked=false;logoInput.value='';
+      note(title+' listing and availability settings saved.');
+      window.renderBotCatalogue?.(current?.catalogue||[]);
     }));
-    card.append(head,label,save);
+    card.append(head,nameLabel,descriptionLabel,logoLabel,logoHint,removeLabel,noticeLabel,save);
     pane.append(card);
   }
 }
