@@ -709,6 +709,7 @@ async function ownerList(){
     const cards=$('selected-bots'),target=selectedUser;
     $('selected-user').textContent=target.name;
     $('profile-summary').textContent=[target.email,target.founder?'Founder':target.staff?'Administrator':'User',target.closed_at?'Closed':target.banned?'Banned':'Active',can('coins.view')?numberFormat.format(target.coins)+' coins':''].filter(Boolean).join(' · ');
+    if($('identity-moderation-user'))$('identity-moderation-user').value=target.id;
     $('admin-detail').hidden=false;
     renderAdminAccountControls(target);
     profileMenu(target);
