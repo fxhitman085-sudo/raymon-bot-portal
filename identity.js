@@ -130,6 +130,18 @@ class Identity {
   this.s.run('INSERT INTO identity_state(user_id,showcase) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET showcase=excluded.showcase',userId,JSON.stringify([...new Set(ids)]));
   return this.state(userId);
  }
+ avatarFor(username){
+  const row=this.s.get('SELECT u.id FROM users u JOIN portal_profiles p ON p.user_id=u.id WHERE p.username=? COLLATE NOCASE AND p.closed_at IS NULL AND u.banned=0',username);
+  return row?this.s.avatar(row.id):null;
+ }
+ bannerFor(username){
+  return this.s.get('SELECT banner_mime AS mime,banner_data AS data FROM identity_state s JOIN portal_profiles p ON p.user_id=s.user_id JOIN users u ON u.id=s.user_id WHERE p.username=? COLLATE NOCASE AND p.closed_at IS NULL AND u.banned=0 AND s.banner_data IS NOT NULL',username)||null;
+ }
+ setBanner(userId,mime,bytes){
+  this.s.requireActive(userId);
+  if(!['image/jpeg','image/png','image/webp','image/gif'].includes(mime)||!Buffer.isBuffer(bytes)||!bytes.length||bytes.length>3*1024*1024)this.fail(400,'Choose a JPG, PNG, WebP or GIF banner under 3 MB.');
+  this.s.run('INSERT INTO identity_state(user_id,banner_mime,banner_data) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET banner_mime=excluded.banner_mime,banner_data=excluded.banner_data',userId,mime,bytes);
+ }
  publicProfile(username,viewerId=null){
   const user=this.s.get(\`SELECT u.id,u.name,u.created,u.banned,p.username,p.closed_at FROM users u JOIN portal_profiles p ON p.user_id=u.id
    WHERE p.username=? COLLATE NOCASE AND p.closed_at IS NULL AND u.banned=0\`,username);
