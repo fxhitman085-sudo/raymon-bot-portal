@@ -91,12 +91,12 @@ class IdentityStudio{
   }
   searchMembers(query){
     const q=typeof query==='string'?query.trim().slice(0,40):'';if(q.length<2)return [];
-    return this.s.all(`SELECT p.username,u.name FROM portal_profiles p JOIN users u ON u.id=p.user_id
+    return this.s.all(`SELECT p.username,u.name,m.tier AS vipTier FROM portal_profiles p JOIN users u ON u.id=p.user_id
       LEFT JOIN vip_memberships m ON m.user_id=u.id AND m.expiry>?
       WHERE u.banned=0 AND p.closed_at IS NULL AND p.username IS NOT NULL
       AND (lower(p.username) LIKE lower(?) OR lower(u.name) LIKE lower(?))
       ORDER BY CASE WHEN lower(p.username)=lower(?) THEN 0 ELSE 1 END,lower(p.username) LIMIT 20`,
-      this.s.clock(),'%'+q+'%','%'+q+'%',q).map(x=>({...x,vip:null}));
+      this.s.clock(),'%'+q+'%','%'+q+'%',q).map(x=>({username:x.username,displayName:x.name,vip:x.vipTier||null}));
   }
   publicProfile(username,viewerId=null){
     const user=this.s.get(`SELECT u.id,u.name,u.created,u.banned,p.username,p.closed_at
