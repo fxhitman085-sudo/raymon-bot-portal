@@ -88,7 +88,7 @@
       const banner=el('div',undefined,'identity-public-banner');
       if(p.banner)banner.style.backgroundImage='url('+p.banner+')';
       const head=el('header',undefined,'identity-public-head'),avatar=el('div',undefined,'identity-public-avatar');
-      if(p.avatarVersion){const img=el('img');img.src='/api/profile/avatar?user='+encodeURIComponent(p.username)+'&v='+encodeURIComponent(p.avatarVersion);img.alt='';avatar.append(img);}
+      if(p.avatarVersion){const img=el('img');img.src='/api/public-avatar?username='+encodeURIComponent(p.username)+'&v='+encodeURIComponent(p.avatarVersion);img.alt='';avatar.append(img);}
       const names=el('div',undefined,'identity-public-names');names.append(el('h1',p.displayName),el('p','@'+p.username));
       if(p.vip)names.append(el('span',p.vip.tier.toUpperCase()+' VIP','identity-vip-pill'));
       head.append(avatar,names);
