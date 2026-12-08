@@ -156,9 +156,9 @@ class IdentityStudio{
     for(const key of keys)this.s.run('INSERT INTO identity_showcase(user_id,badge_key) VALUES(?,?)',userId,key);
     return {ok:true};
   }
-  beginVipStint(userId,tier,now=this.s.clock()){
+  beginVipStint(userId,tier,now=this.s.clock(),reset=false){
     const row=this.s.get('SELECT started FROM identity_vip_loyalty WHERE user_id=? AND tier=?',userId,tier);
-    if(!row||!row.started)this.s.run('INSERT INTO identity_vip_loyalty(user_id,tier,started) VALUES(?,?,?) ON CONFLICT(user_id,tier) DO UPDATE SET started=excluded.started',userId,tier,now);
+    if(reset||!row||!row.started)this.s.run('INSERT INTO identity_vip_loyalty(user_id,tier,started) VALUES(?,?,?) ON CONFLICT(user_id,tier) DO UPDATE SET started=excluded.started',userId,tier,now);
     this.syncVipAchievements(userId);
   }
   syncVipAchievements(userId){
