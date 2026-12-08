@@ -662,7 +662,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       if(method==='GET'&&route==='/api/identity/appearances')return json(res,200,{appearances:store.identity.appearances(user.id)});
       if(method==='GET'&&route==='/api/identity/badges')return json(res,200,{badges:store.identity.badges(user.id),showcase:store.all('SELECT badge_key FROM identity_showcase WHERE user_id=?',user.id).map(x=>x.badge_key),earnedCoins:store.identity.earnedCoins(user.id)});
       if(method==='GET'&&route==='/api/identity/profile')return json(res,200,{profile:store.identity.profileSettings(user.id)});
-      if(method==='POST'&&route==='/api/identity/profile')return json(res,200,store.identity.updateProfile(user.id,await body(req)));
+      if(method==='POST'&&route==='/api/identity/profile')return json(res,200,store.identity.updateProfile(user.id,await body(req,2_900_000)));
       if(method==='POST'&&route==='/api/identity/design')return json(res,200,{selection:store.identity.selectDesign(user.id,await body(req))});
       if(method==='POST'&&route==='/api/identity/appearance'){
         const data=await body(req);return json(res,200,store.identity.saveAppearance(user.id,data?.name));
@@ -681,6 +681,10 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         const settings=store.identity.settings();return json(res,200,{viewsEnabled:!!settings.views_enabled,tierLimits:store.identity.limits(),designAccess:store.identity.access(),catalogue:require('./identity-studio').catalogue});
       }
       if(method==='POST'&&route==='/api/founder/identity-settings')return json(res,200,store.identity.founderSettings(user.id,await body(req)));
+      if(method==='POST'&&route==='/api/admin/profile-moderation'){
+        rateLimit(req,user.id,'profile-moderation');const data=await body(req);
+        return json(res,200,store.identity.moderateProfile(user.id,data?.userId,data?.field));
+      }
       if(method==='POST'&&route==='/api/founder/identity-award'){
         const data=await body(req);return json(res,200,store.identity.founderAward(user.id,data?.userId,data?.badgeKey,data?.action));
       }
