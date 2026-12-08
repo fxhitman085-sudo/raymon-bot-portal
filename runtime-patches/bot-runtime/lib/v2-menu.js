@@ -1,6 +1,15 @@
 'use strict';
-const CATEGORY_NAMES={'owner controls':'V2 CONTROL CENTRE','owner control':'V2 CONTROL CENTRE','bot information':'BOT STATUS','bot info':'BOT STATUS','general':'GENERAL','media tools':'MEDIA & DOWNLOADS','media':'MEDIA & DOWNLOADS','ai':'AI INTELLIGENCE','ai tools':'AI INTELLIGENCE','moderation':'GROUP MANAGEMENT','group management':'GROUP MANAGEMENT','access':'ACCESS & SECURITY','announcements':'UPDATES','updates':'UPDATES','fun':'COMMUNITY & FUN','tagall':'GROUP TOOLS'};
-const CATEGORY_ORDER=['V2 CONTROL CENTRE','BOT STATUS','AI INTELLIGENCE','MEDIA & DOWNLOADS','GROUP MANAGEMENT','GENERAL','GROUP TOOLS','COMMUNITY & FUN','UPDATES','ACCESS & SECURITY'];
+const CATEGORY_NAMES={
+ 'owner controls':'CONTROL','owner control':'CONTROL',
+ 'bot information':'STATUS','bot info':'STATUS',
+ 'general':'GENERAL',
+ 'media tools':'MEDIA','media':'MEDIA',
+ 'ai':'AI','ai tools':'AI',
+ 'moderation':'GROUPS','group management':'GROUPS',
+ 'access':'ACCESS','announcements':'UPDATES','updates':'UPDATES',
+ 'fun':'GAMES','tagall':'GROUP TOOLS'
+};
+const CATEGORY_ORDER=['CONTROL','STATUS','AI','MEDIA','GROUPS','GENERAL','GROUP TOOLS','GAMES','UPDATES','ACCESS'];
 function displayCategory(value){const key=String(value||'GENERAL').trim().toLowerCase();return CATEGORY_NAMES[key]||key.toUpperCase();}
 function prepareGroups(commands,prefix='.'){
  const groups=new Map();
@@ -18,10 +27,9 @@ function prepareGroups(commands,prefix='.'){
 function buildV2MenuText({name='RAYMON V2',prefix='.',commands=[]}={}){
  const groups=prepareGroups(commands,prefix);
  const sections=groups.map(([category,items])=>[
-  '╭──〈 '+category+' 〉',
-  ...items.map(item=>'│ '+item),
-  '╰'+'─'.repeat(Math.min(24,Math.max(10,category.length+4)))
- ].join('\n'));
- return [name+' — COMMAND MENU','Use '+prefix+'help <command> for details.','',...sections,'','Powered by Raymon Studio'].join('\n');
+  '╭─〈 '+category+' 〉',
+  ...items
+ ].join('\\n'));
+ return ['╭─〈 '+name+' · COMMAND MENU 〉',...sections].join('\\n');
 }
 module.exports={prepareGroups,buildV2MenuText};
