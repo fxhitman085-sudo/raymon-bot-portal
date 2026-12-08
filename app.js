@@ -750,7 +750,7 @@ function renderNavigation(){
     else $(nav).removeAttribute('aria-current');
   }
   $('view-deploy').hidden=!!current?.user?.banned;
-  $('bot-view').hidden=!['bots','deploy'].includes(workspaceView);
+  $('bot-view').hidden=!['bots','deploy','catalogue'].includes(workspaceView);
   $('deployments-view').hidden=manageOpen||workspaceView==='deploy'||workspaceView==='catalogue';
   $('catalogue-view').hidden=workspaceView!=='catalogue';
   $('manage-view').hidden=!manageOpen&&workspaceView!=='deploy';
