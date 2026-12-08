@@ -16,7 +16,18 @@
   async function initEditor(){
     const panel=$('identity-studio-panel');if(!panel)return;
     const status=el('p','Loading Identity Studio…','muted'),grid=el('div',undefined,'identity-grid'),actions=el('div',undefined,'actions'),saved=el('div',undefined,'identity-saved'),badgeList=el('div',undefined,'identity-badges');
-    panel.append(status);
+    const profileForm=el('form',undefined,'identity-profile-form'),bioLabel=el('label','About Me / Bio'),bio=el('textarea'),bannerLabel=el('label','Profile banner (JPG, PNG, WebP or GIF · up to 2 MB)'),banner=el('input'),saveProfile=el('button','Save Profile Details','button primary');
+    bio.maxLength=500;bio.rows=3;bio.placeholder='Tell the community a little about yourself';banner.type='file';banner.accept='image/jpeg,image/png,image/webp,image/gif';saveProfile.type='submit';
+    profileForm.append(bioLabel,bio,bannerLabel,banner,saveProfile);
+    panel.append(status,profileForm);
+    profileForm.addEventListener('submit',async event=>{
+      event.preventDefault();try{
+        const data={bio:bio.value};
+        if(banner.files[0]){const file=banner.files[0];if(file.size>2*1024*1024)throw new Error('Banner must be 2 MB or smaller.');
+          data.banner=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read banner.'));reader.readAsDataURL(file);});}
+        await api('/api/identity/profile',data);status.textContent='Profile details saved. Your banner is now public.';
+      }catch(e){status.textContent=e.message;}
+    });
     let data;
     try{data=await api('/api/identity/catalogue');}catch(e){status.textContent=e.message;return;}
     status.textContent='Choose a design in each category. Your selections combine into one profile appearance.';
@@ -36,20 +47,21 @@
       });
       wrap.append(head,select);grid.append(wrap);
     }
-    const random=el('button','Randomise Appearance','button subtle'),save=el('button','Save Appearance','button primary');
-    random.type=save.type='button';
+    const random=el('button','Randomise Appearance','button subtle'),applyRandom=el('button','Apply Random Appearance','button primary'),save=el('button','Save Appearance','button primary');
+    random.type=applyRandom.type=save.type='button';applyRandom.hidden=true;
     random.addEventListener('click',async()=>{
       const unlocked=data.catalogue.filter(x=>x.unlocked),picked={};
       for(const [category] of categories){const choices=unlocked.filter(x=>x.category===category);if(choices.length)picked[category]=choices[Math.floor(Math.random()*choices.length)].id;}
-      try{for(const [category,designId] of Object.entries(picked))await api('/api/identity/design',{category,designId});for(const s of grid.querySelectorAll('select'))s.value=picked[s.dataset.category]||'';status.textContent='Random appearance ready. Save it if you like it.';}
-      catch(e){status.textContent=e.message;}
+      for(const s of grid.querySelectorAll('select'))s.value=picked[s.dataset.category]||'';
+      applyRandom.dataset.selection=JSON.stringify(picked);applyRandom.hidden=false;status.textContent='Random appearance preview ready. Apply it when you are happy with the combination.';
     });
+    applyRandom.addEventListener('click',async()=>{try{const picked=JSON.parse(applyRandom.dataset.selection||'{}');for(const [category,designId] of Object.entries(picked))await api('/api/identity/design',{category,designId});applyRandom.hidden=true;status.textContent='Random appearance applied.';}catch(e){status.textContent=e.message;}});
     save.addEventListener('click',async()=>{
       const name=prompt('Name this appearance');if(!name)return;
       try{await api('/api/identity/appearance',{name});await refreshSaved();status.textContent='Appearance saved.';}
       catch(e){status.textContent=e.message;}
     });
-    actions.append(random,save);
+    actions.append(random,applyRandom,save);
     const savedHeading=el('h3','Saved appearances');saved.append(savedHeading);
     const refreshSaved=async()=>{
       saved.replaceChildren(savedHeading);
@@ -68,8 +80,9 @@
     badgeList.append(badgesHeading,note);
     try{
       const result=await api('/api/identity/badges');
+      const selected=new Set(result.showcase||result.badges.map(x=>x.badge_key));
       for(const badge of result.badges){
-        const label=el('label',undefined,'identity-badge-option'),input=el('input');input.type='checkbox';input.value=badge.badge_key;input.checked=true;label.append(input,el('span',badgeLabel(badge.badge_key)));badgeList.append(label);
+        const label=el('label',undefined,'identity-badge-option'),input=el('input');input.type='checkbox';input.value=badge.badge_key;input.checked=selected.has(badge.badge_key);label.append(input,el('span',badgeLabel(badge.badge_key)));badgeList.append(label);
       }
       const showcase=el('button','Save badge showcase','button subtle');showcase.type='button';
       showcase.addEventListener('click',async()=>{try{await api('/api/identity/showcase',{badges:[...badgeList.querySelectorAll('input:checked')].map(x=>x.value)});status.textContent='Badge showcase saved.';}catch(e){status.textContent=e.message;}});
@@ -98,6 +111,7 @@
       const badges=el('section',undefined,'identity-public-section');badges.append(el('h2','Achievements'));
       for(const b of p.badges||[])badges.append(el('span',badgeLabel(b.badge_key),'identity-public-badge'));
       const meta=el('section',undefined,'identity-public-meta');meta.append(el('span','Joined '+new Date(p.joinedAt).toLocaleDateString()),el('span',p.vip?'VIP active':'Standard member'));
+      if(p.vipDuration!==null&&p.vipDuration!==undefined){const days=Math.floor(p.vipDuration/86400000);meta.append(el('span',p.vip.tier.toUpperCase()+' membership · '+days+' days'));}
       if(p.profileViews!==null)meta.append(el('span',p.profileViews+' profile views'));
       main.append(banner,head,bio,designs,badges,meta);
     }catch(e){loading.textContent=e.message;}
