@@ -89,6 +89,8 @@ test('referrals pay once, preserve pending amounts and respect the configured tr
   const second=register('second@example.test');
   assert.equal(second.coins,14);
   assert.equal(store.user(member).coins,13);
+  const immediate=store.v3.rankings(member,'all',0).rows.find(row=>row.you);
+  assert.equal(immediate.referrals,1,'a paid signup referral appears before any bot deployment');
   store.pair(user.id,phone);
   const bot=store.deployment(user.id);
   store.sync([report(bot,'online'),report(bot,'online')]);
