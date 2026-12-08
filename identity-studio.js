@@ -58,6 +58,10 @@ class IdentityStudio{
         awarded_at INTEGER NOT NULL, revoked_at INTEGER, revoked_by TEXT
       );
       CREATE INDEX IF NOT EXISTS identity_badges_user ON identity_badges(user_id,revoked_at);
+      CREATE TABLE IF NOT EXISTS identity_showcase(
+        user_id TEXT NOT NULL REFERENCES users(id), badge_key TEXT NOT NULL,
+        PRIMARY KEY(user_id,badge_key)
+      );
       CREATE TABLE IF NOT EXISTS identity_audit(
         id TEXT PRIMARY KEY, actor TEXT NOT NULL, user_id TEXT NOT NULL,
         action TEXT NOT NULL, badge_key TEXT NOT NULL, created INTEGER NOT NULL
