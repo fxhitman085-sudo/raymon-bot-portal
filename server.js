@@ -94,13 +94,14 @@ async function body(req,limit=32768){
   const raw=await readBody(req,limit);
   try{return JSON.parse(raw);}catch{throw new PortalError(400,'Invalid JSON.');}
 }
-async function avatarJpeg(bytes){
+async function avatarMedia(bytes){
   try{
     const image=sharp(bytes,{limitInputPixels:20_000_000});
-    const {format,pages}=await image.metadata();
-    if(!['jpeg','png','webp'].includes(format)||pages>1)throw Error('Unsupported image');
-    return await image.autoOrient().resize(256,256,{fit:'cover'}).flatten({background:'#ffffff'}).jpeg({quality:84}).toBuffer();
-  }catch{throw new PortalError(400,'Choose a valid JPG, PNG, or WebP photo under 3 MB.');}
+    const {format}=await image.metadata();
+    if(!['jpeg','png','webp','gif'].includes(format))throw Error('Unsupported image');
+    if(format==='gif')return {bytes,mime:'image/gif'};
+    return {bytes:await image.autoOrient().resize(256,256,{fit:'cover'}).flatten({background:'#ffffff'}).jpeg({quality:84}).toBuffer(),mime:'image/jpeg'};
+  }catch{throw new PortalError(400,'Choose a valid JPG, PNG, WebP or GIF photo under 3 MB.');}
 }
 
 async function catalogueWebp(value){
@@ -467,7 +468,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
           const member=store.user(url.searchParams.get('user'));
           const photo=member&&!member.banned&&!member.closed_at&&store.avatar(member.id);
           if(!photo)throw new PortalError(404,'No profile photo.');
-          res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'private, max-age=300'});
+          res.writeHead(200,{'Content-Type':photo.mime||'image/jpeg','Cache-Control':'private, max-age=300'});
           return res.end(photo.jpeg);
         }
         if(method==='GET'&&route==='/api/v5/mention-members')return json(res,200,{members:api.mentionMembers(user.id,url.searchParams.get('q'))});
@@ -691,7 +692,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         if(method==='GET'){
           const photo=store.avatar(user.id);
           if(!photo)throw new PortalError(404,'No profile photo.');
-          res.writeHead(200,{'Content-Type':'image/jpeg'});
+          res.writeHead(200,{'Content-Type':photo.mime||'image/jpeg'});
           return res.end(photo.jpeg);
         }
         if(method==='POST'){
@@ -699,9 +700,9 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
           const type=req.headers['content-type'];
           const jpeg=type==='application/json'
             ?((await body(req))?.remove===true?null:undefined)
-            :await avatarJpeg(await readBody(req,3*1024*1024));
+            :await avatarMedia(await readBody(req,3*1024*1024));
           if(jpeg===undefined)throw new PortalError(400,'Choose a photo or remove the current one.');
-          store.setAvatar(user.id,jpeg);
+          store.setAvatar(user.id,jpeg?.bytes||null,jpeg?.mime||'image/jpeg');
           return json(res,200,store.dashboard(store.user(user.id)));
         }
       }
