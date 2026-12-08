@@ -24,10 +24,14 @@ async function deliverV2Menu(ctx,{galleryStore=galleryByDb,helpTextFn,assetPath=
   catch(error){ctx.logger?.warn?.({event:'v2_menu_artwork_delivery_failed',error:String(error?.message||'').slice(0,120)},'V2 menu artwork could not be delivered; continuing with the text menu.');}
   const renderHelp=helpTextFn||require('./bot-runtime/lib/commands').helpText;
   const commands=renderHelp('',{...ctx,prefix});
-  const menuText='╭────〈 RAYMON V2 · COMMAND MENU 〉────╮\\n'+
-    '│ Use '+prefix+'help <command> for command details.\\n\\n'+
-    commands+'\\n\\n'+
-    '╰──── Powered by Raymon Studio ────╯';
+  const menuText=[
+    '╭────〈 RAYMON V2 · COMMAND MENU 〉────╮',
+    '│ Use '+prefix+'help <command> for command details.',
+    '',
+    commands,
+    '',
+    '╰──── Powered by Raymon Studio ────╯'
+  ].join('\\n');
   for(let i=0;i<menuText.length;i+=3500){
     const body={text:menuText.slice(i,i+3500)};
     await sock.sendMessage(jid,body,i===0?opts:{});
