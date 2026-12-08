@@ -89,6 +89,15 @@ class IdentityStudio{
   selections(userId){
     return Object.fromEntries(this.s.all('SELECT category,design_id FROM identity_selections WHERE user_id=?',userId).map(x=>[x.category,x.design_id]));
   }
+  searchMembers(query){
+    const q=typeof query==='string'?query.trim().slice(0,40):'';if(q.length<2)return [];
+    return this.s.all(`SELECT p.username,u.name FROM portal_profiles p JOIN users u ON u.id=p.user_id
+      LEFT JOIN vip_memberships m ON m.user_id=u.id AND m.expiry>?
+      WHERE u.banned=0 AND p.closed_at IS NULL AND p.username IS NOT NULL
+      AND (lower(p.username) LIKE lower(?) OR lower(u.name) LIKE lower(?))
+      ORDER BY CASE WHEN lower(p.username)=lower(?) THEN 0 ELSE 1 END,lower(p.username) LIMIT 20`,
+      this.s.clock(),'%'+q+'%','%'+q+'%',q).map(x=>({...x,vip:null}));
+  }
   publicProfile(username,viewerId=null){
     const user=this.s.get(`SELECT u.id,u.name,u.created,u.banned,p.username,p.closed_at
       FROM users u JOIN portal_profiles p ON p.user_id=u.id WHERE lower(p.username)=lower(?)`,username);
@@ -96,7 +105,7 @@ class IdentityStudio{
     const vip=this.s.vip.status(user.id),settings=this.settings();
     if(viewerId!==user.id&&settings.views_enabled)this.s.run('UPDATE identity_profiles SET profile_views=profile_views+1 WHERE user_id=?',user.id);
     const identity=this.s.get('SELECT bio,banner_data,profile_views FROM identity_profiles WHERE user_id=?',user.id)||{};
-    const vipStart=this.s.get('SELECT started FROM vip_memberships WHERE user_id=?',user.id)?.started||0;
+    const vipStart=this.s.get('SELECT started FROM identity_vip_loyalty WHERE user_id=? AND tier=?',user.id,vip.tier)?.started||0;
     const badges=this.s.all('SELECT b.badge_key,b.awarded_at FROM identity_badges b JOIN identity_showcase s ON s.user_id=b.user_id AND s.badge_key=b.badge_key WHERE b.user_id=? AND b.revoked_at IS NULL ORDER BY b.awarded_at',user.id);
     const selected=this.s.all('SELECT category,design_id FROM identity_selections WHERE user_id=?',user.id);
     const avatar=this.s.avatar(user.id);
