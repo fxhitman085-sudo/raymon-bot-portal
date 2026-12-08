@@ -12,11 +12,11 @@ test('V2 menu is readable caption text with separate category sections',()=>{
   {name:'restart',category:'Owner controls'},
   {name:'hidden-command',category:'General',hidden:true}
  ]});
- assert.match(text,/RAYMON V2 • COMMAND MENU/);
+ assert.match(text,/RAYMON V2 — COMMAND MENU/);
  assert.match(text,/V2 CONTROL CENTRE/);
  assert.match(text,/MEDIA & DOWNLOADS/);
  assert.match(text,/GENERAL/);
- assert.ok(text.includes('.download'));
+ assert.ok(text.includes('.download'));\n assert.match(text,/╭──〈 MEDIA & DOWNLOADS 〉[\\s\\S]*│ \\.download[\\s\\S]*╰/);\n assert.doesNotMatch(text,/\\.menu\\s+·\\s+\\.download/);
  assert.doesNotMatch(text,/hidden-command/);
 });
 
@@ -63,4 +63,13 @@ test('V2 sends artwork and the complete menu caption in ONE WhatsApp message',as
   fs.existsSync=originalExists;
   fs.readFileSync=originalRead;
  }
+});
+
+test('all visible V2 commands fit in the single WhatsApp image caption',()=>{
+ const {commandMap}=require('../lib/commands');
+ const commands=[...commandMap.values()].filter(command=>!command.hidden&&(!command.v2Only||true));
+ const text=buildV2MenuText({name:'RAYMON V2',prefix:'.',commands});
+ assert.ok(commands.length>0);
+ assert.ok(text.length<=1024,'V2 menu caption is '+text.length+' characters; WhatsApp image captions allow at most 1024.');
+ for(const command of commands)assert.ok(text.includes('.'+command.name),'Missing V2 menu command: '+command.name);
 });
