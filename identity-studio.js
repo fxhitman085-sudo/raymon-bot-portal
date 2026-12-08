@@ -74,8 +74,14 @@ class IdentityStudio{
     for(const d of catalogue)store.run(
       'INSERT OR IGNORE INTO identity_design_access(design_id,access_tiers,enabled) VALUES(?,?,1)',
       d.id,JSON.stringify(d.defaultAccess));
-    for(const u of store.all('SELECT id FROM users'))store.run(
+    for(const u of store.all('SELECT id,name FROM users'))store.run(
       'INSERT OR IGNORE INTO identity_profiles(user_id) VALUES(?)',u.id);
+    // Every existing account receives a stable public handle; members can edit it later.
+    for(const u of store.all('SELECT p.user_id,u.name FROM portal_profiles p JOIN users u ON u.id=p.user_id WHERE p.username IS NULL AND p.closed_at IS NULL')){
+      const base=String(u.name||'member').toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,14)||'member';
+      const suffix=String(u.user_id).replace(/[^a-z0-9]/gi,'').slice(0,8).toLowerCase();
+      store.updateUsername(u.user_id,base+'_'+suffix);
+    }
   }
   fail(code,message){throw new this.Error(code,message);}
   settings(){return this.s.get('SELECT * FROM identity_settings WHERE singleton=1');}
@@ -107,11 +113,11 @@ class IdentityStudio{
     const identity=this.s.get('SELECT bio,banner_data,profile_views FROM identity_profiles WHERE user_id=?',user.id)||{};
     const vipStart=this.s.get('SELECT started FROM identity_vip_loyalty WHERE user_id=? AND tier=?',user.id,vip.tier)?.started||0;
     const badges=this.s.all('SELECT b.badge_key,b.awarded_at FROM identity_badges b JOIN identity_showcase s ON s.user_id=b.user_id AND s.badge_key=b.badge_key WHERE b.user_id=? AND b.revoked_at IS NULL ORDER BY b.awarded_at',user.id);
-    const selected=this.s.all('SELECT category,design_id FROM identity_selections WHERE user_id=?',user.id);
+    const selected=this.s.all('SELECT category,design_id FROM identity_selections WHERE user_id=?',user.id).map(x=>({...x,name:catalogue.find(d=>d.id===x.design_id)?.name||x.design_id}));
     const avatar=this.s.avatar(user.id);
     return {username:user.username,displayName:user.name,joinedAt:user.created,vip:vip.tier&&vip.expires>this.s.clock()?{tier:vip.tier,expires:vip.expires}:null,
       bio:identity.bio||'',banner:identity.banner_data||'',avatarVersion:avatar?.version||null,
-      profileViews:settings.views_enabled?(identity.profile_views||0):null,vipDuration:vip.tier&&vip.expires>this.s.clock()&&vipStart?Math.max(0,this.s.clock()-vipStart):null,designs:Object.fromEntries(selected.map(x=>[x.category,x.design_id])),badges};
+      profileViews:settings.views_enabled?(identity.profile_views||0):null,vipDuration:vip.tier&&vip.expires>this.s.clock()&&vipStart?Math.max(0,this.s.clock()-vipStart):null,designs:Object.fromEntries(selected.map(x=>[x.category,{id:x.design_id,name:x.name}])),badges};
   }
   profileSettings(userId){return this.s.get('SELECT bio,banner_data AS banner FROM identity_profiles WHERE user_id=?',userId)||{bio:'',banner:''};}
   updateProfile(userId,{bio,banner}){
