@@ -5,17 +5,17 @@ const fs=require('node:fs');
 const Module=require('node:module');
 const {buildV2MenuText,prepareGroups}=require('../lib/v2-menu');
 
-test('V2 menu uses boxed Raymon-style category sections and one command per line',()=>{
+test('V2 menu uses Raymon-style section headers and one command per line',()=>{
  const text=buildV2MenuText({name:'RAYMON V2',prefix:'.',commands:[
   {name:'menu',category:'General'},
   {name:'download',category:'Media tools'},
   {name:'restart',category:'Owner controls'},
   {name:'hidden-command',category:'General',hidden:true}
  ]});
- assert.match(text,/RAYMON V2 · COMMAND MENU/);
- assert.match(text,/╭──〈 CONTROL 〉[\s\S]*│ \.restart[\s\S]*╰/);
- assert.match(text,/╭──〈 MEDIA 〉[\s\S]*│ \.download[\s\S]*╰/);
- assert.match(text,/╭──〈 GENERAL 〉[\s\S]*│ \.menu[\s\S]*╰/);
+ assert.match(text,/╭─〈 RAYMON V2 · COMMAND MENU 〉/);
+ assert.match(text,/╭─〈 CONTROL 〉[\s\S]*\.restart/);
+ assert.match(text,/╭─〈 MEDIA 〉[\s\S]*\.download/);
+ assert.match(text,/╭─〈 GENERAL 〉[\s\S]*\.menu/);
  assert.doesNotMatch(text,/hidden-command/);
  assert.doesNotMatch(text,/\.menu\s+·\s+\.download/);
 });
