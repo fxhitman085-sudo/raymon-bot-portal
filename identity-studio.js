@@ -81,10 +81,10 @@ class IdentityStudio{
   settings(){return this.s.get('SELECT * FROM identity_settings WHERE singleton=1');}
   tier(userId){const m=this.s.vip.membership(userId);return m&&m.expiry>this.s.clock()?m.tier:null;}
   limits(){try{return JSON.parse(this.settings().tier_limits)}catch{return {silver:3,gold:5,diamond:10};}}
-  access(){return this.s.all('SELECT * FROM identity_design_access WHERE enabled=1').map(x=>({...x,access_tiers:JSON.parse(x.access_tiers)}));}
+  access(){return this.s.all('SELECT * FROM identity_design_access').map(x=>({...x,access_tiers:JSON.parse(x.access_tiers)}));}
   catalogueFor(userId){
-    const tier=this.tier(userId), access=new Map(this.access().map(x=>[x.design_id,x.access_tiers]));
-    return catalogue.map(d=>({...d,accessTiers:access.get(d.id)||[],unlocked:!!tier&&(access.get(d.id)||[]).includes(tier)}));
+    const tier=this.tier(userId), access=new Map(this.access().map(x=>[x.design_id,x]));
+    return catalogue.map(d=>{const rule=access.get(d.id);return {...d,accessTiers:rule?.access_tiers||[],unlocked:!!tier&&!!rule?.enabled&&rule.access_tiers.includes(tier)};});
   }
   selections(userId){
     return Object.fromEntries(this.s.all('SELECT category,design_id FROM identity_selections WHERE user_id=?',userId).map(x=>[x.category,x.design_id]));
@@ -160,7 +160,14 @@ class IdentityStudio{
     return this.selections(userId);
   }
   deleteAppearance(userId,id){this.s.run('DELETE FROM identity_appearances WHERE id=? AND user_id=?',id,userId);return {ok:true};}
-  earnedCoins(userId){return this.s.get('SELECT coalesce(sum(CASE WHEN delta>0 THEN delta ELSE 0 END),0) AS total FROM ledger WHERE user_id=?',userId).total;}
+  earnedCoins(userId){
+    const rows=this.s.all('SELECT delta,kind FROM ledger WHERE user_id=?',userId);let total=0;
+    for(const row of rows){const kind=String(row.kind||'').toLowerCase();
+      if(/refund|revers|chargeback|rollback|void/.test(kind))total-=Math.abs(row.delta);
+      else if(row.delta>0)total+=row.delta;
+    }
+    return Math.max(0,total);
+  }
   syncCoinAchievements(userId){
     const total=this.earnedCoins(userId);
     for(const m of coinMilestones)if(total>=m.amount&&!this.s.get('SELECT id FROM identity_badges WHERE user_id=? AND badge_key=?',userId,m.key))
