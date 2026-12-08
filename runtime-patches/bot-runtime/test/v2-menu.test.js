@@ -78,3 +78,9 @@ test('V2 menu builder keeps a representative full command set under WhatsApp cap
  assert.ok(text.length<=1024,'V2 menu caption is '+text.length+' characters; WhatsApp image captions allow at most 1024.');
  for(const command of commands)assert.ok(text.includes('.'+command.name),'Missing menu command: '+command.name);
 });
+
+test('worker preserves legacy gallery state and routes V2 around legacy split delivery',()=>{
+ const worker=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../../worker.js'),'utf8');
+ assert.match(worker,/const galleryByDb=new WeakMap\(\)/);
+ assert.match(worker,/if\(ctx\.config\?\.name==='RAYMON V2'\)return currentMenu\.execute\(ctx,args\)/);
+});
