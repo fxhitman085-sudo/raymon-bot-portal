@@ -64,7 +64,7 @@ test('V2 sends artwork and the complete menu caption in ONE WhatsApp message',as
 });
 
 test('every visible V2 command is included and fits in the WhatsApp image caption',()=>{
- const {commandMap}=require('../lib/commands');
+ const {commandMap}=require('../../../bot-runtime/lib/commands');
  const commands=[...commandMap.values()].filter(command=>!command.hidden);
  const text=buildV2MenuText({name:'RAYMON V2',prefix:'.',commands});
  assert.ok(commands.length>0);
