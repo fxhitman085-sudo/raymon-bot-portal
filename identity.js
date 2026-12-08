@@ -24,6 +24,7 @@ class Identity {
    CREATE TABLE IF NOT EXISTS identity_audit(id TEXT PRIMARY KEY,actor TEXT NOT NULL,user_id TEXT NOT NULL,action TEXT NOT NULL,achievement_id TEXT NOT NULL,reason TEXT NOT NULL,created INTEGER NOT NULL);
    CREATE TABLE IF NOT EXISTS vip_loyalty(user_id TEXT NOT NULL REFERENCES users(id),tier TEXT NOT NULL,started INTEGER NOT NULL,ended INTEGER,PRIMARY KEY(user_id,tier));
   \`);
+  store.run('INSERT OR IGNORE INTO vip_loyalty(user_id,tier,started,ended) SELECT user_id,tier,started,expiry FROM vip_memberships');
   for(const category of categories)labels[category].forEach((label,i)=>{
    const id=category+'_'+String(i+1).padStart(2,'0');
    const required_tier=i<10?'silver':i<25?'gold':'diamond';
@@ -99,6 +100,7 @@ class Identity {
    ON CONFLICT(user_id,tier) DO UPDATE SET started=excluded.started,ended=excluded.ended`,userId,tier,started,expiry);
  }
  vipRenewed(userId,tier,expiry){this.s.run('UPDATE vip_loyalty SET ended=? WHERE user_id=? AND tier=?',expiry,userId,tier);}
+ vipEnded(userId,tier,now){this.s.run('UPDATE vip_loyalty SET ended=? WHERE user_id=? AND tier=? AND ended>?',now,userId,tier,now);}
  awardAuto(userId){
   const now=this.s.clock(),loyalty=this.s.all('SELECT tier,started,ended FROM vip_loyalty WHERE user_id=?',userId);
   for(const row of loyalty)for(const [key,ms] of milestones)if(Math.min(now,row.ended??now)-row.started>=ms)
@@ -159,7 +161,7 @@ class Identity {
   const showcased=new Set(state.showcase);
   const badgeRows=achievements.filter(a=>showcased.has(a.id));
   const designIds=[state.effectId,state.themeId,state.nameId,state.avatarId].filter(Boolean);
-  const designs=designIds.length?this.s.all('SELECT id,category,label,style_key AS styleKey FROM identity_designs WHERE id IN ('+designIds.map(()=>'?').join(',')+')',...designIds):[];
+  const designs=designIds.length?this.s.all('SELECT id,category,label,style_key AS styleKey,required_tier AS requiredTier FROM identity_designs WHERE id IN ('+designIds.map(()=>'?').join(',')+')',...designIds).filter(d=>tierRank(vip?.tier)>=tierRank(d.requiredTier)) :[];
   const avatar=this.s.avatar(user.id);
   return {name:user.name,username:user.username,created:user.created,avatarVersion:avatar?.version||null,
    vip:vip?.tier||null,vipStarted:vip?.started||null,about:state.about,designs,badges:badgeRows,views:cfg.views_enabled?views:null,
