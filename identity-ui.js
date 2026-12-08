@@ -30,6 +30,7 @@
     });
     let data;
     try{data=await api('/api/identity/catalogue');}catch(e){status.textContent=e.message;return;}
+    const profileData=await api('/api/identity/profile');bio.value=profileData.profile.bio||'';
     status.textContent='Choose a design in each category. Your selections combine into one profile appearance.';
     for(const [category,label] of categories){
       const wrap=el('section',undefined,'identity-category'),head=el('h3',label),select=el('select');
@@ -116,8 +117,59 @@
       main.append(banner,head,bio,designs,badges,meta);
     }catch(e){loading.textContent=e.message;}
   }
+  async function initFounder(){
+    const panel=$('founder-identity-panel');if(!panel||panel.dataset.loaded)return;
+    panel.dataset.loaded='1';
+    const status=$('identity-founder-status');
+    try{
+      const settings=await api('/api/founder/identity-settings');panel.hidden=false;
+      $('identity-views-enabled').checked=settings.viewsEnabled;
+      for(const tier of ['silver','gold','diamond'])$('identity-limit-'+tier).value=settings.tierLimits[tier]??0;
+      const designs=settings.catalogue||[];
+      const fillDesigns=()=>{
+        const select=$('identity-design-id'),category=$('identity-design-category').value,current=select.value;
+        select.replaceChildren();
+        for(const d of designs.filter(x=>x.category===category)){const option=el('option',d.name);option.value=d.id;select.append(option);}
+        if([...select.options].some(x=>x.value===current))select.value=current;
+        loadAccess();
+      };
+      const loadAccess=()=>{
+        const d=settings.designAccess.find(x=>x.design_id===$('identity-design-id').value);
+        const access=d?.access_tiers||[];
+        for(const tier of ['silver','gold','diamond'])$('identity-access-'+tier).checked=access.includes(tier);
+        $('identity-design-enabled').checked=d?!!d.enabled:true;
+      };
+      $('identity-design-category').addEventListener('change',fillDesigns);
+      $('identity-design-id').addEventListener('change',loadAccess);
+      fillDesigns();
+      $('identity-founder-settings').addEventListener('submit',async event=>{
+        event.preventDefault();
+        try{const result=await api('/api/founder/identity-settings',{viewsEnabled:$('identity-views-enabled').checked,tierLimits:{silver:Number($('identity-limit-silver').value),gold:Number($('identity-limit-gold').value),diamond:Number($('identity-limit-diamond').value)}});
+          status.textContent='Identity settings saved.';Object.assign(settings.tierLimits,result.tierLimits);
+        }catch(e){status.textContent=e.message;}
+      });
+      $('identity-design-access').addEventListener('submit',async event=>{
+        event.preventDefault();
+        try{const id=$('identity-design-id').value,tiers=['silver','gold','diamond'].filter(t=>$('identity-access-'+t).checked),enabled=$('identity-design-enabled').checked;
+          await api('/api/founder/identity-settings',{designAccess:[{id,tiers,enabled}]});
+          const old=settings.designAccess.find(x=>x.design_id===id);if(old){old.access_tiers=tiers;old.enabled=Number(enabled);}status.textContent='Design access updated.';
+        }catch(e){status.textContent=e.message;}
+      });
+      const badgeSelect=$('identity-award-badge');
+      const labels=[['coin_3000','Coin Collector I'],['coin_10000','Coin Collector II'],['coin_50000','Coin Collector III'],['coin_100000','Coin Legend']];
+      for(const tier of ['silver','gold','diamond'])for(const months of [1,3,5,12])labels.push(['vip_'+tier+'_'+months+'m',tier.toUpperCase()+' VIP · '+(months===12?'1 Year':months+' Months')]);
+      for(const [key,label] of labels){const o=el('option',label);o.value=key;badgeSelect.append(o);}
+      $('identity-founder-award').addEventListener('submit',async event=>{
+        event.preventDefault();
+        try{const result=await api('/api/founder/identity-award',{userId:$('identity-award-user').value.trim(),badgeKey:badgeSelect.value,action:$('identity-award-action').value});
+          status.textContent='Achievement action saved. Current active achievements: '+result.badges.length+'.';
+        }catch(e){status.textContent=e.message;}
+      });
+    }catch(e){panel.hidden=true;panel.dataset.loaded='';}
+  }
   document.addEventListener('DOMContentLoaded',()=>{
     if(location.pathname.startsWith('/u/'))initPublicProfile();
     else initEditor();
+    $('view-owner')?.addEventListener('click',()=>setTimeout(initFounder,0));
   });
 })();
