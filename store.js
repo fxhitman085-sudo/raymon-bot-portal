@@ -458,6 +458,7 @@ class Store {
     if(reward.inviter_amount)this.credit(reward.inviter,reward.inviter_amount,'referral_inviter','Referral reward',null,'referral-inviter:'+invitee);
     if(reward.invitee_amount)this.credit(invitee,reward.invitee_amount,'referral_invitee','Welcome referral bonus',null,'referral-invitee:'+invitee);
     this.run('UPDATE portal_referral_rewards SET paid_at=? WHERE invitee=?',this.clock(),invitee);
+    this.v3?.qualifyRewarded(invitee,this.clock());
   }
   referralStats(inviter=null){
     const filter=inviter===null?'':' WHERE inviter=?';
