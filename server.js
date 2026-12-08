@@ -660,7 +660,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       }
       if(method==='GET'&&route==='/api/identity/catalogue')return json(res,200,{catalogue:store.identity.catalogueFor(user.id),selection:store.identity.selections(user.id),appearances:store.identity.appearances(user.id),badges:store.identity.badges(user.id)});
       if(method==='GET'&&route==='/api/identity/appearances')return json(res,200,{appearances:store.identity.appearances(user.id)});
-      if(method==='GET'&&route==='/api/identity/badges')return json(res,200,{badges:store.identity.badges(user.id),earnedCoins:store.identity.earnedCoins(user.id)});
+      if(method==='GET'&&route==='/api/identity/badges')return json(res,200,{badges:store.identity.badges(user.id),showcase:store.all('SELECT badge_key FROM identity_showcase WHERE user_id=?',user.id).map(x=>x.badge_key),earnedCoins:store.identity.earnedCoins(user.id)});
       if(method==='POST'&&route==='/api/identity/profile')return json(res,200,store.identity.updateProfile(user.id,await body(req)));
       if(method==='POST'&&route==='/api/identity/design')return json(res,200,{selection:store.identity.selectDesign(user.id,await body(req))});
       if(method==='POST'&&route==='/api/identity/appearance'){
