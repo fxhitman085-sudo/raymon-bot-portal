@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const Module=require('node:module');
 const {buildV2MenuText,prepareGroups}=require('../lib/v2-menu');
 
-test('V2 menu keeps commands in clean, separate category sections',()=>{
+test('V2 menu follows Raymon category names and lists each command on its own line',()=>{
  const text=buildV2MenuText({name:'RAYMON V2',prefix:'.',commands:[
   {name:'menu',category:'General'},
   {name:'download',category:'Media tools'},
@@ -13,9 +13,9 @@ test('V2 menu keeps commands in clean, separate category sections',()=>{
   {name:'hidden-command',category:'General',hidden:true}
  ]});
  assert.ok(text.startsWith('RAYMON V2'));
- assert.ok(text.includes('OWN'));
- assert.ok(text.includes('MEDIA'));
- assert.ok(text.includes('GEN'));
+ assert.ok(text.includes('╭ V2 CONTROL CENTRE'));
+ assert.ok(text.includes('╭ MEDIA & DOWNLOADS'));
+ assert.ok(text.includes('╭ GENERAL'));
  assert.ok(text.includes('.restart'));
  assert.ok(text.includes('.download'));
  assert.ok(text.includes('.menu'));
@@ -30,7 +30,7 @@ test('V2 menu preserves prefix and category order',()=>{
   {name:'download',category:'Media tools'},
   {name:'hidden-command',category:'General',hidden:true}
  ],'.');
- assert.deepEqual(groups.map(([name])=>name),['OWN','MEDIA','GEN']);
+ assert.deepEqual(groups.map(([name])=>name),['V2 CONTROL CENTRE','MEDIA & DOWNLOADS','GENERAL']);
  assert.deepEqual(groups[0][1],['.restart']);
  assert.deepEqual(groups[1][1],['.download']);
  assert.deepEqual(groups[2][1],['.menu']);
@@ -57,8 +57,8 @@ test('V2 sends artwork and complete menu caption in ONE WhatsApp message',async(
   assert.equal(sent.length,1);
   assert.deepEqual(sent[0].image,{url:artwork});
   assert.ok(sent[0].caption.startsWith('RAYMON V2'));
-  assert.ok(sent[0].caption.includes('OWN'));
-  assert.ok(sent[0].caption.includes('MEDIA'));
+  assert.ok(sent[0].caption.includes('V2 CONTROL CENTRE'));
+  assert.ok(sent[0].caption.includes('MEDIA & DOWNLOADS'));
   assert.ok(sent[0].caption.length<=1024);
  }finally{
   Module._load=originalLoad;
@@ -71,6 +71,6 @@ test('every visible V2 command is included and fits in the WhatsApp image captio
  const commands=[...commandMap.values()].filter(command=>!command.hidden);
  const text=buildV2MenuText({name:'RAYMON V2',prefix:'.',commands});
  assert.ok(commands.length>0);
- assert.ok(text.length<=1024,'V2 menu caption is '+text.length+' characters for '+commands.length+' commands; raw names total '+commands.reduce((n,c)=>n+c.name.length,0)+' characters.');
+ assert.ok(text.length<=1024,'V2 menu caption is '+text.length+' characters for '+commands.length+' commands; raw names total '+commands.reduce((n,c)=>n+c.name.length,0)+' characters; groups '+prepareGroups(commands).map(([name])=>name).join(', ')+'.');
  for(const command of commands)assert.ok(text.includes('.'+command.name),'Missing command: '+command.name);
 });
