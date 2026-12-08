@@ -469,12 +469,12 @@ class Store {
       count(paid_at) AS completed,coalesce(sum(${amount}) FILTER (WHERE paid_at IS NOT NULL),0) AS earned
       FROM portal_referral_rewards${filter}`,...(inviter===null?[]:[inviter]));
   }
-  avatar(id){return this.get('SELECT version,jpeg FROM portal_avatars WHERE user_id=?',id);}
-  setAvatar(id,jpeg){
+  avatar(id){return this.get('SELECT version,jpeg,mime FROM portal_avatars WHERE user_id=?',id);}
+  setAvatar(id,jpeg,mime='image/jpeg'){
     this.requireActive(id);
     if(!jpeg)this.run('DELETE FROM portal_avatars WHERE user_id=?',id);
-    else this.run(`INSERT INTO portal_avatars VALUES (?,?,?) ON CONFLICT(user_id)
-      DO UPDATE SET version=excluded.version,jpeg=excluded.jpeg`,id,randomUUID(),jpeg);
+    else this.run(`INSERT INTO portal_avatars(user_id,version,jpeg,mime) VALUES (?,?,?,?) ON CONFLICT(user_id)
+      DO UPDATE SET version=excluded.version,jpeg=excluded.jpeg,mime=excluded.mime`,id,randomUUID(),jpeg,mime);
   }
   updateUsername(id,username){
     const other=this.get('SELECT user_id FROM portal_profiles WHERE username=?',username);
