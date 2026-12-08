@@ -1,5 +1,6 @@
 const community=require('./community');
 const {Vip}=require('./vip');
+const {Identity}=require('./identity');
 const {UpgradeV5}=require('./upgrade-v5');
 const {Diagnostics}=require('./pairing-diagnostics');
 const {Recovery}=require('./recovery');
@@ -260,6 +261,7 @@ class Store {
     this.recruitment=new (require('./recruitment').Recruitment)(this);
     this.summons=new (require('./summons').Summons)(this);
     this.vip=new Vip(this,PortalError);
+    this.identity=new Identity(this,PortalError);
     this.diagnostics=new Diagnostics(this,PortalError);
     this.recovery=new Recovery(this);
     this.upgrade5=new UpgradeV5(this,PortalError);
