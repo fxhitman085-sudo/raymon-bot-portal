@@ -103,19 +103,22 @@
       const banner=el('div',undefined,'identity-public-banner');
       if(p.banner)banner.style.backgroundImage='url('+p.banner+')';
       const head=el('header',undefined,'identity-public-head'),avatar=el('div',undefined,'identity-public-avatar');
+      avatar.textContent=(p.displayName||p.username||'R').trim().split(/\\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();
       if(p.avatarVersion){const img=el('img');img.src='/api/public-avatar?username='+encodeURIComponent(p.username)+'&v='+encodeURIComponent(p.avatarVersion);img.alt='';avatar.append(img);}
       const names=el('div',undefined,'identity-public-names');names.append(el('h1',p.displayName),el('p','@'+p.username));
       if(p.vip)names.append(el('span',p.vip.tier.toUpperCase()+' VIP','identity-vip-pill'));
       head.append(avatar,names);
       const bio=el('section',undefined,'identity-public-section');bio.append(el('h2','About Me'),el('p',p.bio||'No bio added yet.'));
       const designs=el('section',undefined,'identity-public-section');designs.append(el('h2','Profile Appearance'));
-      designs.append(el('p',Object.entries(p.designs||{}).map(([k,v])=>k+': '+v).join(' · ')||'Standard RAYMON profile'));
+      designs.append(el('p',Object.entries(p.designs||{}).map(([k,v])=>categories.find(x=>x[0]===k)?.[1]+': '+(v.name||v)).join(' · ')||'Standard RAYMON profile'));
+      main.dataset.themeId=p.designs?.themes?.id||'';main.dataset.effectId=p.designs?.effects?.id||'';head.dataset.nameStyle=p.designs?.names?.id||'';avatar.dataset.avatarTheme=p.designs?.avatars?.id||'';
       const badges=el('section',undefined,'identity-public-section');badges.append(el('h2','Achievements'));
       for(const b of p.badges||[])badges.append(el('span',badgeLabel(b.badge_key),'identity-public-badge'));
       const meta=el('section',undefined,'identity-public-meta');meta.append(el('span','Joined '+new Date(p.joinedAt).toLocaleDateString()),el('span',p.vip?'VIP active':'Standard member'));
       if(p.vipDuration!==null&&p.vipDuration!==undefined){const days=Math.floor(p.vipDuration/86400000);meta.append(el('span',p.vip.tier.toUpperCase()+' membership · '+days+' days'));}
       if(p.profileViews!==null)meta.append(el('span',p.profileViews+' profile views'));
-      main.append(banner,head,bio,designs,badges,meta);
+      const back=el('a','← RAYMON Portal','identity-public-back');back.href='/';
+      main.append(back,banner,head,bio,designs,badges,meta);
     }catch(e){loading.textContent=e.message;}
   }
   async function initFounder(){
