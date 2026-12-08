@@ -12,7 +12,7 @@ const kdf={N:32768,r:8,p:3,maxmem:40*1024*1024};
 const dummySalt=randomBytes(16).toString('hex');
 
 const random=()=>randomBytes(32).toString('base64url');
-const staticFiles=new Map([['/',['index.html','text/html; charset=utf-8']],['/recruitment-ui.js',['recruitment-ui.js','text/javascript; charset=utf-8']],['/ai-support-ui.js',['ai-support-ui.js','text/javascript; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/portal-v3-ui.js',['portal-v3-ui.js','text/javascript; charset=utf-8']],['/vip-ui.js',['vip-ui.js','text/javascript; charset=utf-8']],['/cc4.js',['cc4.js','text/javascript; charset=utf-8']],['/community-v5-ui.js',['community-v5-ui.js','text/javascript; charset=utf-8']],['/vip-silver.svg',['vip-silver.svg','image/svg+xml']],['/vip-gold.svg',['vip-gold.svg','image/svg+xml']],['/vip-diamond.svg',['vip-diamond.svg','image/svg+xml']],['/style.css',['style.css','text/css; charset=utf-8']],['/portal-hero.jpg',['portal-hero.jpg','image/jpeg']],['/raymon-brand.jpg',['bot-runtime/assets/announcements.jpg','image/jpeg']]]);
+const staticFiles=new Map([['/',['index.html','text/html; charset=utf-8']],['/recruitment-ui.js',['recruitment-ui.js','text/javascript; charset=utf-8']],['/ai-support-ui.js',['ai-support-ui.js','text/javascript; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/catalogue-ui.js',['catalogue-ui.js','text/javascript; charset=utf-8']],['/portal-v3-ui.js',['portal-v3-ui.js','text/javascript; charset=utf-8']],['/vip-ui.js',['vip-ui.js','text/javascript; charset=utf-8']],['/cc4.js',['cc4.js','text/javascript; charset=utf-8']],['/community-v5-ui.js',['community-v5-ui.js','text/javascript; charset=utf-8']],['/vip-silver.svg',['vip-silver.svg','image/svg+xml']],['/vip-gold.svg',['vip-gold.svg','image/svg+xml']],['/vip-diamond.svg',['vip-diamond.svg','image/svg+xml']],['/style.css',['style.css','text/css; charset=utf-8']],['/portal-hero.jpg',['portal-hero.jpg','image/jpeg']],['/raymon-brand.jpg',['bot-runtime/assets/announcements.jpg','image/jpeg']]]);
 const equal=(left,right)=>typeof left==='string'&&typeof right==='string'&&Buffer.byteLength(left)===Buffer.byteLength(right)&&timingSafeEqual(Buffer.from(left),Buffer.from(right));
 const cookieValue=(req,name)=>req.headers.cookie?.split(';').map(part=>part.trim()).find(part=>part.startsWith(name+'='))?.slice(name.length+1);
 const json=(res,code,body)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(body));};
@@ -101,6 +101,25 @@ async function avatarJpeg(bytes){
     if(!['jpeg','png','webp'].includes(format)||pages>1)throw Error('Unsupported image');
     return await image.autoOrient().resize(256,256,{fit:'cover'}).flatten({background:'#ffffff'}).jpeg({quality:84}).toBuffer();
   }catch{throw new PortalError(400,'Choose a valid JPG, PNG, or WebP photo under 3 MB.');}
+}
+
+async function catalogueWebp(value){
+  if(value===undefined)return undefined;
+  if(value===null||value==='')return '';
+  if(typeof value!=='string'||value.length>2_800_000)throw new PortalError(413,'Bot logo must be under 2 MB.');
+  const match=value.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if(!match)throw new PortalError(400,'Choose a JPG, PNG or WebP bot logo.');
+  try{
+    const bytes=Buffer.from(match[2],'base64');
+    if(!bytes.length||bytes.length>2*1024*1024)throw Error('Size');
+    const image=sharp(bytes,{limitInputPixels:20_000_000});
+    const meta=await image.metadata();
+    if(!['jpeg','png','webp'].includes(meta.format)||meta.pages>1)throw Error('Format');
+    const webp=await image.autoOrient().resize(420,420,{fit:'contain',withoutEnlargement:true})
+      .webp({quality:78,effort:4}).toBuffer();
+    if(webp.length>450*1024)throw Error('Output size');
+    return 'data:image/webp;base64,'+webp.toString('base64');
+  }catch{throw new PortalError(400,'Could not process that logo. Choose a clear JPG, PNG or WebP image under 2 MB.');}
 }
 
 async function menuJpeg(bytes){
@@ -490,7 +509,8 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         return json(res,200,{bots:store.botAvailability()});
       }
       if(method==='POST'&&route==='/api/owner/maintenance'){
-        const data=await body(req);
+        const data=await body(req,2_900_000);
+        if(data.logoUpload!==undefined)data.logoData=await catalogueWebp(data.logoUpload);
         return json(res,200,{bots:store.setBotMaintenance(user.id,data)});
       }
       if(method==='GET'&&route==='/api/owner/diagnostics')return json(res,200,store.diagnostics.fleet(user.id));
