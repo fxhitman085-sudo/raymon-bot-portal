@@ -1727,11 +1727,11 @@ test('cancelling a linked deployment releases its number without disturbing anot
   assert.equal(bot.phone,phone);
 });
 
-test('RAYMON V2 recognizes its saved custom AI name and uses the configured comma prefix',()=>{
+test('RAYMON V2 recognizes its saved custom AI name and uses dot prefix by default',()=>{
   const {GroqAssistant}=require('./bot-runtime-v2/lib/ai');
   const ai=new GroqAssistant({dataDir:'/tmp/raymon-v2-test',apiKey:'gsk_test',aiName:'Zimmy'});
   assert.equal(ai.detect('Zimmy, hi'),'hi');
   assert.equal(ai.detect('zimmy: what is the weather?'),'what is the weather?');
   const cfg=require('./bot-runtime-v2/config');
-  assert.equal(cfg.prefix,',');
+  assert.equal(cfg.prefix,'.');
 });
