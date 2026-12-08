@@ -5,6 +5,36 @@ const settings=require('./bot-settings');
 const galleryByDb=new WeakMap();
 const {randomInt}=require('node:crypto');
 
+async function deliverV2Menu(ctx,{galleryStore=galleryByDb,helpTextFn,assetPath=path.join(__dirname,'bot-runtime/assets/menu-still.jpg')}={}){
+  const sock=ctx?.sock;
+  const message=ctx?.message||ctx?.msg;
+  const jid=ctx?.jid||ctx?.chat||message?.key?.remoteJid;
+  if(!sock?.sendMessage||typeof jid!=='string'||!jid)return {ok:false,sent:true};
+  const opts=message?.key?{quoted:message}:{};
+  const prefix=ctx.prefix||ctx.config?.prefix||'.';
+  const gallery=ctx.db&&galleryStore.get(ctx.db);
+  let artwork={url:assetPath};
+  if(gallery?.images?.length){
+    artwork=gallery.mode==='random'?gallery.images[randomInt(gallery.images.length)]:
+      gallery.mode==='fixed'?gallery.images[0]:gallery.images[gallery.index++%gallery.images.length];
+  }
+  // Keep the artwork and command list as two separate WhatsApp messages.
+  // A long command list must never be placed in an image caption.
+  try{await sock.sendMessage(jid,{image:artwork},opts);}
+  catch(error){ctx.logger?.warn?.({event:'v2_menu_artwork_delivery_failed',error:String(error?.message||'').slice(0,120)},'V2 menu artwork could not be delivered; continuing with the text menu.');}
+  const renderHelp=helpTextFn||require('./bot-runtime/lib/commands').helpText;
+  const commands=renderHelp('',{...ctx,prefix});
+  const menuText='╭────〈 RAYMON V2 · COMMAND MENU 〉────╮\\n'+
+    '│ Use '+prefix+'help <command> for command details.\\n\\n'+
+    commands+'\\n\\n'+
+    '╰──── Powered by Raymon Studio ────╯';
+  for(let i=0;i<menuText.length;i+=3500){
+    const body={text:menuText.slice(i,i+3500)};
+    await sock.sendMessage(jid,body,i===0?opts:{});
+  }
+  return {ok:true,sent:true};
+}
+
 const PAIR_CODE_WAIT=75_000;
 function safePairDiagnostic(error){
   const statusCode=Number(error?.statusCode||error?.output?.statusCode);
@@ -364,6 +394,17 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
     // database, WhatsApp auth directory, prefix, AI identity and Groq key isolated.
     const runtime=await createRuntimeBot({dir,authDir,phone,id,botType:'raymon',task});
     const bot=runtime.bot;
+    // V2 gets a dedicated menu delivery path. The original bot keeps its existing
+    // menu command unchanged, while V2 always sends artwork and text separately.
+    const {commandMap}=require('./bot-runtime/lib/commands');
+    const currentMenu=commandMap.get('menu');
+    if(currentMenu?.execute&&!currentMenu.__portalV2SplitMenu){
+      const originalExecute=currentMenu.execute;
+      commandMap.set('menu',{...currentMenu,__portalV2SplitMenu:true,async execute(ctx,args){
+        if(ctx.config?.name!=='RAYMON V2')return originalExecute(ctx,args);
+        return deliverV2Menu(ctx);
+      }});
+    }
     const cfg=require('./bot-runtime-v2/config');
     const {GroqAssistant}=require('./bot-runtime-v2/lib/ai');
     const {Storage}=require('./bot-runtime-v2/lib/storage');
@@ -606,5 +647,5 @@ if(require.main===module){
   process.once('SIGTERM',()=>void stop());
   process.once('SIGINT',()=>void stop());
 }
-module.exports={Worker,samePhone,startWorker,createRuntimeBot};
+module.exports={Worker,samePhone,startWorker,createRuntimeBot,deliverV2Menu};
 
