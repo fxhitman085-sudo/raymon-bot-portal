@@ -92,7 +92,7 @@ class IdentityStudio{
     const vip=this.s.vip.status(user.id),settings=this.settings();
     if(viewerId!==user.id&&settings.views_enabled)this.s.run('UPDATE identity_profiles SET profile_views=profile_views+1 WHERE user_id=?',user.id);
     const identity=this.s.get('SELECT bio,banner_data,profile_views FROM identity_profiles WHERE user_id=?',user.id)||{};
-    const badges=this.s.all('SELECT badge_key,awarded_at FROM identity_badges WHERE user_id=? AND revoked_at IS NULL ORDER BY awarded_at',user.id);
+    const badges=this.s.all('SELECT b.badge_key,b.awarded_at FROM identity_badges b JOIN identity_showcase s ON s.user_id=b.user_id AND s.badge_key=b.badge_key WHERE b.user_id=? AND b.revoked_at IS NULL ORDER BY b.awarded_at',user.id);
     const selected=this.s.all('SELECT category,design_id FROM identity_selections WHERE user_id=?',user.id);
     const avatar=this.s.avatar(user.id);
     return {username:user.username,displayName:user.name,joinedAt:user.created,vip:vip.tier&&vip.expires>this.s.clock()?{tier:vip.tier,expires:vip.expires}:null,
@@ -142,7 +142,7 @@ class IdentityStudio{
     for(const m of coinMilestones)if(total>=m.amount&&!this.s.get('SELECT id FROM identity_badges WHERE user_id=? AND badge_key=?',userId,m.key))
       this.s.run('INSERT INTO identity_badges(id,user_id,badge_key,source,awarded_at) VALUES(?,?,?,?,?)',randomUUID(),userId,m.key,'automatic',this.s.clock());
   }
-  badges(userId){return this.s.all('SELECT badge_key,awarded_at FROM identity_badges WHERE user_id=? AND revoked_at IS NULL ORDER BY awarded_at',userId);}
+  badges(userId){this.syncCoinAchievements(userId);return this.s.all('SELECT badge_key,awarded_at FROM identity_badges WHERE user_id=? AND revoked_at IS NULL ORDER BY awarded_at',userId);}
   showcase(userId,keys){
     if(!Array.isArray(keys)||keys.length>40||keys.some(x=>typeof x!=='string'))this.fail(400,'Choose valid earned badges to showcase.');
     const earned=new Set(this.badges(userId).map(x=>x.badge_key));
