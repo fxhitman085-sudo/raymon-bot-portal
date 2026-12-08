@@ -84,6 +84,21 @@ class Identity {
   const item=this.state(userId).presets.find(p=>p.id===id);if(!item)this.fail(404,'Saved appearance not found.');
   this.save(userId,item.appearance);return this.state(userId);
  }
+ updatePreset(userId,id,name){
+  this.s.requireActive(userId);name=String(name||'').trim();
+  if(!name||name.length>32)this.fail(400,'Enter a preset name up to 32 characters.');
+  const state=this.state(userId),presets=state.presets,item=presets.find(p=>p.id===id);
+  if(!item)this.fail(404,'Saved appearance not found.');
+  item.name=name;item.appearance={effectId:state.effectId,themeId:state.themeId,nameId:state.nameId,avatarId:state.avatarId,about:state.about};
+  this.s.run('INSERT INTO identity_state(user_id,presets) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET presets=excluded.presets',userId,JSON.stringify(presets));
+  return presets;
+ }
+ deletePreset(userId,id){
+  this.s.requireActive(userId);const presets=this.state(userId).presets.filter(p=>p.id!==id);
+  this.s.run('INSERT INTO identity_state(user_id,presets) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET presets=excluded.presets',userId,JSON.stringify(presets));
+  return presets;
+ }
+ tick(){for(const row of this.s.all('SELECT DISTINCT user_id FROM vip_loyalty'))this.awardAuto(row.user_id);}
  randomise(userId){
   const tier=this.activeTier(userId),rank=tierRank(tier);
   const result={};
