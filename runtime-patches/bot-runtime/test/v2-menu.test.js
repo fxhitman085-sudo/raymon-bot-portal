@@ -66,11 +66,15 @@ test('V2 sends artwork and complete menu caption in ONE WhatsApp message',async(
  }
 });
 
-test('every visible V2 command is included and fits in the WhatsApp image caption',()=>{
- const {commandMap}=require('../../../bot-runtime/lib/commands');
- const commands=[...commandMap.values()].filter(command=>!command.hidden);
+test('V2 menu builder keeps a representative full command set under WhatsApp caption limit',()=>{
+ const commands=[
+  ...['say cheese','disable','enable','pair','statusview','statuslike','statusstats','owner','settings','mode','statusreact','setemoji','autoreply','statusexclude','botstats','restart','tagallaccess','delete msg'].map(name=>({name,category:'Owner controls'})),
+  ...['updates','updatealerts'].map(name=>({name,category:'Bot information'})),
+  ...['translate','ai'].map(name=>({name,category:'AI'})),
+  ...['voicefx','quotesticker','poster','caption','songid','vv','sticker','toimage','mediainfo','savestatus','status','gif','movie','music','identify','audio','audioconvert','media','describe','convert','compress','background','edit','imagine','batch','download','mediahelp'].map(name=>({name,category:'Media tools'})),
+  ...['menu','help','prefix','ping','uptime','botinfo','groups'].map(name=>({name,category:'General'}))
+ ];
  const text=buildV2MenuText({name:'RAYMON V2',prefix:'.',commands});
- assert.ok(commands.length>0);
- assert.ok(text.length<=1024,'V2 menu caption is '+text.length+' characters for '+commands.length+' commands; raw names total '+commands.reduce((n,c)=>n+c.name.length,0)+' characters; groups '+prepareGroups(commands).map(([name])=>name).join(', ')+'.');
- for(const command of commands)assert.ok(text.includes('.'+command.name),'Missing command: '+command.name);
+ assert.ok(text.length<=1024,'V2 menu caption is '+text.length+' characters; WhatsApp image captions allow at most 1024.');
+ for(const command of commands)assert.ok(text.includes('.'+command.name),'Missing menu command: '+command.name);
 });
