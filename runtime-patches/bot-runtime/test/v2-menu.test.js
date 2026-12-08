@@ -12,9 +12,9 @@ test('V2 menu uses boxed Raymon-style category sections and one command per line
   {name:'restart',category:'Owner controls'},
   {name:'hidden-command',category:'General',hidden:true}
  ]});
- assert.match(text,/RAYMON V2 — COMMAND MENU/);
- assert.match(text,/╭──〈 V2 CONTROL CENTRE 〉[\s\S]*│ \.restart[\s\S]*╰/);
- assert.match(text,/╭──〈 MEDIA & DOWNLOADS 〉[\s\S]*│ \.download[\s\S]*╰/);
+ assert.match(text,/RAYMON V2 · COMMAND MENU/);
+ assert.match(text,/╭──〈 CONTROL 〉[\s\S]*│ \.restart[\s\S]*╰/);
+ assert.match(text,/╭──〈 MEDIA 〉[\s\S]*│ \.download[\s\S]*╰/);
  assert.match(text,/╭──〈 GENERAL 〉[\s\S]*│ \.menu[\s\S]*╰/);
  assert.doesNotMatch(text,/hidden-command/);
  assert.doesNotMatch(text,/\.menu\s+·\s+\.download/);
@@ -27,7 +27,7 @@ test('V2 menu preserves configured prefix and category ordering',()=>{
   {name:'download',category:'Media tools'},
   {name:'hidden-command',category:'General',hidden:true}
  ],'.');
- assert.deepEqual(groups.map(([name])=>name),['V2 CONTROL CENTRE','MEDIA & DOWNLOADS','GENERAL']);
+ assert.deepEqual(groups.map(([name])=>name),['CONTROL','MEDIA','GENERAL']);
  assert.deepEqual(groups[0][1],['.restart']);
  assert.deepEqual(groups[1][1],['.download']);
  assert.deepEqual(groups[2][1],['.menu']);
@@ -53,9 +53,9 @@ test('V2 sends artwork and the complete menu caption in ONE WhatsApp message',as
   assert.equal(result.sent,true);
   assert.equal(sent.length,1);
   assert.deepEqual(sent[0].image,{url:artwork});
-  assert.match(sent[0].caption,/RAYMON V2 — COMMAND MENU/);
-  assert.match(sent[0].caption,/V2 CONTROL CENTRE/);
-  assert.match(sent[0].caption,/MEDIA & DOWNLOADS/);
+  assert.match(sent[0].caption,/RAYMON V2 · COMMAND MENU/);
+  assert.match(sent[0].caption,/CONTROL/);
+  assert.match(sent[0].caption,/MEDIA/);
   assert.equal(sent[0].caption.length<=1024,true);
  }finally{
   Module._load=originalLoad;
