@@ -923,7 +923,7 @@ class Store {
   history(id){return this.all('SELECT delta,kind,reason,created FROM ledger WHERE user_id=? ORDER BY created DESC,rowid DESC LIMIT 50',id);}
   ownerData(search='',id,{phoneSearch=true}={}){
     const q='%'+search.toLowerCase().slice(0,100)+'%';
-    const users=this.all(`SELECT u.id,u.email,u.name,u.coins,u.banned,p.closed_at,
+    const users=this.all(`SELECT u.id,u.email,u.name,u.coins,u.banned,p.closed_at,p.username,
       NOT EXISTS(SELECT 1 FROM hidden_admin_numbers WHERE user_id=u.id) AS showAdminNumber,
       EXISTS(SELECT 1 FROM owner WHERE user_id=u.id) AS founder,
       EXISTS(SELECT 1 FROM v3_admins WHERE user_id=u.id) AS staff FROM users u LEFT JOIN portal_profiles p ON p.user_id=u.id
