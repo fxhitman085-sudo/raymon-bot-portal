@@ -11,7 +11,8 @@ const CATEGORY_NAMES={
  'media tools':'MEDIA & DL','media':'MEDIA & DL',
  'ai':'AI INTEL','ai tools':'AI INTEL'
 };
-const CATEGORY_ORDER=['V2 CONTROL CENTRE','BOT STATUS & INFO','AI INTELLIGENCE','MEDIA & DOWNLOADS','GENERAL','ACCOUNT CONTROLS','AWAY REPLIES','GAMES & FUN','GROUP MODERATION','GROUP UTILITIES'];
+const CATEGORY_ORDER=['V2 CONTROL','BOT STATUS & INFO','AI INTEL','MEDIA & DL','GENERAL','ACCOUNT CONTROLS','AWAY REPLIES','GAMES & FUN','GROUP MODERATION','GROUP UTILITIES'];
+const nl=String.fromCharCode(10);
 function displayCategory(value){const key=String(value||'GENERAL').trim().toLowerCase();return CATEGORY_NAMES[key]||key.toUpperCase().slice(0,16);}
 function prepareGroups(commands,prefix='.'){
  const groups=new Map();
@@ -19,7 +20,7 @@ function prepareGroups(commands,prefix='.'){
   if(!command||command.hidden||!command.name)continue;
   const category=displayCategory(command.category);
   if(!groups.has(category))groups.set(category,[]);
-  groups.get(category).push(prefix+String(command.name).replace(/^\\.+/,''));
+  groups.get(category).push(prefix+String(command.name));
  }
  return [...groups.entries()].sort((a,b)=>{
   const ai=CATEGORY_ORDER.indexOf(a[0]),bi=CATEGORY_ORDER.indexOf(b[0]);
@@ -30,9 +31,8 @@ function buildV2MenuText({name='RAYMON V2',prefix='.',commands=[]}={}){
  const groups=prepareGroups(commands,prefix);
  const sections=groups.map(([category,items])=>[
   '╭ '+category,
-  ...items,
-  '╰'
- ].join('\\n'));
- return [name,...sections].join('\\n');
+  ...items
+ ].join(nl));
+ return [name,...sections,'╰'].join(nl);
 }
 module.exports={prepareGroups,buildV2MenuText};
