@@ -31,7 +31,7 @@ async function deliverV2Menu(ctx,{galleryStore=galleryByDb,helpTextFn,assetPath=
     commands,
     '',
     '╰──── Powered by Raymon Studio ────╯'
-  ].join('\\n');
+  ].join('\n');
   for(let i=0;i<menuText.length;i+=3500){
     const body={text:menuText.slice(i,i+3500)};
     await sock.sendMessage(jid,body,i===0?opts:{});
