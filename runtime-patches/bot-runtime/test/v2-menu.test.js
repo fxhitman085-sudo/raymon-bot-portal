@@ -68,6 +68,6 @@ test('every visible V2 command is included and fits in the WhatsApp image captio
  const commands=[...commandMap.values()].filter(command=>!command.hidden);
  const text=buildV2MenuText({name:'RAYMON V2',prefix:'.',commands});
  assert.ok(commands.length>0);
- assert.ok(text.length<=1024,'V2 menu caption is '+text.length+' characters; WhatsApp image captions allow at most 1024.');
+ assert.ok(text.length<=1024,'V2 menu caption is '+text.length+' characters for '+commands.length+' commands; raw names total '+commands.reduce((n,c)=>n+c.name.length,0)+' characters.');
  for(const command of commands)assert.ok(text.includes('.'+command.name),'Missing V2 menu command: '+command.name);
 });
