@@ -52,6 +52,10 @@ class IdentityStudio{
         selection_json TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS identity_appearances_user ON identity_appearances(user_id,created);
+      CREATE TABLE IF NOT EXISTS identity_vip_loyalty(
+        user_id TEXT NOT NULL REFERENCES users(id), tier TEXT NOT NULL,
+        started INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id,tier)
+      );
       CREATE TABLE IF NOT EXISTS identity_badges(
         id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), badge_key TEXT NOT NULL,
         source TEXT NOT NULL CHECK(source IN ('automatic','manual')), awarded_by TEXT,
@@ -152,8 +156,31 @@ class IdentityStudio{
     for(const key of keys)this.s.run('INSERT INTO identity_showcase(user_id,badge_key) VALUES(?,?)',userId,key);
     return {ok:true};
   }
+  beginVipStint(userId,tier,now=this.s.clock()){
+    const row=this.s.get('SELECT started FROM identity_vip_loyalty WHERE user_id=? AND tier=?',userId,tier);
+    if(!row||!row.started)this.s.run('INSERT INTO identity_vip_loyalty(user_id,tier,started) VALUES(?,?,?) ON CONFLICT(user_id,tier) DO UPDATE SET started=excluded.started',userId,tier,now);
+    this.syncVipAchievements(userId);
+  }
+  syncVipAchievements(userId){
+    const now=this.s.clock(),m=this.s.get('SELECT tier,expiry FROM vip_memberships WHERE user_id=?',userId);
+    const active=m&&m.expiry>now?m:null;
+    for(const tier of tiers){
+      let row=this.s.get('SELECT started FROM identity_vip_loyalty WHERE user_id=? AND tier=?',userId,tier);
+      if(!active||active.tier!==tier){
+        if(row?.started)this.s.run('UPDATE identity_vip_loyalty SET started=0 WHERE user_id=? AND tier=?',userId,tier);
+        continue;
+      }
+      if(!row||!row.started){this.s.run('INSERT INTO identity_vip_loyalty(user_id,tier,started) VALUES(?,?,?) ON CONFLICT(user_id,tier) DO UPDATE SET started=excluded.started',userId,tier,now);row={started:now};}
+      const months=Math.floor((now-row.started)/(30.4375*86400000));
+      for(const threshold of thresholds){
+        const key='vip_'+tier+'_'+threshold.months+'m';
+        if(months>=threshold.months&&!this.s.get('SELECT id FROM identity_badges WHERE user_id=? AND badge_key=?',userId,key))
+          this.s.run('INSERT INTO identity_badges(id,user_id,badge_key,source,awarded_at) VALUES(?,?,?,?,?)',randomUUID(),userId,key,'automatic',now);
+      }
+    }
+  }
   founderAward(actor,userId,badgeKey,action){
-    this.s.v3.permit(actor,'users.manage');
+    this.s.v3.permit(actor,'founder');
     const allowed=[...coinMilestones.map(x=>x.key),...tiers.flatMap(t=>thresholds.map(x=>'vip_'+t+'_'+x.months+'m'))];
     if(!allowed.includes(badgeKey)||!['award','revoke'].includes(action))this.fail(400,'Choose a supported RAYMON achievement action.');
     const now=this.s.clock();
@@ -167,7 +194,7 @@ class IdentityStudio{
     return {ok:true,badges:this.badges(userId)};
   }
   founderSettings(actor,{viewsEnabled,tierLimits,designAccess}){
-    this.s.v3.permit(actor,'vip.plans');
+    this.s.v3.permit(actor,'founder');
     if(viewsEnabled!==undefined&&typeof viewsEnabled!=='boolean')this.fail(400,'Invalid profile view setting.');
     if(tierLimits!==undefined){
       for(const t of tiers)if(!Number.isSafeInteger(tierLimits[t])||tierLimits[t]<0||tierLimits[t]>50)this.fail(400,'Saved appearance limits must be between 0 and 50.');
