@@ -21,7 +21,7 @@ function buildV2MenuText({name='RAYMON V2',prefix='.',commands=[]}={}){
   '╭──〈 '+category+' 〉',
   ...items.map(item=>'│ '+item),
   '╰'+'─'.repeat(Math.min(24,Math.max(10,category.length+4)))
- ].join('\\n'));
- return [name+' — COMMAND MENU','Use '+prefix+'help <command> for details.','',...sections,'','Powered by Raymon Studio'].join('\\n');
+ ].join('\n'));
+ return [name+' — COMMAND MENU','Use '+prefix+'help <command> for details.','',...sections,'','Powered by Raymon Studio'].join('\n');
 }
 module.exports={prepareGroups,buildV2MenuText};
