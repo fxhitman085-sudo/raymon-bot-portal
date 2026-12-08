@@ -14,6 +14,8 @@ const tierRank=t=>tiers.indexOf(t)+1;
 class Identity {
  constructor(store,ErrorType){
   this.s=store;this.Error=ErrorType;
+  const avatarColumns=store.all('PRAGMA table_info(portal_avatars)').map(column=>column.name);
+  if(!avatarColumns.includes('mime'))store.db.exec("ALTER TABLE portal_avatars ADD COLUMN mime TEXT NOT NULL DEFAULT 'image/jpeg'");
   store.db.exec(\`
    CREATE TABLE IF NOT EXISTS identity_designs(id TEXT PRIMARY KEY,category TEXT NOT NULL,label TEXT NOT NULL,style_key TEXT NOT NULL,required_tier TEXT NOT NULL DEFAULT 'silver',active INTEGER NOT NULL DEFAULT 1,sort_order INTEGER NOT NULL);
    CREATE TABLE IF NOT EXISTS identity_settings(singleton INTEGER PRIMARY KEY CHECK(singleton=1),views_enabled INTEGER NOT NULL DEFAULT 1,silver_slots INTEGER NOT NULL DEFAULT 3,gold_slots INTEGER NOT NULL DEFAULT 5,diamond_slots INTEGER NOT NULL DEFAULT 10);
