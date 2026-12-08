@@ -165,6 +165,16 @@ class PortalV3 {
       }
       store.run("INSERT INTO v3_migrations VALUES ('verified-referrals')");
     });
+    // Count every successfully paid referral immediately, even when no bot deployment exists.
+    // The invitee ID supplies a stable one-account fingerprint; existing verified-phone entries
+    // remain untouched and the invitee primary key prevents double counting.
+    store.tx(()=>{
+      if(store.get("SELECT 1 FROM v3_migrations WHERE name='paid-referral-leaderboard-v1'"))return;
+      const rows=store.all(`SELECT invitee,paid_at FROM portal_referral_rewards
+        WHERE paid_at IS NOT NULL ORDER BY paid_at,invitee`);
+      for(const row of rows)this.qualifyRewarded(row.invitee,row.paid_at);
+      store.run("INSERT INTO v3_migrations VALUES ('paid-referral-leaderboard-v1')");
+    });
   }
   fail(status,message){throw new this.Error(status,message);}
   audit(actor,action,target,summary){
@@ -625,6 +635,18 @@ class PortalV3 {
     const fingerprint=digest('referral-phone:'+phone);
     this.s.run('INSERT OR IGNORE INTO v3_referral_phones VALUES (?,?)',fingerprint,id);
     return fingerprint;
+  }
+  qualifyRewarded(invitee,qualifiedAt){
+    const reward=this.s.get('SELECT inviter,paid_at FROM portal_referral_rewards WHERE invitee=? AND paid_at IS NOT NULL',invitee);
+    if(!reward||!reward.paid_at)return;
+    const profile=this.s.get('SELECT referred_by FROM portal_profiles WHERE user_id=?',invitee);
+    if(!profile?.referred_by||profile.referred_by!==reward.inviter||profile.referred_by===invitee)return;
+    const fingerprint=digest('referral-reward:'+invitee);
+    this.s.run('INSERT OR IGNORE INTO v3_referral_phones VALUES (?,?)',fingerprint,invitee);
+    const first=this.s.get('SELECT first_user FROM v3_referral_phones WHERE fingerprint=?',fingerprint);
+    if(first?.first_user!==invitee)return;
+    this.s.run('INSERT OR IGNORE INTO v3_referrals(invitee,inviter,phone_hash,qualified) VALUES (?,?,?,?)',
+      invitee,reward.inviter,fingerprint,qualifiedAt||reward.paid_at);
   }
   leaderboard(start,end,limit=50){
     return this.s.all(`SELECT r.inviter AS id,COALESCE(p.username,u.name) AS name,COUNT(*) AS referrals,MAX(r.qualified) AS reached
