@@ -13,8 +13,8 @@ test('V2 menu follows Raymon category names and lists each command on its own li
   {name:'hidden-command',category:'General',hidden:true}
  ]});
  assert.ok(text.startsWith('RAYMON V2'));
- assert.ok(text.includes('╭ V2 CONTROL CENTRE'));
- assert.ok(text.includes('╭ MEDIA & DOWNLOADS'));
+ assert.ok(text.includes('╭ V2 CONTROL'));
+ assert.ok(text.includes('╭ MEDIA & DL'));
  assert.ok(text.includes('╭ GENERAL'));
  assert.ok(text.includes('.restart'));
  assert.ok(text.includes('.download'));
@@ -30,7 +30,7 @@ test('V2 menu preserves prefix and category order',()=>{
   {name:'download',category:'Media tools'},
   {name:'hidden-command',category:'General',hidden:true}
  ],'.');
- assert.deepEqual(groups.map(([name])=>name),['V2 CONTROL CENTRE','MEDIA & DOWNLOADS','GENERAL']);
+ assert.deepEqual(groups.map(([name])=>name),['V2 CONTROL','MEDIA & DL','GENERAL']);
  assert.deepEqual(groups[0][1],['.restart']);
  assert.deepEqual(groups[1][1],['.download']);
  assert.deepEqual(groups[2][1],['.menu']);
@@ -57,8 +57,8 @@ test('V2 sends artwork and complete menu caption in ONE WhatsApp message',async(
   assert.equal(sent.length,1);
   assert.deepEqual(sent[0].image,{url:artwork});
   assert.ok(sent[0].caption.startsWith('RAYMON V2'));
-  assert.ok(sent[0].caption.includes('V2 CONTROL CENTRE'));
-  assert.ok(sent[0].caption.includes('MEDIA & DOWNLOADS'));
+  assert.ok(sent[0].caption.includes('V2 CONTROL'));
+  assert.ok(sent[0].caption.includes('MEDIA & DL'));
   assert.ok(sent[0].caption.length<=1024);
  }finally{
   Module._load=originalLoad;
