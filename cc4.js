@@ -317,8 +317,8 @@ async function cc4LoadMaintenance(){
       toggleText.textContent=toggle.checked?'Maintenance ON':'Available';
       logoHint.textContent=bots[key]?.logoData?'A listing logo is currently uploaded.':'No custom listing logo uploaded.';
       removeLogo.checked=false;logoInput.value='';
+      draw(await request('/api/me'));
       note(title+' listing and availability settings saved.');
-      window.renderBotCatalogue?.(current?.catalogue||[]);
     }));
     card.append(head,nameLabel,descriptionLabel,logoLabel,logoHint,removeLabel,noticeLabel,save);
     pane.append(card);
