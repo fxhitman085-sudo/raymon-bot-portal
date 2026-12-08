@@ -227,7 +227,8 @@ class IdentityStudio{
     if(!allowed.includes(badgeKey)||!['award','revoke'].includes(action))this.fail(400,'Choose a supported RAYMON achievement action.');
     const now=this.s.clock();
     if(action==='award'){
-      this.s.run('INSERT INTO identity_badges(id,user_id,badge_key,source,awarded_by,awarded_at) VALUES(?,?,?,?,?,?)',randomUUID(),userId,badgeKey,'manual',actor,now);
+      if(!this.s.get('SELECT id FROM identity_badges WHERE user_id=? AND badge_key=? AND revoked_at IS NULL',userId,badgeKey))
+        this.s.run('INSERT INTO identity_badges(id,user_id,badge_key,source,awarded_by,awarded_at) VALUES(?,?,?,?,?,?)',randomUUID(),userId,badgeKey,'manual',actor,now);
     }else{
       this.s.run('UPDATE identity_badges SET revoked_at=?,revoked_by=? WHERE user_id=? AND badge_key=? AND revoked_at IS NULL',now,actor,userId,badgeKey);
     }
