@@ -367,7 +367,7 @@ class Store {
     const ref=referral&&this.get('SELECT user_id FROM portal_profiles WHERE referral_code=? AND closed_at IS NULL',referral);
     this.run('INSERT INTO portal_profiles (user_id,referral_code,referred_by) VALUES (?,?,?)',
       id,hash('raymon-referral:'+id).slice(0,16),ref?.user_id||null);
-    if(username)this.updateUsername(id,username);
+    this.updateUsername(id,username||('member_'+id.replace(/-/g,'').slice(0,10)));
   }
   rewardConfig(){
     return this.get(`SELECT daily_enabled AS dailyEnabled,daily_amount AS dailyAmount,
