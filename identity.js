@@ -55,7 +55,7 @@ class Identity {
   this.s.requireActive(userId);
   if(!data||typeof data!=='object')this.fail(400,'Invalid Identity Studio settings.');
   const prior=this.state(userId),tier=this.activeTier(userId),rank=tierRank(tier);
-  const selected={effectId:data.effectId??prior.effectId,themeId:data.themeId??prior.themeId,nameId:data.nameId??prior.nameId,avatarId:data.avatarId??prior.avatarId};
+  const selected={effectId:data.effectId===undefined?prior.effectId:data.effectId,themeId:data.themeId===undefined?prior.themeId:data.themeId,nameId:data.nameId===undefined?prior.nameId:data.nameId,avatarId:data.avatarId===undefined?prior.avatarId:data.avatarId};
   const cols=['effect','theme','name','avatar'];
   for(const [key,category] of [['effectId','effect'],['themeId','theme'],['nameId','name'],['avatarId','avatar']]){
    const id=selected[key];if(id===null)continue;
@@ -110,7 +110,7 @@ class Identity {
   return this.save(userId,result);
  }
  vipStarted(userId,tier,now,expiry){
-  this.s.run('UPDATE vip_loyalty SET ended=? WHERE user_id=? AND ended IS NULL AND tier<>?',now,userId,tier);
+  this.s.run('UPDATE vip_loyalty SET ended=? WHERE user_id=? AND ended>? AND tier<>?',now,userId,now,tier);
   const prior=this.s.get('SELECT started,ended FROM vip_loyalty WHERE user_id=? AND tier=?',userId,tier);
   const started=prior&&prior.ended!==null&&prior.ended>now?prior.started:now;
   this.s.run(`INSERT INTO vip_loyalty(user_id,tier,started,ended) VALUES(?,?,?,?)
@@ -170,6 +170,7 @@ class Identity {
    WHERE p.username=? COLLATE NOCASE AND p.closed_at IS NULL AND u.banned=0\`,username);
   if(!user)this.fail(404,'This profile is unavailable.');
   const cfg=this.settings(),state=this.state(user.id),vip=this.s.vip.membership(user.id),achievements=this.achievements(user.id);
+  const vipPeriod=vip&&this.s.get('SELECT started FROM vip_loyalty WHERE user_id=? AND tier=?',user.id,vip.tier);
   let views=this.s.get('SELECT views FROM identity_views WHERE user_id=?',user.id)?.views||0;
   if(cfg.views_enabled&&viewerId!==user.id){
    this.s.run('INSERT INTO identity_views(user_id,views) VALUES(?,1) ON CONFLICT(user_id) DO UPDATE SET views=views+1',user.id);
@@ -181,7 +182,7 @@ class Identity {
   const designs=designIds.length?this.s.all('SELECT id,category,label,style_key AS styleKey,required_tier AS requiredTier FROM identity_designs WHERE id IN ('+designIds.map(()=>'?').join(',')+')',...designIds).filter(d=>tierRank(vip?.tier)>=tierRank(d.requiredTier)) :[];
   const avatar=this.s.avatar(user.id);
   return {name:user.name,username:user.username,created:user.created,avatarVersion:avatar?.version||null,
-   vip:vip?.tier||null,vipStarted:vip?.started||null,about:state.about,designs,badges:badgeRows,views:cfg.views_enabled?views:null,
+   vip:vip?.tier||null,vipStarted:vipPeriod?.started||vip?.started||null,about:state.about,designs,badges:badgeRows,views:cfg.views_enabled?views:null,
    banner:!!this.s.get('SELECT banner_data FROM identity_state WHERE user_id=? AND banner_data IS NOT NULL',user.id)};
  }
  admin(actor,action,data){
