@@ -28,8 +28,9 @@ function prepareGroups(commands,prefix='.'){
 function buildV2MenuText({name='RAYMON V2',prefix='.',commands=[]}={}){
  const groups=prepareGroups(commands,prefix);
  const sections=groups.map(([category,items])=>[
-  category,
-  ...items
+  '╭'+category,
+  ...items,
+  '╰'
  ].join('\\n'));
  return [name,...sections].join('\\n');
 }
