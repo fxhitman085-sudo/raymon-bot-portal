@@ -408,7 +408,8 @@ function beginDeployment(botType='raymon'){
   navigateTo('manage-title');
 }
 window.beginCatalogueDeployment=beginDeployment;
-for(const id of ['add-bot','view-deploy','dashboard-deploy','first-deploy'])$(id).addEventListener('click',showBots);
+for(const id of ['view-deploy','dashboard-deploy','first-deploy','add-bot'])$(id).addEventListener('click',openCatalogue);
+$('back-from-catalogue').addEventListener('click',showBots);
 function normalizedPhone(){
   const phone=$('phone').value.trim().replace(/[ ()-]/g,'');
   const prefix=$('country-code').value.trim();
@@ -690,7 +691,8 @@ function renderNavigation(){
   }
   $('view-deploy').hidden=!!current?.user?.banned;
   $('bot-view').hidden=!['bots','deploy'].includes(workspaceView);
-  $('deployments-view').hidden=manageOpen||workspaceView==='deploy';
+  $('deployments-view').hidden=manageOpen||workspaceView==='deploy'||workspaceView==='catalogue';
+  $('catalogue-view').hidden=workspaceView!=='catalogue';
   $('manage-view').hidden=!manageOpen&&workspaceView!=='deploy';
 }
 function navigateTo(id){
@@ -718,6 +720,19 @@ function showBots(){
   selectedBotType=null;
   resetSetup();
   switchView('bots');
+}
+function openCatalogue(){
+  if(!current?.user||current.user.banned)return;
+  manageOpen=false;
+  addingBot=false;
+  selectedBotId=null;
+  selectedBotType=null;
+  resetSetup();
+  workspaceView='catalogue';
+  closeDrawer();
+  renderNavigation();
+  renderBotCatalogue(current);
+  navigateTo('catalogue-heading');
 }
 function openAuth(register){
   authOpen=true;
