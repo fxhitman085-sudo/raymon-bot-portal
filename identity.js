@@ -67,7 +67,7 @@ class Identity {
   this.s.requireActive(userId);name=String(name||'').trim();
   if(!name||name.length>32)this.fail(400,'Enter a preset name up to 32 characters.');
   const state=this.state(userId),presets=state.presets,limits=this.settings(),tier=this.activeTier(userId);
-  const max=limits[(tier||'silver')+'_slots']||0;
+  const max=tier?(limits[tier+'_slots']||0):0;
   if(presets.length>=max)this.fail(409,'You have reached your saved appearance limit.');
   presets.push({id:randomUUID(),name,appearance:{effectId:state.effectId,themeId:state.themeId,nameId:state.nameId,avatarId:state.avatarId,about:state.about},created:this.s.clock()});
   this.s.run('INSERT INTO identity_state(user_id,presets) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET presets=excluded.presets',userId,JSON.stringify(presets));
@@ -87,9 +87,17 @@ class Identity {
   }
   return this.save(userId,result);
  }
+ vipStarted(userId,tier,now,expiry){
+  this.s.run('UPDATE vip_loyalty SET ended=? WHERE user_id=? AND ended IS NULL AND tier<>?',now,userId,tier);
+  const prior=this.s.get('SELECT started,ended FROM vip_loyalty WHERE user_id=? AND tier=?',userId,tier);
+  const started=prior&&prior.ended!==null&&prior.ended>now?prior.started:now;
+  this.s.run(`INSERT INTO vip_loyalty(user_id,tier,started,ended) VALUES(?,?,?,?)
+   ON CONFLICT(user_id,tier) DO UPDATE SET started=excluded.started,ended=excluded.ended`,userId,tier,started,expiry);
+ }
+ vipRenewed(userId,tier,expiry){this.s.run('UPDATE vip_loyalty SET ended=? WHERE user_id=? AND tier=?',expiry,userId,tier);}
  awardAuto(userId){
-  const now=this.s.clock(),loyalty=this.s.all('SELECT tier,started FROM vip_loyalty WHERE user_id=? AND ended IS NULL',userId);
-  for(const row of loyalty)for(const [key,ms,label] of milestones)if(now-row.started>=ms)
+  const now=this.s.clock(),loyalty=this.s.all('SELECT tier,started,ended FROM vip_loyalty WHERE user_id=?',userId);
+  for(const row of loyalty)for(const [key,ms] of milestones)if(Math.min(now,row.ended??now)-row.started>=ms)
    this.award(userId,'vip_'+row.tier+'_'+key,'automatic','',false);
   const earned=this.s.get("SELECT COALESCE(SUM(CASE WHEN delta>0 AND kind NOT IN ('transfer_in','refund','reversal','refund_reversal') THEN delta ELSE 0 END),0) AS total FROM ledger WHERE user_id=?",userId).total;
   for(const [threshold,id] of coinMilestones)if(earned>=threshold)this.award(userId,id,'automatic','',false);
