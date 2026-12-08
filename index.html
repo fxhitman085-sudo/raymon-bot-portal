@@ -464,6 +464,36 @@
           <div id="appoint-area" hidden><button id="appoint-from-user" class="button subtle" type="button">Set administrator level</button></div>
           <div class="panels audit"><div id="staff-coin-history"><h3>Coin history</h3><ul class="history" id="selected-history"></ul></div><div id="founder-account-audit"><h3>Account actions</h3><ul class="history" id="selected-audit"></ul></div></div>
         </div>
+        <details id="founder-identity-panel" class="panel admin-announcements" hidden>
+          <summary>RAYMON Identity Studio · Founder Controls</summary>
+          <form id="identity-founder-settings">
+            <label class="reward-toggle"><input id="identity-views-enabled" type="checkbox"> Enable public profile view counters</label>
+            <div class="v3-fields">
+              <div><label for="identity-limit-silver">Silver saved appearances</label><input id="identity-limit-silver" type="number" min="0" max="50" required></div>
+              <div><label for="identity-limit-gold">Gold saved appearances</label><input id="identity-limit-gold" type="number" min="0" max="50" required></div>
+              <div><label for="identity-limit-diamond">Diamond saved appearances</label><input id="identity-limit-diamond" type="number" min="0" max="50" required></div>
+            </div>
+            <button class="button primary" type="submit">Save Identity Settings</button>
+          </form>
+          <h3>Configure an individual design</h3>
+          <form id="identity-design-access">
+            <label for="identity-design-category">Category</label><select id="identity-design-category"><option value="effects">Profile Effects</option><option value="themes">Profile Themes</option><option value="names">Name Templates</option><option value="avatars">Avatar Themes</option></select>
+            <label for="identity-design-id">Design</label><select id="identity-design-id"></select>
+            <label class="reward-toggle"><input id="identity-access-silver" type="checkbox"> Silver</label>
+            <label class="reward-toggle"><input id="identity-access-gold" type="checkbox"> Gold</label>
+            <label class="reward-toggle"><input id="identity-access-diamond" type="checkbox"> Diamond</label>
+            <label class="reward-toggle"><input id="identity-design-enabled" type="checkbox" checked> Available in catalogue</label>
+            <button class="button subtle" type="submit">Save Design Access</button>
+          </form>
+          <h3>Manually award or revoke an achievement</h3>
+          <form id="identity-founder-award">
+            <label for="identity-award-user">Member account ID</label><input id="identity-award-user" required>
+            <label for="identity-award-badge">Achievement</label><select id="identity-award-badge"></select>
+            <label for="identity-award-action">Action</label><select id="identity-award-action"><option value="award">Award</option><option value="revoke">Revoke</option></select>
+            <button class="button primary" type="submit">Apply Achievement Action</button>
+          </form>
+          <p id="identity-founder-status" class="small muted" aria-live="polite"></p>
+        </details>
         <div id="v3-admin-tools" class="v3-stack">
           <details id="staff-vip-panel" class="panel" hidden><summary>👑 VIP Membership Management</summary><div id="staff-vip"></div></details>
           <details id="staff-diagnostic-panel" class="panel" hidden><summary>🛠️ Pairing Diagnostics Center</summary><div id="staff-diagnostic"></div></details>
