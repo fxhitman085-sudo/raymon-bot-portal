@@ -30,6 +30,13 @@ async function loadPublic(username){
   const data=await api('/api/public-profile?'+new URLSearchParams({username}));
   byId('identity-loading').classList.add('identity-hidden');
   const host=byId('public-profile');host.classList.remove('identity-hidden');
+  const designByCategory=Object.fromEntries(data.designs.map(d=>[d.category,d]));
+  const theme=designByCategory.theme?.styleKey||'standard';
+  const hue=[...theme].reduce((n,ch)=>n+ch.charCodeAt(0),0)%360;
+  host.style.setProperty('--profile-hue',String(hue));
+  host.dataset.effect=designByCategory.effect?.styleKey||'';
+  host.dataset.name=designByCategory.name?.styleKey||'';
+  host.dataset.avatar=designByCategory.avatar?.styleKey||'';
   byId('public-name').textContent=data.name;
   byId('public-username').textContent='@'+data.username;
   byId('public-about').textContent=data.about||'';
