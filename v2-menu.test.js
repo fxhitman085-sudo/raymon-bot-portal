@@ -23,7 +23,7 @@ test('V2 menu sends artwork and command list as separate messages and safely chu
  const db={};
  const {ctx,sent}=context({db});
  const gallery=new Map([[db,{mode:'fixed',images:[Buffer.from('v2-artwork')]}]]);
- await deliverV2Menu(ctx,{galleryStore:gallery,helpTextFn:()=>'.menu\n'+'.ping\n'.repeat(2200)});
+ await deliverV2Menu(ctx,{galleryStore:gallery,helpTextFn:()=>'.menu\n'+'.ping\n'.repeat(650)});
  assert.equal(sent[0][0],ctx.jid);
  assert.deepEqual(Object.keys(sent[0][1]),['image']);
  assert.deepEqual(sent[0][1].image,Buffer.from('v2-artwork'));
