@@ -201,6 +201,66 @@ function drawSettings(data,bot){
     !bot.settings.synced?'Waiting for the bot to share its current settings.':'';
   if($('settings-status').textContent!==message)$('settings-status').textContent=message;
 }
+function renderBotCatalogue(data){
+  const host=$('bot-catalogue-grid');
+  const search=$('catalogue-search');
+  const count=$('catalogue-count');
+  if(!host)return;
+  const availability=data?.botAvailability||{};
+  const source=Array.isArray(data?.catalogue)&&data.catalogue.length?data.catalogue:
+    ['raymon','raymon_v2'].map(type=>{
+      const item=availability[type]||{};
+      const name=item.displayName||(type==='raymon_v2'?'RAYMON V2':'RAYMON BOT');
+      return {type,name,description:item.description||(type==='raymon_v2'?
+        'The next-generation Raymon experience with advanced AI and media tools.':
+        'The original WhatsApp automation bot, packed with everyday commands and tools.'),
+        logoData:item.logoData||'',maintenance:!!item.enabled,maintenanceMessage:item.message||'',
+        activeDeployments:0,deploymentCost:Number(data?.price)||10,dailyCost:Number(data?.price)||10};
+    });
+  const query=(search?.value||'').trim().toLowerCase();
+  const items=source.filter(bot=>[bot.name,bot.description,bot.type].some(value=>String(value||'').toLowerCase().includes(query)));
+  if(count)count.textContent=items.length+' '+(items.length===1?'bot':'bots');
+  host.replaceChildren();
+  if(!items.length){
+    const empty=document.createElement('div');empty.className='catalogue-empty';
+    const heading=document.createElement('strong');heading.textContent='No bots found';
+    const message=document.createElement('p');message.textContent='Try another search term.';
+    empty.append(heading,message);host.append(empty);return;
+  }
+  for(const bot of items){
+    const card=document.createElement('button');card.type='button';card.className='bot-catalogue-card';
+    card.disabled=!!bot.maintenance;
+    const top=document.createElement('div');top.className='catalogue-card-top';
+    const artwork=document.createElement('span');artwork.className='catalogue-artwork';
+    if(bot.logoData){
+      const image=document.createElement('img');image.src=bot.logoData;image.alt='';image.loading='lazy';artwork.append(image);
+    }else{
+      const fallback=document.createElement('span');fallback.className='catalogue-artwork-fallback';
+      fallback.textContent=bot.type==='raymon_v2'?'V2':'R';artwork.append(fallback);
+    }
+    const status=document.createElement('span');status.className='catalogue-status '+(bot.maintenance?'is-maintenance':'is-available');
+    status.textContent=bot.maintenance?'Under Maintenance':'Available';top.append(artwork,status);
+    const name=document.createElement('h3');name.className='catalogue-card-name';name.textContent=bot.name;
+    const description=document.createElement('p');description.className='catalogue-card-description';description.textContent=bot.description||'WhatsApp bot deployment.';
+    const metrics=document.createElement('div');metrics.className='catalogue-card-metrics';
+    for(const [label,value] of [
+      ['Active deployments',Number(bot.activeDeployments||0).toLocaleString()],
+      ['Deploy charge',Number(bot.deploymentCost||0).toLocaleString()+' coins'],
+      ['Daily charge',Number(bot.dailyCost||0).toLocaleString()+' coins / 24h']
+    ]){
+      const metric=document.createElement('div');metric.className='catalogue-metric';
+      const caption=document.createElement('span');caption.textContent=label;
+      const strong=document.createElement('strong');strong.textContent=value;metric.append(caption,strong);metrics.append(metric);
+    }
+    const actionLabel=document.createElement('span');actionLabel.className='catalogue-card-action';
+    actionLabel.textContent=bot.maintenance?'Temporarily unavailable':'Deploy bot';
+    card.append(top,name,description,metrics,actionLabel);
+    if(!bot.maintenance)card.addEventListener('click',()=>beginDeployment(bot.type));
+    host.append(card);
+  }
+}
+if($('catalogue-search'))$('catalogue-search').addEventListener('input',()=>renderBotCatalogue(current||{}));
+
 function draw(data){
   current=data;
   window.recDashboard?.(data);
@@ -239,7 +299,7 @@ function draw(data){
   $('add-bot').hidden=user.banned;
   const availability=data.botAvailability||{};
   latestBotAvailability=availability;
-  window.renderBotCatalogue?.(data.catalogue||[]);
+  renderBotCatalogue(data);
   for(const [key,label] of [['raymon','RAYMON BOT'],['raymon_v2','RAYMON V2']]){
     const option=$('bot-type').querySelector('option[value="'+key+'"]');
     if(!option)continue;
