@@ -31,6 +31,7 @@
     let data;
     try{data=await api('/api/identity/catalogue');}catch(e){status.textContent=e.message;return;}
     const profileData=await api('/api/identity/profile');bio.value=profileData.profile.bio||'';
+    const me=await api('/api/me');if(me.user?.username){const share=el('a','View / share my public profile','button subtle');share.href='/u/'+encodeURIComponent(me.user.username);share.target='_blank';share.rel='noopener';panel.append(share);}
     status.textContent='Choose a design in each category. Your selections combine into one profile appearance.';
     for(const [category,label] of categories){
       const wrap=el('section',undefined,'identity-category'),head=el('h3',label),select=el('select');
@@ -171,6 +172,7 @@
     if(location.pathname.startsWith('/u/'))initPublicProfile();
     else initEditor();
     $('view-owner')?.addEventListener('click',()=>setTimeout(initFounder,0));
+    $('member-search-form')?.addEventListener('submit',async event=>{event.preventDefault();const results=$('member-search-results');results.replaceChildren();try{const data=await api('/api/public-members?q='+encodeURIComponent($('member-search-input').value));if(!data.members.length){results.append(el('p','No matching members found.','muted'));return;}for(const m of data.members){const a=el('a',m.displayName+' · @'+m.username+(m.vip?' · '+m.vip.toUpperCase()+' VIP':''),'event');a.href='/u/'+encodeURIComponent(m.username);a.target='_blank';a.rel='noopener';results.append(a);}}catch(e){results.append(el('p',e.message,'muted'));}});
     $('identity-moderation-form')?.addEventListener('submit',async event=>{event.preventDefault();const id=$('identity-moderation-user').value,field=$('identity-moderation-field').value;if(!id)return; if(!confirm('Remove this member’s '+field+'?'))return;try{await api('/api/admin/profile-moderation',{userId:id,field});alert('Profile content removed.');}catch(e){alert(e.message);}});
   });
 })();
