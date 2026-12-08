@@ -2,6 +2,8 @@ const {Community}=require('./community');
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const settings=require('./bot-settings');
+const galleryByDb=new WeakMap();
+function randomInt(max){return Math.floor(Math.random()*max);}
 const PAIR_CODE_WAIT=75_000;
 function safePairDiagnostic(error){
   const statusCode=Number(error?.statusCode||error?.output?.statusCode);
@@ -457,6 +459,8 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
   if(currentMenu?.execute&&!currentMenu.__portalV5Gallery){
     commandMap.set('menu',{...currentMenu,__portalV5Gallery:true,async execute(ctx,args){
       const gallery=ctx.db&&galleryByDb.get(ctx.db);
+      // V2 owns its native artwork and compact caption menu; keep legacy custom-gallery delivery for Raymon only.
+      if(ctx.config?.name==='RAYMON V2')return currentMenu.execute(ctx,args);
       if(!gallery?.images?.length||!ctx.sock?.sendMessage)return currentMenu.execute(ctx,args);
       const jid=(typeof ctx.chat==='string'&&ctx.chat)||(ctx.msg||ctx.message)?.key?.remoteJid;
       if(typeof jid!=='string'||!jid)return currentMenu.execute(ctx,args);
