@@ -1,0 +1,26 @@
+name: Identity Studio validation
+on:
+  push:
+    branches: [feature/identity-studio]
+  pull_request:
+    branches: [main]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check JavaScript syntax
+        run: |
+          node --check server.js
+          node --check store.js
+          node --check vip.js
+          node --check identity-studio.js
+          node --check identity-ui.js
+          node --check app.js
+      - name: Run existing test suite
+        run: npm test
