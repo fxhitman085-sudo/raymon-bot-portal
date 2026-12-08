@@ -283,6 +283,7 @@ class Store {
   credit(userId,delta,kind,reason,actor=null,id=randomUUID()){
     this.run('INSERT INTO ledger VALUES (?,?,?,?,?,?,?)',id,userId,delta,kind,reason,actor,this.clock());
     this.run('UPDATE users SET coins=coins+? WHERE id=?',delta,userId);
+    if(delta>0)this.identity?.awardAuto(userId);
   }
   transfer(senderId,email,amount,requestId){
     if(!Number.isSafeInteger(amount)||amount<1||amount>1_000_000||
