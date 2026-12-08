@@ -69,7 +69,7 @@ async function loadStudio(){
   const select=byId('design-'+category);select.replaceChildren();
   const none=make('option','No selection');none.value='';select.append(none);
   for(const d of catalog.designs.filter(x=>x.category===category)){
-   const option=make('option',d.label+(d.locked?' · '+d.requiredTier.toUpperCase()+' VIP':''));option.value=d.id;option.disabled=d.locked;select.append(option);
+   const option=make('option',d.label+(d.locked?' · '+d.requiredTier.toUpperCase()+' VIP':''));option.value=d.id;option.dataset.styleKey=d.styleKey;option.disabled=d.locked;select.append(option);
   }
   select.value=state[key]||'';
   select.addEventListener('change',updatePreview);
@@ -88,10 +88,12 @@ function appearancePayload(){
  return out;
 }
 function updatePreview(){
- const parts=Object.entries(categoryMap).map(([cat,[key]])=>{
-  const select=byId('design-'+cat);return select.selectedOptions[0]?.textContent||'';
- }).filter(Boolean);
- byId('identity-preview-copy').textContent=parts.length?parts.join('  ·  '):'Standard profile appearance';
+ const selected=Object.fromEntries(Object.entries(categoryMap).map(([cat])=>[cat,byId('design-'+cat).selectedOptions[0]?.dataset.styleKey||'']));
+ const parts=Object.values(selected).filter(Boolean);
+ const theme=selected.theme||'standard',hue=[...theme].reduce((n,ch)=>n+ch.charCodeAt(0),0)%360;
+ const preview=byId('identity-preview-copy').parentElement;preview.style.setProperty('--profile-hue',String(hue));
+ preview.dataset.effect=selected.effect;preview.dataset.name=selected.name;preview.dataset.avatar=selected.avatar;
+ byId('identity-preview-copy').textContent=parts.length?parts.map((value,i)=>value.replaceAll('-',' ')).join('  ·  '):'Standard profile appearance';
 }
 async function saveStudio(){
  await api('/api/identity',appearancePayload());
