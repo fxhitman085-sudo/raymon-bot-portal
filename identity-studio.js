@@ -19,7 +19,7 @@ function makeCatalogue(){
   };
   const out=[];
   for(const category of categories)for(let i=0;i<50;i++){
-    out.push({id:category+'_'+String(i+1).padStart(2,'0'),category,name:styles[category][i],
+    out.push({id:category+'_'+String(i+1).padStart(2,'0'),category,name:(category==='effects'?'Effect':category==='themes'?'Theme':category==='names'?'Name': 'Avatar')+' · '+styles[category][i],
       index:i+1,defaultAccess:i<10?['silver','gold','diamond']:i<25?['gold','diamond']:['diamond']});
   }
   return out;
@@ -200,7 +200,7 @@ class IdentityStudio{
     }
   }
   moderateProfile(actor,userId,field){
-    this.s.v3.permit(actor,'users.manage');
+    this.s.v3.permit(actor,'users.moderate');
     if(!this.s.user(userId)||!['avatar','banner'].includes(field))this.fail(400,'Choose a valid member and profile item.');
     if(field==='avatar')this.s.run('DELETE FROM portal_avatars WHERE user_id=?',userId);
     else this.s.run("UPDATE identity_profiles SET banner_data='',updated=? WHERE user_id=?",this.s.clock(),userId);
