@@ -368,6 +368,7 @@ class Store {
     this.run('INSERT INTO portal_profiles (user_id,referral_code,referred_by) VALUES (?,?,?)',
       id,hash('raymon-referral:'+id).slice(0,16),ref?.user_id||null);
     if(username)this.updateUsername(id,username);
+    if(this.identity)this.run('INSERT OR IGNORE INTO identity_profiles(user_id) VALUES(?)',id);
   }
   rewardConfig(){
     return this.get(`SELECT daily_enabled AS dailyEnabled,daily_amount AS dailyAmount,
