@@ -171,5 +171,6 @@
     if(location.pathname.startsWith('/u/'))initPublicProfile();
     else initEditor();
     $('view-owner')?.addEventListener('click',()=>setTimeout(initFounder,0));
+    $('identity-moderation-form')?.addEventListener('submit',async event=>{event.preventDefault();const id=$('identity-moderation-user').value,field=$('identity-moderation-field').value;if(!id)return; if(!confirm('Remove this member’s '+field+'?'))return;try{await api('/api/admin/profile-moderation',{userId:id,field});alert('Profile content removed.');}catch(e){alert(e.message);}});
   });
 })();
