@@ -187,7 +187,7 @@ if(byId('identity-page')){
  const launch=byId('view-identity');
  if(launch)launch.addEventListener('click',()=>location.assign('/identity-studio'));
  const ownProfile=byId('view-public-profile');
- if(ownProfile)ownProfile.addEventListener('click',()=>{const username=window.current?.user?.username;if(username)location.assign('/u/'+encodeURIComponent(username));else if(window.note)window.note('Set a username before opening your public profile.',true);});
+ if(ownProfile)ownProfile.addEventListener('click',()=>{const username=typeof current!=='undefined'?current?.user?.username:null;if(username)location.assign('/u/'+encodeURIComponent(username));else if(window.note)window.note('Set a username before opening your public profile.',true);});
  const panel=byId('founder-identity-panel');
  if(panel)panel.addEventListener('toggle',()=>{if(panel.open)founderLoad();});
 }
