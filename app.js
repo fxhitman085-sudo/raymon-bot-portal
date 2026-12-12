@@ -1185,7 +1185,9 @@ function drawEvents(id,rows,empty,noticeActions=false){
         button.addEventListener('click',()=>action(button,async()=>{
           const data=await request('/api/notifications',{id:row.id,action:command});
           drawEvents(id,data.notices,empty,true);
-          setUnread(data.notices.filter(item=>!item.read).length);
+          const unread=data.notices.filter(item=>!item.read).length;
+          setUnread(unread);
+          if(id==='notifications-list')$('read-all-notifications').disabled=unread===0;
           list.setAttribute('tabindex','-1');
           list.focus();
         }));
@@ -1200,13 +1202,23 @@ function openDialog(id){
   closeDrawer();
   if(!$(id).open)$(id).showModal();
 }
+$('read-all-notifications').addEventListener('click',()=>action($('read-all-notifications'),async()=>{
+  const data=await request('/api/notifications',{action:'mark-all-read'});
+  drawEvents('notifications-list',data.notices,'No notifications yet.',true);
+  const unread=data.notices.filter(row=>!row.read).length;
+  setUnread(unread);
+  $('read-all-notifications').disabled=unread===0;
+  note('All notifications marked as read.');
+}));
 $('notifications-button').addEventListener('click',()=>action($('notifications-button'),async()=>{
   openDialog('notifications-dialog');
   setValue('notifications-list','Loading notifications…');
   try{
     const {notices}=await request('/api/notifications');
     drawEvents('notifications-list',notices,'No notifications yet.',true);
-    setUnread(notices.filter(row=>!row.read).length);
+    const unread=notices.filter(row=>!row.read).length;
+    setUnread(unread);
+    $('read-all-notifications').disabled=unread===0;
   }catch(error){setValue('notifications-list',error.message);}
 }));
 $('event-logs').addEventListener('click',()=>action($('event-logs'),async()=>{
