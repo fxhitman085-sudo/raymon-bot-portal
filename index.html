@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#050505">
-  <meta name="description" content="Link WhatsApp to RAYMON BOT and manage your bot, pairing and coins in one dashboard.">
-  <title>RAYMON BOT — WhatsApp Dashboard</title>
+  <meta name="description" content="One ecosystem. Smarter automation. Powerful possibilities. Welcome to the next generation of RAYMON.">
+  <title>RAYMON — Something Beyond Ordinary</title>
   <meta name="application-name" content="RAYMON">
   <meta name="apple-mobile-web-app-title" content="RAYMON">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,6 +14,8 @@
   <link rel="apple-touch-icon" href="/raymon-icon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/overdrive.css">
+  <script src="/overdrive.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/portal-v3-ui.js" defer></script>
   <script src="/vip-ui.js" defer></script>
@@ -29,26 +31,35 @@
   </script>
 </head>
 <body>
-  <header class="top"><div class="shell nav">
+  <header class="top overdrive-top"><div class="shell nav">
     <button id="open-menu" class="icon-button menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-    <a class="brand" href="/" aria-label="RAYMON BOT home"><img src="/raymon-logo.svg" alt="RAYMON BOT" width="176" height="42"></a>
-    
-    <div class="actions">
-      <a id="sign-in-link" class="button quiet" href="#account">Sign in</a>
-      <button id="notifications-button" class="icon-button" type="button" aria-label="Notifications" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg><span id="unread-count" hidden></span></button>
-      <button id="avatar-button" class="avatar avatar-small" type="button" aria-label="My profile" hidden></button>
-    </div>
+    <a class="brand" href="/" aria-label="RAYMON home"><img src="/raymon-logo.svg" alt="RAYMON" width="176" height="42"></a>
+    <nav class="overdrive-links" aria-label="Public navigation"><a href="#landing-features">Explore</a><a href="#raymon-platform-title">Platforms</a><a href="#features-heading">Features</a><a href="#overdrive-vip">VIP</a></nav>
+    <div class="actions"><a id="sign-in-link" class="button quiet overdrive-nav-login" href="#account">Login</a><button id="notifications-button" class="icon-button" type="button" aria-label="Notifications" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg><span id="unread-count" hidden></span></button><button id="avatar-button" class="avatar avatar-small" type="button" aria-label="My profile" hidden></button></div>
   </div></header>
   <main class="shell">
     <div id="notice" class="notice" role="status" aria-live="polite" hidden><span id="notice-message"></span><button id="notice-dismiss" class="notice-dismiss" type="button" aria-label="Dismiss notification" title="Dismiss">×</button></div>
-    <section id="landing" class="landing">
-      <div id="landing-hero" class="hero">
-        <p class="hero-kicker">RAYMON BOT — NEXT GENERATION</p>
-        <h1>The Future of <span>WhatsApp Automation</span> Starts Here</h1>
-        <p class="intro">Deploy, customize, and manage powerful WhatsApp bots through one intelligent hosting platform.</p>
-        <div class="hero-actions"><button id="deploy-cta" class="button primary" type="button">Get Started Free</button>
-          <button id="hero-login" class="button subtle" type="button">Login Here</button></div>
-        <p class="landing-price">Hosting costs 10 coins per bot every 24 hours.</p>
+    <section id="landing" class="landing overdrive-landing">
+      <div id="landing-hero" class="hero overdrive-hero">
+        <div class="overdrive-stars" aria-hidden="true"></div>
+        <p class="hero-kicker"><span class="status-orb"></span> RAYMON TECHNOLOGY ECOSYSTEM</p>
+        <h1>Something beyond <span>ordinary.</span></h1>
+        <p class="intro">One ecosystem. Smarter automation. Powerful possibilities. Welcome to the next generation of RAYMON.</p>
+        <div class="hero-actions">
+          <button id="deploy-cta" class="button primary overdrive-primary" type="button">Get Started <span aria-hidden="true">↗</span></button>
+          <button id="hero-login" class="button subtle overdrive-glass" type="button">Login</button>
+        </div>
+        <div class="overdrive-reactor-wrap" aria-label="Animated mechanical energy reactor">
+          <div class="reactor-halo"></div>
+          <div class="reactor-orbit orbit-one"></div><div class="reactor-orbit orbit-two"></div>
+          <div class="reactor-ring ring-outer"></div><div class="reactor-ring ring-mid"></div>
+          <div class="reactor-ring ring-inner"></div>
+          <div class="reactor-core"><span></span><i></i></div>
+          <div class="reactor-sparks"><b></b><b></b><b></b><b></b><b></b><b></b></div>
+          <div class="reactor-caption"><span>RAYMON / CORE SYSTEM</span><strong>OVERDRIVE <i>01</i></strong></div>
+        </div>
+        <p class="landing-price">Built for intelligent automation. Designed to move beyond ordinary.</p>
+        <a class="overdrive-scroll" href="#landing-features"><span></span> SCROLL TO EXPLORE</a>
       </div>
       <div id="account" class="feature auth-card" hidden>
         <a href="#" id="auth-back" class="button quiet">Back to home</a>
@@ -94,21 +105,30 @@
           <div class="actions"><button class="button primary" type="submit">Reset password</button><a class="button subtle" href="/">Back to portal</a></div>
         </form>
       </div>
+
     </section>
-    <section id="landing-features" aria-labelledby="features-heading" hidden>
-      <h2 id="features-heading">Manage your bots in one place</h2>
-      <div class="feature-grid">
-        <article class="panel"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 7V3M9 13h.01M15 13h.01M9 17h6M2 11v5m20-5v5"/></svg><h3>Intelligent WhatsApp Automation</h3><p>Manage automatic replies and supported bot commands.</p></article>
-        <article class="panel"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7z"/></svg><h3>Fast Bot Deployment</h3><p>Connect WhatsApp with a pairing code from your dashboard.</p></article>
-        <article class="panel"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3 8-11V5l-8-3-8 3v6c0 8 8 11 8 11z"/><path d="m9 12 2 2 4-4"/></svg><h3>Secure Session Management</h3><p>Manage your linked sessions from your own account.</p></article>
-        <article class="panel"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h5l3-7 4 14 3-7h5"/></svg><h3>Real-Time Monitoring</h3><p>Check which bots are online, reconnecting, or paused.</p></article>
-        <article class="panel"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 17h16M8 4v6m8 4v6"/></svg><h3>Advanced Bot Customization</h3><p>Set prefixes, status reactions, and away replies.</p></article>
-        <article class="panel"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="6" rx="2"/><rect x="3" y="13" width="18" height="6" rx="2"/><path d="M7 8h.01M7 16h.01"/></svg><h3>Reliable Hosting Infrastructure</h3><p>View deployment status and upcoming renewals.</p></article>
-        <article class="panel"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><h3>Account Security</h3><p>Control your profile, password, and active access.</p></article>
-        <article class="panel"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6"/></svg><h3>Developer-Friendly Management</h3><p>Review deployment events and manage bots in one place.</p></article>
+    <section id="landing-features" class="overdrive-content" aria-label="Explore RAYMON" hidden>
+      <div class="overdrive-section-intro">
+        <p class="overdrive-eyebrow">THE RAYMON ECOSYSTEM / 01</p>
+        <h2>One universe.<br><span>Two powerful experiences.</span></h2>
+        <p>Choose the automation experience that moves with you. Each platform has its own identity, capabilities and deployment flow.</p>
       </div>
-    </section>
-    <button id="drawer-overlay" aria-label="Close navigation" type="button" hidden></button>
+      <section class="overdrive-platform platform-raymon" aria-labelledby="raymon-platform-title">
+        <div class="platform-art platform-art-original" aria-hidden="true"><div class="platform-grid"></div><div class="platform-emblem">R<span>01</span></div><div class="platform-light"></div><div class="platform-label">AUTOMATION / CORE</div></div>
+        <div class="platform-copy"><p class="overdrive-eyebrow">THE ORIGINAL EXPERIENCE</p><h3 id="raymon-platform-title">RAYMON BOT</h3><p>Powerful WhatsApp automation with command tools, smart responses and a deployment experience built around control.</p><ul><li>Command-driven automation</li><li>Pairing and deployment management</li><li>Account-based bot control</li></ul><button class="button primary overdrive-primary" type="button" data-overdrive-start>Explore RAYMON BOT <span aria-hidden="true">↗</span></button></div>
+      </section>
+      <section class="overdrive-platform platform-v2" aria-labelledby="raymon-v2-title">
+        <div class="platform-art platform-art-v2" aria-hidden="true"><div class="platform-grid"></div><div class="v2-reactor"><i></i><b></b><span></span></div><div class="platform-label">EVOLUTION / 02</div></div>
+        <div class="platform-copy"><p class="overdrive-eyebrow">THE NEXT EVOLUTION</p><h3 id="raymon-v2-title">RAYMON V2</h3><p>A more advanced RAYMON experience with expanded automation, intelligent interaction and its own deployment identity.</p><ul><li>Advanced bot capabilities</li><li>AI-powered interaction options</li><li>Dedicated V2 deployment identity</li></ul><button class="button primary overdrive-primary" type="button" data-overdrive-start>Discover RAYMON V2 <span aria-hidden="true">↗</span></button></div>
+      </section>
+      <section class="overdrive-capabilities" aria-labelledby="features-heading">
+        <div class="overdrive-section-intro"><p class="overdrive-eyebrow">BUILT TO DO MORE / 02</p><h2 id="features-heading">Tools that move<br><span>at your speed.</span></h2><p>From first connection to everyday management, everything stays in one connected workspace.</p></div>
+        <div class="capability-stage"><div class="capability-screen"><div class="screen-top"><span>RAYMON CONTROL / LIVE</span><span class="screen-live"><i></i> SYSTEM READY</span></div><div class="screen-main"><div class="screen-orb"></div><div class="screen-lines"><i></i><i></i><i></i><i></i></div></div><div class="screen-bottom"><span>DEPLOYMENT</span><strong>CONNECTED</strong><span>SECURE SESSION</span></div></div><div class="capability-notes"><article><span>01 / DEPLOY</span><h3>Launch with confidence.</h3><p>Connect WhatsApp through your dashboard and keep deployment controls close.</p></article><article><span>02 / CONTROL</span><h3>Your bots. Your workspace.</h3><p>Manage sessions, settings and account activity from one place.</p></article><article><span>03 / MONITOR</span><h3>Know what's happening.</h3><p>See bot status, renewal details and important account updates.</p></article></div></div>
+      </section>
+      <section class="overdrive-how"><p class="overdrive-eyebrow">THREE STEPS / ZERO GUESSWORK</p><h2>From setup to <span>switched on.</span></h2><div class="how-steps"><article><b>01</b><h3>Create your account</h3><p>Set up your RAYMON portal account.</p></article><article><b>02</b><h3>Choose your bot</h3><p>Select RAYMON BOT or RAYMON V2.</p></article><article><b>03</b><h3>Deploy and manage</h3><p>Connect WhatsApp and manage your deployment.</p></article></div></section>
+      <section id="overdrive-vip" class="overdrive-vip"><div class="overdrive-section-intro"><p class="overdrive-eyebrow">MEMBERSHIP / 03</p><h2>More than access.<br><span>A higher standard.</span></h2><p>Three membership tiers. A premium experience at every level.</p></div><div class="vip-showcases"><article class="vip-tier vip-silver"><div class="vip-art"><span>✦</span><b>S</b></div><p>01 / SILVER</p><h3>Silver</h3><span class="vip-metal">POLISHED SILVER</span></article><article class="vip-tier vip-gold"><div class="vip-art"><span>✦</span><b>G</b></div><p>02 / GOLD</p><h3>Gold</h3><span class="vip-metal">CHAMPAGNE GOLD</span></article><article class="vip-tier vip-diamond"><div class="vip-art"><span>✧</span><b>D</b></div><p>03 / DIAMOND</p><h3>Diamond</h3><span class="vip-metal">ICE DIAMOND</span></article></div></section>
+      <section class="overdrive-finale"><div class="finale-portal"><div class="finale-orbit"></div><div class="finale-orbit second"></div><div class="finale-mark">R</div></div><p class="overdrive-eyebrow">THE NEXT MOVE IS YOURS</p><h2>Your next move <span>starts here.</span></h2><p>Step into a smarter way to build, deploy and manage automation.</p><div class="hero-actions"><button class="button primary overdrive-primary" type="button" data-overdrive-start>Get Started <span aria-hidden="true">↗</span></button><button class="button subtle overdrive-glass" type="button" data-overdrive-login>Login</button></div></section>
+    </section><button id="drawer-overlay" aria-label="Close navigation" type="button" hidden></button>
     <nav id="public-menu" class="workspace-nav" aria-label="Main navigation" hidden>
       <div class="drawer-title"><strong>RAYMON BOT</strong><button id="close-public-menu" class="icon-button" type="button" aria-label="Close navigation"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></div>
       <a id="public-home" class="nav-item" href="#">Home</a>
