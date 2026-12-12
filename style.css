@@ -1485,3 +1485,17 @@ button[aria-busy="true"]::after {
 @media(max-width:420px){.overdrive-hero{min-height:680px}.overdrive-hero .intro{font-size:.93rem}.overdrive-reactor-wrap{height:300px}.hero-actions .button{min-width:140px}.platform-art{min-height:230px}.v2-reactor{transform:scale(.82)}.screen-top,.screen-bottom{font-size:.53rem}.capability-screen{padding:14px}.vip-tier{padding:18px}}
 @media(prefers-reduced-motion:reduce){.overdrive-hero *, .overdrive-content *,.overdrive-top *{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 
+
+/* Full-bleed OVERDRIVE canvas and pointer-driven reactor attitude. */
+.overdrive-landing,.overdrive-content{width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw)}
+.overdrive-reactor-wrap{transform:perspective(1000px) rotateX(var(--tilt-y,0deg)) rotateY(var(--tilt-x,0deg)) rotateX(var(--touch-tilt,0deg));transition:transform .22s ease-out}
+.overdrive-platform,.overdrive-capabilities,.overdrive-vip,.overdrive-finale{scroll-margin-top:100px}
+.overdrive-platform{position:relative}
+.overdrive-platform:before{content:"";position:absolute;top:-34px;left:8%;right:8%;height:1px;background:linear-gradient(90deg,transparent,#2c78c8aa,transparent)}
+.overdrive-platform,.capability-screen,.vip-tier,.finale-portal{transition:transform .5s cubic-bezier(.2,.7,.2,1),border-color .35s,box-shadow .35s}
+.overdrive-platform:hover .platform-art{border-color:#579ce4;box-shadow:0 32px 100px #000a,0 0 40px #147bff22}
+.vip-tier:hover{transform:translateY(-7px);border-color:#7cbaff99}
+.overdrive-finale:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,#168bff16 50%,transparent 65%);transform:translateX(-100%);animation:finale-sweep 8s ease-in-out infinite}
+@keyframes finale-sweep{0%,60%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+html{scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.overdrive-reactor-wrap{transform:none!important;transition:none}}
