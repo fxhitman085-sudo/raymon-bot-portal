@@ -390,7 +390,23 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
         return result;
       }
     });
-    const {extractText}=require('./bot-runtime/lib/bot');
+    // Extract actual user-facing text directly from Baileys message content.
+    // Do not rely on the legacy helper here: some versions return a structured
+    // extraction result rather than a plain string, which prevents AI name matching.
+    const extractV2Text=content=>{
+      if(!content||typeof content!=='object')return '';
+      const candidates=[
+        content.conversation,
+        content.extendedTextMessage?.text,
+        content.imageMessage?.caption,
+        content.videoMessage?.caption,
+        content.documentMessage?.caption,
+        content.buttonsResponseMessage?.selectedDisplayText,
+        content.listResponseMessage?.title,
+        content.templateButtonReplyMessage?.selectedDisplayText
+      ];
+      return candidates.find(value=>typeof value==='string'&&value.trim())?.trim()||'';
+    };
     const originalMessages=bot.onMessages.bind(bot);
     bot.onMessages=async(batch,sock)=>{
       try{await originalMessages(batch,sock);}catch(error){bot.log?.warn?.({event:'v2_base_handler_failed'},'Base command handler failed; V2 AI processing will continue.');}
@@ -399,8 +415,8 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
         if(message.key?.fromMe||!message.message||!bot.canProcessMessages?.())continue;
         const jid=message.key.remoteJid||'';
         if(!jid||jid==='status@broadcast')continue;
-        const text=extractText(message.message);
-        if(!text.trim())continue;
+        const text=extractV2Text(message.message);
+        if(!text)continue;
         const source=[message.key.participant,message.key.participantAlt,message.key.remoteJidAlt,message.key.remoteJid]
           .find(value=>typeof value==='string'&&value.endsWith('@s.whatsapp.net'))||'';
         const sender=source.split('@')[0].split(':')[0];
