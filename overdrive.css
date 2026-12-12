@@ -218,3 +218,13 @@ body:has(#dashboard:not([hidden])){
   #workspace-nav *{pointer-events:auto}
   #workspace-nav .nav-item,#workspace-nav button{position:relative;z-index:2;touch-action:manipulation}
 }
+
+
+/* Drawer layers: keep the scrim and fixed drawer in the same root stacking context. */
+@media(max-width:690px){
+  #dashboard{isolation:auto!important}
+  #drawer-overlay:not([hidden]){z-index:900!important;pointer-events:auto!important}
+  #workspace-nav,.drawer-open #workspace-nav{z-index:901!important;pointer-events:auto!important}
+  #workspace-nav .nav-item,#workspace-nav button{pointer-events:auto!important;position:relative;z-index:2;touch-action:manipulation}
+  #public-menu{z-index:901!important}
+}
