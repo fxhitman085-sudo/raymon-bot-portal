@@ -1374,3 +1374,11 @@ button[aria-busy="true"]::after {
 #identity-design-access .reward-toggle input,#identity-founder-settings .reward-toggle input{width:auto;min-height:18px}
 #identity-moderation-form{margin-top:12px}
 @media(max-width:600px){#founder-identity-panel .v3-fields{grid-template-columns:1fr}.identity-public-head{align-items:center}.identity-public-names{min-width:0}.identity-public-names h1{overflow-wrap:anywhere}}
+
+
+/* RAYMON premium brand identity */
+.nav .brand { gap: 0; flex-shrink: 0; }
+.nav .brand img { display: block; width: 154px; height: auto; max-height: 42px; object-fit: contain; }
+@media (max-width: 520px) {
+  .nav .brand img { width: 132px; max-height: 36px; }
+}

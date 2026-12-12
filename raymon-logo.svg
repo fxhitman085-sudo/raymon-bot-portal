@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 132" role="img" aria-labelledby="title">
+<title id="title">RAYMON BOT</title>
+<defs>
+ <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".35" stop-color="#9ca9bb"/><stop offset=".58" stop-color="#f8fbff"/><stop offset="1" stop-color="#77869a"/></linearGradient>
+ <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6ceaff"/><stop offset=".45" stop-color="#168cff"/><stop offset="1" stop-color="#0643bd"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<g transform="translate(8 7)">
+ <path d="M12 35 22 9l21 16 23-22 23 22 21-16 10 26-27-9-27 17-27-17z" fill="url(#metal)" stroke="#dce9ff" stroke-width="2"/>
+ <path d="m66 3 7 15-7 9-7-9z" fill="url(#blue)" filter="url(#glow)"/>
+ <path d="M24 47h83" stroke="url(#metal)" stroke-width="4" stroke-linecap="round"/>
+ <path d="M18 53h95" stroke="url(#blue)" stroke-width="2" filter="url(#glow)"/>
+ <path d="M28 112V61h49c17 0 27 8 27 22 0 11-7 18-18 21l22 8H82l-21-9H48v9zm20-25h27c6 0 9-2 9-6s-3-6-9-6H48z" fill="url(#metal)" stroke="#eaf3ff" stroke-width="1"/>
+ <path d="m48 87 27 0-10 10H48z" fill="url(#blue)"/>
+</g>
+<text x="150" y="83" font-family="Arial,Helvetica,sans-serif" font-size="64" font-weight="900" letter-spacing="5" fill="url(#metal)">RAYMON</text>
+<path d="M154 103h350" stroke="url(#blue)" stroke-width="3" stroke-linecap="round"/>
+<path d="m327 95 8 8-8 8-8-8z" fill="url(#blue)"/>
+<text x="505" y="123" text-anchor="end" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" letter-spacing="7" fill="#9eb7db">BOT</text>
+</svg>

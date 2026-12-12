@@ -6,6 +6,13 @@
   <meta name="theme-color" content="#050505">
   <meta name="description" content="Link WhatsApp to RAYMON BOT and manage your bot, pairing and coins in one dashboard.">
   <title>RAYMON BOT — WhatsApp Dashboard</title>
+  <meta name="application-name" content="RAYMON">
+  <meta name="apple-mobile-web-app-title" content="RAYMON">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" type="image/svg+xml" href="/raymon-icon.svg">
+  <link rel="apple-touch-icon" href="/raymon-icon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
   <script src="/portal-v3-ui.js" defer></script>
@@ -15,11 +22,16 @@
   <script src="/ai-support-ui.js" defer></script>
   <script src="/recruitment-ui.js" defer></script>
   <script src="/identity-ui.js" defer></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('/service-worker.js').catch(() => {}));
+    }
+  </script>
 </head>
 <body>
   <header class="top"><div class="shell nav">
     <button id="open-menu" class="icon-button menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-    <a class="brand" href="/" aria-label="RAYMON BOT home"><span class="mark" aria-hidden="true">R</span><span>RAYMON<span class="brand-bot"> BOT</span></span></a>
+    <a class="brand" href="/" aria-label="RAYMON BOT home"><img src="/raymon-logo.svg" alt="RAYMON BOT" width="176" height="42"></a>
     
     <div class="actions">
       <a id="sign-in-link" class="button quiet" href="#account">Sign in</a>

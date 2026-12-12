@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "RAYMON BOT",
+  "short_name": "RAYMON",
+  "description": "RAYMON WhatsApp bot hosting and management portal.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#050505",
+  "theme_color": "#050505",
+  "icons": [
+    {
+      "src": "/raymon-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
