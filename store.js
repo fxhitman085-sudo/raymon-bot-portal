@@ -568,6 +568,12 @@ class Store {
     this.run(`INSERT INTO portal_notice_state VALUES (?,?,?) ON CONFLICT(user_id,notice_id)
       DO UPDATE SET dismissed=MAX(dismissed,excluded.dismissed)`,user.id,id,Number(action==='dismiss'));
   }
+  markAllNoticesRead(user){
+    for(const row of this.notices(user)){
+      this.run(`INSERT INTO portal_notice_state VALUES (?,?,0)
+        ON CONFLICT(user_id,notice_id) DO NOTHING`,user.id,row.id);
+    }
+  }
   putSession(id,token){
     const now=this.clock();
     this.run('DELETE FROM sessions WHERE expires<=?',now);
