@@ -737,7 +737,8 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       if(method==='GET'&&route==='/api/notifications')return json(res,200,{notices:store.notices(user)});
       if(method==='POST'&&route==='/api/notifications'){
         const data=await body(req);
-        store.updateNotice(user,data?.id,data?.action);
+        if(data?.action==='mark-all-read')store.markAllNoticesRead(user);
+        else store.updateNotice(user,data?.id,data?.action);
         return json(res,200,{notices:store.notices(user)});
       }
       if(method==='GET'&&route==='/api/bot-events'){
