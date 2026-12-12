@@ -198,3 +198,23 @@ body:has(#dashboard:not([hidden])){
   .workspace-content .stat,.workspace-content .dashboard-details>.panel{transition:none}
   .workspace-content .stat:hover,.workspace-content .dashboard-details>.panel:hover{transform:none}
 }
+
+
+/* Fix mobile drawer stacking: the dimming scrim must never sit above the menu. */
+@media(max-width:690px){
+  #drawer-overlay:not([hidden]){
+    position:fixed!important;inset:0!important;z-index:900!important;
+    pointer-events:auto!important;
+  }
+  #workspace-nav{
+    position:fixed!important;z-index:901!important;
+    top:12px!important;bottom:12px!important;left:12px!important;
+    width:min( min(310px, calc(100vw - 42px)), 86vw)!important;
+    max-height:calc(100dvh - 24px)!important;
+    overflow-y:auto!important;overscroll-behavior:contain!important;
+    pointer-events:auto!important;isolation:isolate!important;
+    -webkit-overflow-scrolling:touch;
+  }
+  #workspace-nav *{pointer-events:auto}
+  #workspace-nav .nav-item,#workspace-nav button{position:relative;z-index:2;touch-action:manipulation}
+}
