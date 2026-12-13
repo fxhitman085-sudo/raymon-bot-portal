@@ -21,7 +21,9 @@ function render(value){
  if(appeal){$('appeal-status').querySelector('.status').textContent=appeal.status.replaceAll('_',' ');$('appeal-message').value=appeal.message||'';}
  $('review-response-row').style.display=appeal?.response?'flex':'none';
  $('review-response').textContent=appeal?.response||'';
- $('appeal').style.display=appeal&&['submitted','under_review','more_info'].includes(appeal.status)?'none':'block';
+ $('appeal').style.display=appeal&&['submitted','under_review'].includes(appeal.status)?'none':'block';
+ $('submit-appeal').textContent=appeal?.status==='more_info'?'Send requested information':'Request a Review';
+ $('appeal-message').placeholder=appeal?.status==='more_info'?'Add the information requested by the review team.':'Explain why you believe this restriction should be reviewed.';
  if(value.expiresAt){
   const update=()=>{const ms=Math.max(0,value.expiresAt-Date.now());const hours=Math.floor(ms/3600000),minutes=Math.floor(ms%3600000/60000);$('remaining').textContent=ms?'~ '+hours+'h '+minutes+'m':'Expired — refresh to check access';};
   update();clearInterval(timer);timer=setInterval(update,30000);
@@ -36,7 +38,7 @@ $('login-form').addEventListener('submit',async event=>{
 });
 $('submit-appeal').addEventListener('click',async()=>{
  if(!credentials)return;$('submit-appeal').disabled=true;$('message').textContent='Submitting appeal…';
- try{const result=await api('/api/appeals',{...credentials,message:$('appeal-message').value});$('message').textContent='Appeal submitted. Case '+result.caseId+'.';render({...notice,appeal:{status:'submitted',message:$('appeal-message').value}});}
+ try{const followUp=notice.appeal?.status==='more_info';const result=await api(followUp?'/api/appeals/respond':'/api/appeals',{...credentials,message:$('appeal-message').value});$('message').textContent=(followUp?'Additional information sent.':'Appeal submitted.')+' Case '+result.caseId+'.';render({...notice,appeal:{status:'submitted',message:$('appeal-message').value}});}
  catch(error){$('message').textContent=error.message;}
  finally{$('submit-appeal').disabled=false;}
 });
