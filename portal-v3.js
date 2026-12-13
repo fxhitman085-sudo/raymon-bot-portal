@@ -9,12 +9,6 @@ const PERMISSIONS={
   'tickets.close':'Close tickets',
   'users.view':'Search user accounts',
   'users.moderate':'Ban or unban regular users',
-  'appeals.view':'View submitted ban appeals',
-  'appeals.review':'Review ban appeal details',
-  'appeals.approve':'Approve ban appeals and lift bans',
-  'appeals.reject':'Reject ban appeals',
-  'appeals.request_info':'Request more information on appeals',
-  'appeals.notes':'Add internal appeal review notes',
   'coins.view':'View user balances and coin history',
   'coins.adjust':'Adjust regular user balances',
   'deployments.view':'View deployments',
@@ -29,6 +23,14 @@ const PERMISSIONS={
   'vip.grant':'Grant or revoke VIP memberships',
   'diagnostics.view':'View pairing diagnostics and worker health',
   'staff.manage.lower':'Appoint, promote and remove administrators below Level 7'
+};
+const APPEAL_PERMISSIONS={
+  'appeals.view':'View submitted ban appeals',
+  'appeals.review':'Review ban appeal details',
+  'appeals.approve':'Approve ban appeals and lift bans',
+  'appeals.reject':'Reject ban appeals',
+  'appeals.request_info':'Request more information on appeals',
+  'appeals.notes':'Add internal appeal review notes'
 };
 const ACCOUNT_PERMISSIONS=Object.keys(PERMISSIONS).filter(key=>/^(users|coins|deployments)\./.test(key));
 const ADMIN_ACTIONS={grant:'coins.adjust',remove:'coins.adjust',ban:'users.moderate',unban:'users.moderate',
@@ -188,7 +190,7 @@ class PortalV3 {
       actor,action,target,summary,this.s.clock());
   }
   role(user){
-    if(user.is_owner)return {level:null,suspended:false,permissions:Object.keys(PERMISSIONS)};
+    if(user.is_owner)return {level:null,suspended:false,permissions:[...Object.keys(PERMISSIONS),...Object.keys(APPEAL_PERMISSIONS)]};
     const record=this.s.get('SELECT level,suspended FROM v3_admins WHERE user_id=?',user.id);
     if(!record)return {level:null,suspended:false,permissions:[]};
     return {level:record.level,suspended:!!record.suspended,permissions:record.suspended?[]:
@@ -212,6 +214,7 @@ class PortalV3 {
     return {
       canEditPermissions:founder,
       permissions:founder?PERMISSIONS:{},
+      appealPermissions:founder?APPEAL_PERMISSIONS:{},
       levels:founder?this.s.all('SELECT level,permission FROM v3_permissions ORDER BY level,permission'):[],
       admins:this.s.all(`SELECT a.user_id AS id,a.level,a.suspended,u.name,u.email,u.banned,p.closed_at AS closed
         FROM v3_admins a JOIN users u ON u.id=a.user_id JOIN portal_profiles p ON p.user_id=u.id
@@ -259,7 +262,7 @@ class PortalV3 {
         permissions.length>Object.keys(PERMISSIONS).length||
         !permissions.every(key=>typeof key==='string'&&Object.hasOwn(PERMISSIONS,key)))
         this.fail(400,'Choose an administrator level and valid permissions.');
-      this.s.run('DELETE FROM v3_permissions WHERE level=?',level);
+      this.s.run('DELETE FROM v3_permissions WHERE level=? AND permission NOT LIKE ?',level,'appeals.%');
       for(const key of new Set(permissions))this.s.run('INSERT INTO v3_permissions VALUES (?,?)',level,key);
       this.audit(id,'admin.permissions',String(level),permissions.join(', ')||'All permissions cleared');
     });
@@ -267,7 +270,7 @@ class PortalV3 {
   setAppealPermissions(id,{level,permissions}={}){
     return this.s.tx(()=>{
       this.permit(id,'founder');
-      const allowed=['appeals.view','appeals.review','appeals.approve','appeals.reject','appeals.request_info','appeals.notes'];
+      const allowed=Object.keys(APPEAL_PERMISSIONS);
       if(!Number.isInteger(level)||level<1||level>7||!Array.isArray(permissions)||permissions.length>allowed.length||
         !permissions.every(key=>allowed.includes(key)))this.fail(400,'Choose an administrator level and valid appeal permissions.');
       this.s.run('DELETE FROM v3_permissions WHERE level=? AND permission LIKE ?',level,'appeals.%');
@@ -773,4 +776,4 @@ class PortalV3 {
   }
 }
 
-module.exports={PortalV3,ACCOUNT_PERMISSIONS,ADMIN_ACTIONS};
+module.exports={PortalV3,ACCOUNT_PERMISSIONS,ADMIN_ACTIONS,APPEAL_PERMISSIONS};
