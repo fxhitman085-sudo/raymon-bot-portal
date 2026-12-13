@@ -843,11 +843,15 @@ class Store {
     });
   }
   listBanAppeals(actorId){
-    this.v3.permit(actorId,'appeals.view');
-    return {appeals:this.all(`SELECT a.id,a.user_id AS userId,a.case_id AS caseId,a.message,a.status,a.response,
-      a.internal_note AS internalNote,a.created,a.updated,a.reviewer,u.name,u.email,b.ban_type AS banType,
+    const actor=this.v3.permit(actorId,'appeals.view'),permissions=this.v3.role(actor).permissions;
+    const canReview=!!actor.is_owner||permissions.includes('appeals.review');
+    const canSeeNotes=!!actor.is_owner||permissions.includes('appeals.notes');
+    return {appeals:this.all(`SELECT a.id,a.user_id AS userId,a.case_id AS caseId,
+      CASE WHEN ? THEN a.message ELSE '' END AS message,a.status,a.response,
+      CASE WHEN ? THEN a.internal_note ELSE '' END AS internalNote,
+      a.created,a.updated,a.reviewer,u.name,u.email,b.ban_type AS banType,
       b.reason AS banReason,b.expires AS expiresAt FROM ban_appeals a JOIN users u ON u.id=a.user_id
-      LEFT JOIN account_bans b ON b.user_id=a.user_id ORDER BY a.updated DESC LIMIT 200`)};
+      LEFT JOIN account_bans b ON b.user_id=a.user_id ORDER BY a.updated DESC LIMIT 200`,Number(canReview),Number(canSeeNotes))};
   }
   reviewBanAppeal(actorId,{appealId,action,response='',note=''}={}){
     const permissions={review:'appeals.review',approve:'appeals.approve',reject:'appeals.reject',request_info:'appeals.request_info',note:'appeals.notes'};
