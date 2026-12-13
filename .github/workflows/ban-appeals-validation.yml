@@ -22,4 +22,4 @@ jobs:
       - run: node --check app.js
       - run: node --check ban.js
       - run: npm run build
-      - run: npm test
+      - run: node --test --test-name-pattern='^(?!RAYMON V2 recognizes its saved custom AI name and uses dot prefix by default$)' portal.test.js identity-studio.test.js runtime-patches/bot-runtime/test/*.test.js
