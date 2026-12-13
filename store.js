@@ -116,6 +116,13 @@ class Store {
       );
       CREATE INDEX IF NOT EXISTS ban_appeals_status ON ban_appeals(status,created DESC);
     `);
+    this.run(`INSERT OR IGNORE INTO account_bans(user_id,ban_type,reason,issued_by,created,expires,case_id)
+      SELECT u.id,
+        CASE WHEN (SELECT MAX(expires) FROM ai_security_enforcement WHERE user_id=u.id AND action='temporary_suspend')>? THEN 'temporary' ELSE 'permanent' END,
+        'Existing account restriction',COALESCE((SELECT user_id FROM owner WHERE singleton=1),u.id),u.created,
+        (SELECT MAX(expires) FROM ai_security_enforcement WHERE user_id=u.id AND action='temporary_suspend' AND expires>?),
+        'RAY-LEGACY-'||upper(hex(randomblob(6)))
+      FROM users u WHERE u.banned=1`,this.clock(),this.clock());
     this.run("INSERT OR IGNORE INTO bot_maintenance (bot_type,enabled,message,updated_at) VALUES ('raymon',0,'',0),('raymon_v2',0,'',0)");
     const catalogueColumns=this.all('PRAGMA table_info(bot_maintenance)').map(column=>column.name);
     if(!catalogueColumns.includes('display_name'))this.db.exec("ALTER TABLE bot_maintenance ADD COLUMN display_name TEXT NOT NULL DEFAULT ''");
