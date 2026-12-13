@@ -985,6 +985,7 @@ $('auth-form').addEventListener('submit',event=>{
       data.referral=referral;
     }
     const view=await request(registering?'/api/auth/register':'/api/auth/login',data);
+    if(view?.banned&&view.noticeUrl){location.assign(view.noticeUrl);return;}
     event.target.reset();
     closeDrawer();
     workspaceView='home';
