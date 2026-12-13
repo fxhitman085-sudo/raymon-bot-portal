@@ -371,6 +371,15 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         if(!notice)throw new PortalError(409,'This account does not have an active ban.');
         return json(res,200,{notice});
       }
+      if(method==='POST'&&route==='/api/appeals/respond'){
+        if(req.headers.origin!==origin)throw new PortalError(403,'Request origin not allowed.');
+        const data=await body(req),email=emailAddress(data?.email);
+        if(!email||typeof data?.password!=='string'||data.password.length>128)throw new PortalError(401,'Email or password is incorrect.');
+        rateLimit(req,email,'ban-appeal-response');
+        const saved=store.password(email),encoded=await passwordWork(data.password,saved?.digest.split(':')[0]||dummySalt);
+        if(!saved||!equal(encoded,saved.digest))throw new PortalError(401,'Email or password is incorrect.');
+        return json(res,200,store.respondToBanAppeal(saved.user_id,data.message));
+      }
       if(method==='POST'&&route==='/api/appeals'){
         if(req.headers.origin!==origin)throw new PortalError(403,'Request origin not allowed.');
         const data=await body(req),email=emailAddress(data?.email);
