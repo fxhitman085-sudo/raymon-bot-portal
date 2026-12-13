@@ -437,7 +437,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         if(!member||member.closed_at)throw new PortalError(401,'Email or password is incorrect.');
         if(member.banned){
           const notice=store.banNotice(member.id);
-          if(notice)return json(res,200,{banned:true,noticeUrl:'/ban'});
+          if(notice)return json(res,403,{error:'Your account is restricted.',banned:true,noticeUrl:'/ban',redirect:'/ban'});
           member=store.user(member.id);
         }
         return finishAuth(res,session,member,200,data.remember!==false);
