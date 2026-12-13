@@ -841,12 +841,13 @@ async function loadBanAppeals(){
   $('appeal-permission-controls').hidden=!founder;
   const {appeals}=await request('/api/owner/appeals');
   const host=$('ban-appeals-list');host.replaceChildren();
-  if(!appeals.length){host.append(element('p','No ban appeals have been submitted.','muted'));return;}
+  if(!appeals.length)host.append(element('p','No ban appeals have been submitted.','muted'));
   for(const appeal of appeals){
     const item=element('article',undefined,'panel'),heading=element('h3',appeal.name+' · '+appeal.caseId);
     item.append(heading,element('p','Status: '+appeal.status.replaceAll('_',' ')),element('p','Ban: '+appeal.banType+' · '+appeal.banReason));
     item.append(element('p',appeal.message));
     if(appeal.response)item.append(element('p','Member response: '+appeal.response,'muted'));
+    if(appeal.internalNote)item.append(element('p','Internal note: '+appeal.internalNote,'muted'));
     const response=element('textarea');response.rows=3;response.maxLength=1200;response.placeholder='Public response or internal note…';
     item.append(response);
     const actions=element('div',undefined,'actions');
