@@ -433,9 +433,13 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         const encoded=await passwordWork(password,saved?.digest.split(':')[0]||dummySalt);
         if(!saved||!equal(encoded,saved.digest)||store.password(email)?.digest!==saved.digest)
           throw new PortalError(401,'Email or password is incorrect.');
-        const member=store.user(saved.user_id);
+        let member=store.user(saved.user_id);
         if(!member||member.closed_at)throw new PortalError(401,'Email or password is incorrect.');
-        if(member.banned)return json(res,200,{banned:true,noticeUrl:'/ban'});
+        if(member.banned){
+          const notice=store.banNotice(member.id);
+          if(notice)return json(res,200,{banned:true,noticeUrl:'/ban'});
+          member=store.user(member.id);
+        }
         return finishAuth(res,session,member,200,data.remember!==false);
       }
       if(!user)throw new PortalError(401,'Sign in to continue.');
