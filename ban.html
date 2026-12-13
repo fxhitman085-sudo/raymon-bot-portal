@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08090d"><title>Access Restricted · RAYMON</title>
+<style>
+:root{color-scheme:dark;font:16px/1.55 Inter,system-ui,sans-serif;background:#08090d;color:#f4f6fb}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#381116 0,transparent 45%),linear-gradient(145deg,#08090d,#10131b 65%,#08090d);display:grid;place-items:center;padding:24px;overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 3px,#ffffff05 4px);opacity:.35}
+main{width:min(680px,100%);position:relative;border:1px solid #ffffff1c;border-radius:26px;padding:clamp(24px,6vw,48px);background:#11141dcc;backdrop-filter:blur(18px);box-shadow:0 30px 100px #0009,0 0 70px #b51f2a16}
+.emblem{width:76px;height:76px;border:1px solid #ff596566;border-radius:24px;display:grid;place-items:center;color:#ff6570;font-size:38px;background:#b51f2a16;box-shadow:0 0 42px #b51f2a2a;margin-bottom:24px}
+.eyebrow{letter-spacing:.22em;text-transform:uppercase;color:#ff7780;font-size:11px;font-weight:800}h1{font-size:clamp(30px,7vw,48px);line-height:1.06;margin:10px 0 12px;letter-spacing:-.04em}p{color:#aeb6c5;margin:0 0 18px}.panel{border:1px solid #ffffff16;border-radius:16px;padding:18px;margin-top:18px;background:#ffffff06}.row{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid #ffffff12}.row:last-child{border:0}.row span:first-child{color:#8f9aab}.row strong{text-align:right;overflow-wrap:anywhere}label{display:block;margin:16px 0 7px;font-weight:650}input,textarea{width:100%;border:1px solid #343b49;border-radius:12px;background:#090c12;color:white;padding:13px;font:inherit}textarea{min-height:150px;resize:vertical}button{border:0;border-radius:12px;background:#2868ef;color:white;padding:13px 18px;font:inherit;font-weight:750;cursor:pointer;margin-top:16px;width:100%}button:disabled{opacity:.55;cursor:wait}.muted{font-size:13px;color:#8993a3}#notice,#appeal{display:none}#message{min-height:24px;color:#c5d2e8;margin-top:12px}.case{font-family:ui-monospace,monospace;color:#ff8b94}.status{display:inline-block;padding:4px 9px;border-radius:20px;background:#ffffff12;color:#dbe4f5;font-size:12px;text-transform:uppercase;letter-spacing:.08em}@media(prefers-reduced-motion:no-preference){main{animation:rise .65s cubic-bezier(.2,.8,.2,1) both}@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body><main>
+<div class="emblem" aria-hidden="true">⛨</div><div class="eyebrow">RAYMON · SECURITY NOTICE</div>
+<h1>Access restricted.</h1><p>This account currently has an active restriction. Sign in below to view the case details and, if you wish, request a review.</p>
+<section id="login"><form id="login-form"><label for="email">Account email</label><input id="email" type="email" autocomplete="username" required><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button>View ban notice</button></form></section>
+<section id="notice" class="panel"><div class="row"><span>Restriction</span><strong id="ban-type"></strong></div><div class="row"><span>Reason</span><strong id="ban-reason"></strong></div><div class="row"><span>Case reference</span><strong class="case" id="case-id"></strong></div><div class="row"><span>Issued</span><strong id="issued"></strong></div><div class="row" id="expiry-row"><span>Time remaining</span><strong id="remaining"></strong></div><div class="row"><span>Appeal status</span><strong id="appeal-status"><span class="status">No appeal submitted</span></strong></div>
+<div id="appeal"><label for="appeal-message">Your appeal</label><textarea id="appeal-message" minlength="20" maxlength="3000" placeholder="Explain why you believe this restriction should be reviewed."></textarea><button id="submit-appeal">Request a Review</button><p class="muted">Appeals are reviewed by authorized RAYMON staff. Submitting an appeal does not automatically lift the restriction.</p></div></section>
+<div id="message" role="status" aria-live="polite"></div><p class="muted">If this restriction is temporary, access will be restored automatically when it expires.</p>
+</main><script src="/ban.js" defer></script></body></html>
