@@ -531,6 +531,24 @@
           </form>
           <p id="identity-founder-status" class="small muted" aria-live="polite"></p>
         </details>
+        <details id="staff-appeals-panel" class="panel admin-announcements" hidden>
+          <summary>RAYMON Ban & Appeals Center</summary>
+          <div id="ban-appeals-list"><p class="muted">Appeals will appear here.</p></div>
+          <section id="appeal-permission-controls" hidden>
+            <h3>Founder · Appeal permissions by admin level</h3>
+            <form id="appeal-permission-form">
+              <label for="appeal-permission-level">Administrator level</label>
+              <select id="appeal-permission-level"><option value="1">Adm Lvl 1</option><option value="2">Adm Lvl 2</option><option value="3">Adm Lvl 3</option><option value="4">Adm Lvl 4</option><option value="5">Adm Lvl 5</option><option value="6">Adm Lvl 6</option><option value="7">Adm Lvl 7</option></select>
+              <label><input type="checkbox" name="appealPermission" value="appeals.view"> View submitted appeals</label>
+              <label><input type="checkbox" name="appealPermission" value="appeals.review"> Review appeal details</label>
+              <label><input type="checkbox" name="appealPermission" value="appeals.approve"> Approve appeals and lift bans</label>
+              <label><input type="checkbox" name="appealPermission" value="appeals.reject"> Reject appeals</label>
+              <label><input type="checkbox" name="appealPermission" value="appeals.request_info"> Request more information</label>
+              <label><input type="checkbox" name="appealPermission" value="appeals.notes"> Add internal review notes</label>
+              <button class="button primary" type="submit">Save appeal permissions</button>
+            </form>
+          </section>
+        </details>
         <div id="v3-admin-tools" class="v3-stack">
           <details id="staff-vip-panel" class="panel" hidden><summary>👑 VIP Membership Management</summary><div id="staff-vip"></div></details>
           <details id="staff-diagnostic-panel" class="panel" hidden><summary>🛠️ Pairing Diagnostics Center</summary><div id="staff-diagnostic"></div></details>
