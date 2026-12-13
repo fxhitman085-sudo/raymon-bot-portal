@@ -89,6 +89,7 @@ async function request(path,data){
     throw new Error('Could not reach the portal. Check your connection.');
   });
   const value=await response.json();
+  if(value.redirect){location.assign(value.redirect);return value;}
   if(!response.ok)throw new Error(value.error||'Request failed. Try again.');
   return value;
 }
@@ -831,8 +832,62 @@ $('back-to-bots').addEventListener('click',showBots);
 for(const [id,view] of [['view-vip','vip'],['view-home','home'],['view-wallet','wallet'],['dashboard-wallet','wallet'],['view-buy','buy'],['wallet-buy','buy'],['buy-back','home'],['view-profile','profile'],['avatar-button','profile']]){
   $(id).addEventListener('click',()=>switchView(view));
 }
+async function loadBanAppeals(){
+  const panel=$('staff-appeals-panel'),user=current?.user;
+  if(!panel||!user)return;
+  const permissions=user.staff?.permissions||[],founder=!!user.isOwner;
+  const canView=founder||permissions.includes('appeals.view');
+  panel.hidden=!canView;
+  if(!canView)return;
+  $('appeal-permission-controls').hidden=!founder;
+  const {appeals}=await request('/api/owner/appeals');
+  const host=$('ban-appeals-list');host.replaceChildren();
+  if(!appeals.length)host.append(element('p','No ban appeals have been submitted.','muted'));
+  for(const appeal of appeals){
+    const item=element('article',undefined,'panel'),heading=element('h3',appeal.name+' · '+appeal.caseId);
+    item.append(heading,element('p','Status: '+appeal.status.replaceAll('_',' ')),element('p','Ban: '+appeal.banType+' · '+appeal.banReason));
+    item.append(element('p',appeal.message));
+    if(appeal.response)item.append(element('p','Member response: '+appeal.response,'muted'));
+    if(appeal.internalNote)item.append(element('p','Internal note: '+appeal.internalNote,'muted'));
+    const response=element('textarea');response.rows=3;response.maxLength=1200;response.placeholder='Public response or internal note…';
+    item.append(response);
+    const actions=element('div',undefined,'actions');
+    const addAction=(key,label,permission)=>{
+      if(!founder&&!permissions.includes(permission))return;
+      const button=element('button',label,'button subtle');button.type='button';
+      button.addEventListener('click',()=>action(button,async()=>{
+        await request('/api/owner/appeals',{appealId:appeal.id,action:key,
+          response:response.value,note:response.value});
+        await loadBanAppeals();note('Appeal updated.');
+      }));
+      actions.append(button);
+    };
+    addAction('review','Mark under review','appeals.review');
+    addAction('request_info','Request information','appeals.request_info');
+    addAction('approve','Approve & lift ban','appeals.approve');
+    addAction('reject','Reject appeal','appeals.reject');
+    addAction('note','Save internal note','appeals.notes');
+    item.append(actions);host.append(item);
+  }
+  if(founder){
+    const data=await request('/api/v3/staff');
+    const level=Number($('appeal-permission-level').value||1);
+    const selected=(data.levels||[]).filter(row=>row.level===level&&row.permission.startsWith('appeals.')).map(row=>row.permission);
+    for(const input of document.querySelectorAll('[name="appealPermission"]'))input.checked=selected.includes(input.value);
+  }
+}
+$('appeal-permission-level').addEventListener('change',()=>loadBanAppeals().catch(error=>note(error.message,true)));
+$('appeal-permission-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  action(event.submitter,async()=>{
+    const permissions=[...document.querySelectorAll('[name="appealPermission"]:checked')].map(input=>input.value);
+    await request('/api/owner/appeals',{action:'permissions',level:Number($('appeal-permission-level').value),permissions});
+    note('Appeal permissions saved for Adm Lvl '+$('appeal-permission-level').value+'.');
+  });
+});
 $('view-owner').addEventListener('click',()=>action($('view-owner'),async()=>{
   await openAdminDashboard();
+  await loadBanAppeals();
 }));
 for(const id of ['deploy-cta','public-signup'])$(id).addEventListener('click',()=>openAuth(true));
 for(const id of ['sign-in-link','hero-login','public-login'])$(id).addEventListener('click',event=>{
@@ -851,9 +906,17 @@ $('toggle-password').addEventListener('click',()=>{
 $('search-form').addEventListener('submit',event=>{
   event.preventDefault();action(event.submitter,ownerList);
 });
-$('action').addEventListener('change',()=>{
-  $('amount-field').hidden=!['grant','remove'].includes($('action').value);
-});
+function updateOwnerActionFields(){
+  const operation=$('action').value;
+  $('amount-field').hidden=!['grant','remove'].includes(operation);
+  $('ban-type-field').hidden=operation!=='ban';
+  $('ban-duration-field').hidden=operation!=='ban'||$('ban-type').value!=='temporary';
+  $('ban-custom-hours').hidden=$('ban-duration').value!=='custom';
+}
+$('action').addEventListener('change',updateOwnerActionFields);
+$('ban-type').addEventListener('change',updateOwnerActionFields);
+$('ban-duration').addEventListener('change',updateOwnerActionFields);
+updateOwnerActionFields();
 $('owner-action').addEventListener('submit',event=>{
   event.preventDefault();
   action(event.submitter,async()=>{
@@ -863,7 +926,12 @@ $('owner-action').addEventListener('submit',event=>{
       const description=operation==='ban'?'Ban '+selectedUser.name:($('action').selectedOptions[0].text+' ('+$('amount').value+') for '+selectedUser.name);
       if(!window.confirm(description+'?'))return;
     }
-    await request('/api/owner',{userId:selectedUser.id,action:$('action').value,amount:Number($('amount').value),reason:$('reason').value.trim()});
+    const banDuration=$('ban-duration').value;
+    const durationHours=banDuration==='custom'?Number($('ban-custom-hours').value):Number(banDuration);
+    if(operation==='ban'&&$('ban-type').value==='temporary'&&(!Number.isInteger(durationHours)||durationHours<1||durationHours>720))
+      throw new Error('Choose a temporary duration from 1 to 720 hours.');
+    await request('/api/owner',{userId:selectedUser.id,action:operation,amount:Number($('amount').value),reason:$('reason').value.trim(),
+      banType:$('ban-type').value,durationHours});
     $('reason').value='';
     await ownerList();
     await refresh();
@@ -972,6 +1040,7 @@ $('auth-form').addEventListener('submit',event=>{
       data.referral=referral;
     }
     const view=await request(registering?'/api/auth/register':'/api/auth/login',data);
+    if(view?.banned&&view.noticeUrl){location.assign(view.noticeUrl);return;}
     event.target.reset();
     closeDrawer();
     workspaceView='home';

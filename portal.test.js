@@ -695,7 +695,9 @@ test('a portal ban signs out the user and blocks sign-in until unbanned',async t
   const blocked=await api('/api/auth/login',account);
   assert.equal(blocked.status,403);
   assert.equal(blocked.headers.get('set-cookie'),null);
-  assert.equal((await blocked.json()).error,'You have been banned. Kindly contact the support team.');
+  const blockedBody=await blocked.json();
+  assert.equal(blockedBody.error,'Your account is restricted.');
+  assert.equal(blockedBody.redirect,'/ban');
 
   change('unban');
   assert.equal((await (await api('/api/me',null,oldCookie)).json()).user,null);
@@ -1734,4 +1736,48 @@ test('RAYMON V2 recognizes its saved custom AI name and uses dot prefix by defau
   assert.equal(ai.detect('zimmy: what is the weather?'),'what is the weather?');
   const cfg=require('./bot-runtime-v2/config');
   assert.equal(cfg.prefix,'.');
+});
+
+test('temporary bans expire automatically and restore account access',t=>{
+  const {store,owner,member,clock,advance}=fixture(t);
+  store.admin(owner,member,{action:'ban',reason:'Temporary restriction',banType:'temporary',durationHours:6});
+  const notice=store.banNotice(member);
+  assert.equal(notice.type,'temporary');
+  assert.equal(notice.expiresAt,clock()+6*60*60_000);
+  assert.equal(notice.caseId.startsWith('RAY-'),true);
+  assert.throws(()=>store.requireActive(member),{status:403});
+  advance(6*60*60_000);
+  assert.equal(store.requireActive(member).banned,0);
+  assert.equal(store.banNotice(member),null);
+});
+
+test('ban appeals use level permissions independently and approval lifts the ban',t=>{
+  const {store,owner,member}=fixture(t);
+  const admin=store.register({email:'appeal-admin@example.test',name:'Appeal Admin',digest:'test'}).id;
+  store.admin(owner,member,{action:'ban',reason:'Review requested',banType:'permanent'});
+  const submitted=store.submitBanAppeal(member,'I believe this restriction was applied in error. Please review the account activity.');
+  store.v3.setStaff(owner,{userId:admin,action:'level',level:3});
+  store.v3.setPermissions(owner,{level:3,permissions:['users.view']});
+  store.v3.setAppealPermissions(owner,{level:3,permissions:['appeals.view','appeals.review','appeals.approve']});
+  assert.equal(store.v3.role(store.user(admin)).permissions.includes('users.view'),true);
+  assert.equal(store.v3.role(store.user(admin)).permissions.includes('appeals.approve'),true);
+  assert.equal(store.listBanAppeals(admin).appeals[0].id,submitted.id);
+  const decision=store.reviewBanAppeal(admin,{appealId:submitted.id,action:'approve',response:'Appeal approved. Access restored.'});
+  assert.equal(decision.status,'approved');
+  assert.equal(store.user(member).banned,0);
+  assert.equal(store.banNotice(member),null);
+  assert.equal(store.get("SELECT action FROM v3_audit WHERE action='appeal.approve' ORDER BY id DESC LIMIT 1").action,'appeal.approve');
+});
+
+test('appeal permissions survive normal permission edits and remain Founder-controlled',t=>{
+  const {store,owner,member}=fixture(t);
+  store.v3.setAppealPermissions(owner,{level:4,permissions:['appeals.view','appeals.notes']});
+  store.v3.setPermissions(owner,{level:4,permissions:['tickets.view']});
+  const admin=store.register({email:'appeal-viewer@example.test',name:'Appeal Viewer',digest:'test'}).id;
+  store.v3.setStaff(owner,{userId:admin,action:'level',level:4});
+  const permissions=store.v3.role(store.user(admin)).permissions;
+  assert.equal(permissions.includes('tickets.view'),true);
+  assert.equal(permissions.includes('appeals.view'),true);
+  assert.equal(permissions.includes('appeals.notes'),true);
+  assert.throws(()=>store.v3.setAppealPermissions(admin,{level:4,permissions:[]}),{status:403});
 });

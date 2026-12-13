@@ -102,6 +102,20 @@ class Store {
         updated_at INTEGER NOT NULL DEFAULT 0
       );
     `);
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS account_bans (
+        user_id TEXT PRIMARY KEY REFERENCES users(id), ban_type TEXT NOT NULL CHECK(ban_type IN ('temporary','permanent')),
+        reason TEXT NOT NULL, issued_by TEXT NOT NULL REFERENCES users(id), created INTEGER NOT NULL,
+        expires INTEGER, case_id TEXT NOT NULL UNIQUE
+      );
+      CREATE TABLE IF NOT EXISTS ban_appeals (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), case_id TEXT NOT NULL,
+        message TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'submitted',
+        response TEXT NOT NULL DEFAULT '', internal_note TEXT NOT NULL DEFAULT '',
+        reviewer TEXT REFERENCES users(id), created INTEGER NOT NULL, updated INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS ban_appeals_status ON ban_appeals(status,created DESC);
+    `);
     this.run("INSERT OR IGNORE INTO bot_maintenance (bot_type,enabled,message,updated_at) VALUES ('raymon',0,'',0),('raymon_v2',0,'',0)");
     const catalogueColumns=this.all('PRAGMA table_info(bot_maintenance)').map(column=>column.name);
     if(!catalogueColumns.includes('display_name'))this.db.exec("ALTER TABLE bot_maintenance ADD COLUMN display_name TEXT NOT NULL DEFAULT ''");
@@ -582,7 +596,15 @@ class Store {
   session(token){
     if(!token||token.length>100)return null;
     const row=this.get('SELECT user_id FROM sessions WHERE token=? AND expires>?',hash(token),this.clock());
-    const user=row&&this.user(row.user_id);
+    let user=row&&this.user(row.user_id);
+    if(user?.banned){
+      const ban=this.get('SELECT expires FROM account_bans WHERE user_id=?',user.id);
+      if(ban?.expires&&ban.expires<=this.clock()){
+        this.run('UPDATE users SET banned=0 WHERE id=?',user.id);
+        this.run('DELETE FROM account_bans WHERE user_id=?',user.id);
+        user=this.user(user.id);
+      }
+    }
     return user&&!user.banned&&!user.closed_at?user:null;
   }
   logout(token){if(token)this.run('DELETE FROM sessions WHERE token=?',hash(token));}
@@ -593,6 +615,13 @@ class Store {
   }
   requireActive(userId){
     let user=this.user(userId);
+    if(user?.banned){
+      const nativeBan=this.get('SELECT expires FROM account_bans WHERE user_id=?',userId);
+      if(nativeBan?.expires&&nativeBan.expires<=this.clock()){
+        this.tx(()=>{this.run('UPDATE users SET banned=0 WHERE id=?',userId);this.run('DELETE FROM account_bans WHERE user_id=?',userId);});
+        user=this.user(userId);
+      }
+    }
     if(user?.banned){
       const temporary=this.get("SELECT id,created FROM ai_security_enforcement WHERE user_id=? AND action='temporary_suspend' AND expires<=? ORDER BY created DESC LIMIT 1",userId,this.clock());
       const laterManualBan=temporary&&this.get("SELECT 1 FROM audit WHERE user_id=? AND action='ban' AND created>? LIMIT 1",userId,temporary.created);
@@ -786,7 +815,79 @@ class Store {
       }else throw new PortalError(400,'Unknown bot action.');
     });
   }
-  admin(actorId,targetId,{action,amount,reason,deploymentId}){
+  banNotice(userId){
+    const user=this.user(userId),ban=this.get('SELECT * FROM account_bans WHERE user_id=?',userId);
+    if(!user||!user.banned)return null;
+    if(!ban)return {name:user.name,reason:'Your account has an existing RAYMON restriction.',type:'permanent',
+      issuedAt:user.created,expiresAt:null,caseId:'RAY-LEGACY-'+String(user.id).slice(0,8).toUpperCase(),appeal:null};
+    if(ban.expires&&ban.expires<=this.clock()){
+      this.run('UPDATE users SET banned=0 WHERE id=?',userId);
+      this.run('DELETE FROM account_bans WHERE user_id=?',userId);
+      return null;
+    }
+    const appeal=this.get("SELECT id,status,message,response,created,updated FROM ban_appeals WHERE user_id=? ORDER BY created DESC LIMIT 1",userId);
+    return {name:user.name,reason:ban.reason,type:ban.ban_type,issuedAt:ban.created,expiresAt:ban.expires,caseId:ban.case_id,appeal:appeal||null};
+  }
+  submitBanAppeal(userId,message){
+    if(typeof message!=='string'||message.trim().length<20||message.trim().length>3000)
+      throw new PortalError(400,'Write an appeal between 20 and 3,000 characters.');
+    return this.tx(()=>{
+      const notice=this.banNotice(userId);
+      if(!notice)throw new PortalError(409,'There is no active ban to appeal.');
+      const pending=this.get("SELECT id FROM ban_appeals WHERE user_id=? AND status IN ('submitted','under_review','more_info')",userId);
+      if(pending)throw new PortalError(409,'You already have an appeal awaiting review.');
+      const id=randomUUID(),now=this.clock();
+      this.run('INSERT INTO ban_appeals(id,user_id,case_id,message,created,updated) VALUES (?,?,?,?,?,?)',id,userId,notice.caseId,message.trim(),now,now);
+      this.event(userId,null,'Ban appeal submitted','Your appeal '+notice.caseId+' has been submitted for review.');
+      return {id,caseId:notice.caseId,status:'submitted'};
+    });
+  }
+  respondToBanAppeal(userId,message){
+    if(typeof message!=='string'||message.trim().length<10||message.trim().length>3000)
+      throw new PortalError(400,'Write a response between 10 and 3,000 characters.');
+    return this.tx(()=>{
+      const appeal=this.get("SELECT * FROM ban_appeals WHERE user_id=? AND status='more_info' ORDER BY created DESC LIMIT 1",userId);
+      const notice=this.banNotice(userId);
+      if(!notice||!appeal)throw new PortalError(409,'There is no appeal waiting for more information.');
+      const combined=(appeal.message+'\n\nMember follow-up: '+message.trim()).slice(0,6000);
+      this.run("UPDATE ban_appeals SET message=?,status='submitted',updated=? WHERE id=?",combined,this.clock(),appeal.id);
+      this.event(userId,null,'Appeal information received','Your additional information has been added to case '+appeal.case_id+'.');
+      return {ok:true,caseId:appeal.case_id,status:'submitted'};
+    });
+  }
+  listBanAppeals(actorId){
+    const actor=this.v3.permit(actorId,'appeals.view'),permissions=this.v3.role(actor).permissions;
+    const canReview=!!actor.is_owner||permissions.includes('appeals.review');
+    const canSeeNotes=!!actor.is_owner||permissions.includes('appeals.notes');
+    return {appeals:this.all(`SELECT a.id,a.user_id AS userId,a.case_id AS caseId,
+      CASE WHEN ? THEN a.message ELSE '' END AS message,a.status,a.response,
+      CASE WHEN ? THEN a.internal_note ELSE '' END AS internalNote,
+      a.created,a.updated,a.reviewer,u.name,u.email,b.ban_type AS banType,
+      b.reason AS banReason,b.expires AS expiresAt FROM ban_appeals a JOIN users u ON u.id=a.user_id
+      LEFT JOIN account_bans b ON b.user_id=a.user_id ORDER BY a.updated DESC LIMIT 200`,Number(canReview),Number(canSeeNotes))};
+  }
+  reviewBanAppeal(actorId,{appealId,action,response='',note=''}={}){
+    const permissions={review:'appeals.review',approve:'appeals.approve',reject:'appeals.reject',request_info:'appeals.request_info',note:'appeals.notes'};
+    if(!permissions[action])throw new PortalError(400,'Choose a valid appeal action.');
+    return this.tx(()=>{
+      const actor=this.v3.permit(actorId,permissions[action]),appeal=this.get('SELECT * FROM ban_appeals WHERE id=?',appealId);
+      if(!appeal)throw new PortalError(404,'Appeal not found.');
+      if(typeof response!=='string'||response.length>1200||typeof note!=='string'||note.length>1200)
+        throw new PortalError(400,'Review notes and responses must be under 1,200 characters.');
+      const status=action==='approve'?'approved':action==='reject'?'rejected':action==='request_info'?'more_info':'under_review';
+      if(action==='note')this.run('UPDATE ban_appeals SET internal_note=?,reviewer=?,updated=? WHERE id=?',note.trim(),actorId,this.clock(),appealId);
+      else this.run('UPDATE ban_appeals SET status=?,response=?,reviewer=?,updated=? WHERE id=?',status,response.trim(),actorId,this.clock(),appealId);
+      if(action==='approve'){
+        this.run('UPDATE users SET banned=0 WHERE id=?',appeal.user_id);
+        this.run('DELETE FROM account_bans WHERE user_id=?',appeal.user_id);
+        this.run('DELETE FROM sessions WHERE user_id=?',appeal.user_id);
+      }
+      if(action!=='note')this.event(appeal.user_id,null,'Ban appeal '+status,response.trim()||'Your appeal status is now '+status+'.');
+      this.v3.audit(actorId,'appeal.'+action,appeal.case_id,'Appeal '+status+' · '+appeal.user_id+(response.trim()?' · '+response.trim():''));
+      return {ok:true,status};
+    });
+  }
+  admin(actorId,targetId,{action,amount,reason,deploymentId,banType='permanent',durationHours}){
     if(!['grant','remove','ban','unban','pause','cancel'].includes(action)||typeof reason!=='string'||!reason.trim()||reason.length>180)
       throw new PortalError(400,'Choose an action and enter a reason of up to 180 characters.');
     reason=reason.trim();
@@ -807,6 +908,18 @@ class Store {
       }else{
         if(target.is_owner&&action==='ban')throw new PortalError(409,'The owner account is protected.');
         if(action==='ban'||action==='unban'){
+          if(action==='ban'){
+            if(!['temporary','permanent'].includes(banType))throw new PortalError(400,'Choose temporary or permanent ban.');
+            const expires=banType==='temporary'?(Number.isFinite(durationHours)&&durationHours>=1&&durationHours<=720?this.clock()+Math.round(durationHours*3_600_000):null):null;
+            if(banType==='temporary'&&!expires)throw new PortalError(400,'Choose a temporary duration between 1 and 720 hours.');
+            const caseId='RAY-'+this.clock().toString(36).toUpperCase()+'-'+randomBytes(3).toString('hex').toUpperCase();
+            this.run('INSERT INTO account_bans(user_id,ban_type,reason,issued_by,created,expires,case_id) VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET ban_type=excluded.ban_type,reason=excluded.reason,issued_by=excluded.issued_by,created=excluded.created,expires=excluded.expires,case_id=excluded.case_id',
+              targetId,banType,reason,actorId,this.clock(),expires,caseId);
+          }else if(action==='unban'){
+            const existing=this.get('SELECT issued_by FROM account_bans WHERE user_id=?',targetId);
+            if(existing&&existing.issued_by!==actorId&&!actor.is_owner)throw new PortalError(403,'Only the Founder can override another administrator’s ban.');
+            this.run('DELETE FROM account_bans WHERE user_id=?',targetId);
+          }
           this.run('UPDATE users SET banned=? WHERE id=?',Number(action==='ban'),targetId);
           if(action==='ban'||target.banned){
             this.run('DELETE FROM sessions WHERE user_id=?',targetId);

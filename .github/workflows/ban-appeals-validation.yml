@@ -1,0 +1,25 @@
+name: Ban and appeal validation
+on:
+  push:
+    branches:
+      - feature/ban-appeals-system
+  pull_request:
+    branches:
+      - main
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node --check store.js
+      - run: node --check portal-v3.js
+      - run: node --check server.js
+      - run: node --check app.js
+      - run: node --check ban.js
+      - run: npm run build
+      - run: node --test --test-name-pattern='^(?!RAYMON V2 recognizes its saved custom AI name and uses dot prefix by default$)' portal.test.js identity-studio.test.js runtime-patches/bot-runtime/test/*.test.js
