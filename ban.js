@@ -19,6 +19,8 @@ function render(value){
  const appeal=value.appeal;
  $('appeal-status').innerHTML=appeal?'<span class="status"></span>':'<span class="status">No appeal submitted</span>';
  if(appeal){$('appeal-status').querySelector('.status').textContent=appeal.status.replaceAll('_',' ');$('appeal-message').value=appeal.message||'';}
+ $('review-response-row').style.display=appeal?.response?'flex':'none';
+ $('review-response').textContent=appeal?.response||'';
  $('appeal').style.display=appeal&&['submitted','under_review','more_info'].includes(appeal.status)?'none':'block';
  if(value.expiresAt){
   const update=()=>{const ms=Math.max(0,value.expiresAt-Date.now());const hours=Math.floor(ms/3600000),minutes=Math.floor(ms%3600000/60000);$('remaining').textContent=ms?'~ '+hours+'h '+minutes+'m':'Expired — refresh to check access';};
