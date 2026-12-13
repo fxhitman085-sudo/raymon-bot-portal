@@ -89,6 +89,7 @@ async function request(path,data){
     throw new Error('Could not reach the portal. Check your connection.');
   });
   const value=await response.json();
+  if(value.redirect){location.assign(value.redirect);return value;}
   if(!response.ok)throw new Error(value.error||'Request failed. Try again.');
   return value;
 }
