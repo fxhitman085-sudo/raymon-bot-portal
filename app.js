@@ -851,9 +851,17 @@ $('toggle-password').addEventListener('click',()=>{
 $('search-form').addEventListener('submit',event=>{
   event.preventDefault();action(event.submitter,ownerList);
 });
-$('action').addEventListener('change',()=>{
-  $('amount-field').hidden=!['grant','remove'].includes($('action').value);
-});
+function updateOwnerActionFields(){
+  const operation=$('action').value;
+  $('amount-field').hidden=!['grant','remove'].includes(operation);
+  $('ban-type-field').hidden=operation!=='ban';
+  $('ban-duration-field').hidden=operation!=='ban'||$('ban-type').value!=='temporary';
+  $('ban-custom-hours').hidden=$('ban-duration').value!=='custom';
+}
+$('action').addEventListener('change',updateOwnerActionFields);
+$('ban-type').addEventListener('change',updateOwnerActionFields);
+$('ban-duration').addEventListener('change',updateOwnerActionFields);
+updateOwnerActionFields();
 $('owner-action').addEventListener('submit',event=>{
   event.preventDefault();
   action(event.submitter,async()=>{
@@ -863,7 +871,12 @@ $('owner-action').addEventListener('submit',event=>{
       const description=operation==='ban'?'Ban '+selectedUser.name:($('action').selectedOptions[0].text+' ('+$('amount').value+') for '+selectedUser.name);
       if(!window.confirm(description+'?'))return;
     }
-    await request('/api/owner',{userId:selectedUser.id,action:$('action').value,amount:Number($('amount').value),reason:$('reason').value.trim()});
+    const banDuration=$('ban-duration').value;
+    const durationHours=banDuration==='custom'?Number($('ban-custom-hours').value):Number(banDuration);
+    if(operation==='ban'&&$('ban-type').value==='temporary'&&(!Number.isInteger(durationHours)||durationHours<1||durationHours>720))
+      throw new Error('Choose a temporary duration from 1 to 720 hours.');
+    await request('/api/owner',{userId:selectedUser.id,action:operation,amount:Number($('amount').value),reason:$('reason').value.trim(),
+      banType:$('ban-type').value,durationHours});
     $('reason').value='';
     await ownerList();
     await refresh();
