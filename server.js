@@ -12,7 +12,7 @@ const kdf={N:32768,r:8,p:3,maxmem:40*1024*1024};
 const dummySalt=randomBytes(16).toString('hex');
 
 const random=()=>randomBytes(32).toString('base64url');
-const staticFiles=new Map([['/overdrive.css',['overdrive.css','text/css; charset=utf-8']],['/overdrive.js',['overdrive.js','text/javascript; charset=utf-8']],['/',['index.html','text/html; charset=utf-8']],['/recruitment-ui.js',['recruitment-ui.js','text/javascript; charset=utf-8']],['/identity-ui.js',['identity-ui.js','text/javascript; charset=utf-8']],['/ai-support-ui.js',['ai-support-ui.js','text/javascript; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/catalogue-ui.js',['catalogue-ui.js','text/javascript; charset=utf-8']],['/portal-v3-ui.js',['portal-v3-ui.js','text/javascript; charset=utf-8']],['/vip-ui.js',['vip-ui.js','text/javascript; charset=utf-8']],['/cc4.js',['cc4.js','text/javascript; charset=utf-8']],['/community-v5-ui.js',['community-v5-ui.js','text/javascript; charset=utf-8']],['/vip-silver.svg',['vip-silver.svg','image/svg+xml']],['/vip-gold.svg',['vip-gold.svg','image/svg+xml']],['/vip-diamond.svg',['vip-diamond.svg','image/svg+xml']],['/raymon-logo.svg',['raymon-logo.svg','image/svg+xml']],['/raymon-icon.svg',['raymon-icon.svg','image/svg+xml']],['/manifest.webmanifest',['manifest.webmanifest','application/manifest+json; charset=utf-8']],['/service-worker.js',['service-worker.js','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']],['/portal-hero.jpg',['portal-hero.jpg','image/jpeg']],['/raymon-brand.jpg',['bot-runtime/assets/announcements.jpg','image/jpeg']]]);
+const staticFiles=new Map([['/ban',['ban.html','text/html; charset=utf-8']],['/ban.js',['ban.js','text/javascript; charset=utf-8']],['/overdrive.css',['overdrive.css','text/css; charset=utf-8']],['/overdrive.js',['overdrive.js','text/javascript; charset=utf-8']],['/',['index.html','text/html; charset=utf-8']],['/recruitment-ui.js',['recruitment-ui.js','text/javascript; charset=utf-8']],['/identity-ui.js',['identity-ui.js','text/javascript; charset=utf-8']],['/ai-support-ui.js',['ai-support-ui.js','text/javascript; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/catalogue-ui.js',['catalogue-ui.js','text/javascript; charset=utf-8']],['/portal-v3-ui.js',['portal-v3-ui.js','text/javascript; charset=utf-8']],['/vip-ui.js',['vip-ui.js','text/javascript; charset=utf-8']],['/cc4.js',['cc4.js','text/javascript; charset=utf-8']],['/community-v5-ui.js',['community-v5-ui.js','text/javascript; charset=utf-8']],['/vip-silver.svg',['vip-silver.svg','image/svg+xml']],['/vip-gold.svg',['vip-gold.svg','image/svg+xml']],['/vip-diamond.svg',['vip-diamond.svg','image/svg+xml']],['/raymon-logo.svg',['raymon-logo.svg','image/svg+xml']],['/raymon-icon.svg',['raymon-icon.svg','image/svg+xml']],['/manifest.webmanifest',['manifest.webmanifest','application/manifest+json; charset=utf-8']],['/service-worker.js',['service-worker.js','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']],['/portal-hero.jpg',['portal-hero.jpg','image/jpeg']],['/raymon-brand.jpg',['bot-runtime/assets/announcements.jpg','image/jpeg']]]);
 const equal=(left,right)=>typeof left==='string'&&typeof right==='string'&&Buffer.byteLength(left)===Buffer.byteLength(right)&&timingSafeEqual(Buffer.from(left),Buffer.from(right));
 const cookieValue=(req,name)=>req.headers.cookie?.split(';').map(part=>part.trim()).find(part=>part.startsWith(name+'='))?.slice(name.length+1);
 const json=(res,code,body)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(body));};
@@ -361,6 +361,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         return json(res,200,{profile});
       }
       if(method==='POST'&&route==='/api/appeals/login'){
+        if(req.headers.origin!==origin)throw new PortalError(403,'Request origin not allowed.');
         const data=await body(req),email=emailAddress(data?.email);
         if(!email||typeof data?.password!=='string'||data.password.length>128)throw new PortalError(401,'Email or password is incorrect.');
         rateLimit(req,email,'ban-appeal-login');
@@ -371,6 +372,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         return json(res,200,{notice});
       }
       if(method==='POST'&&route==='/api/appeals'){
+        if(req.headers.origin!==origin)throw new PortalError(403,'Request origin not allowed.');
         const data=await body(req),email=emailAddress(data?.email);
         if(!email||typeof data?.password!=='string'||data.password.length>128)throw new PortalError(401,'Email or password is incorrect.');
         rateLimit(req,email,'ban-appeal-submit');
@@ -433,6 +435,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
           throw new PortalError(401,'Email or password is incorrect.');
         const member=store.user(saved.user_id);
         if(!member||member.closed_at)throw new PortalError(401,'Email or password is incorrect.');
+        if(member.banned)return json(res,200,{banned:true,noticeUrl:'/ban'});
         return finishAuth(res,session,member,200,data.remember!==false);
       }
       if(!user)throw new PortalError(401,'Sign in to continue.');
