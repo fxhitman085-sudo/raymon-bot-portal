@@ -9,6 +9,12 @@ const PERMISSIONS={
   'tickets.close':'Close tickets',
   'users.view':'Search user accounts',
   'users.moderate':'Ban or unban regular users',
+  'appeals.view':'View submitted ban appeals',
+  'appeals.review':'Review ban appeal details',
+  'appeals.approve':'Approve ban appeals and lift bans',
+  'appeals.reject':'Reject ban appeals',
+  'appeals.request_info':'Request more information on appeals',
+  'appeals.notes':'Add internal appeal review notes',
   'coins.view':'View user balances and coin history',
   'coins.adjust':'Adjust regular user balances',
   'deployments.view':'View deployments',
@@ -256,6 +262,17 @@ class PortalV3 {
       this.s.run('DELETE FROM v3_permissions WHERE level=?',level);
       for(const key of new Set(permissions))this.s.run('INSERT INTO v3_permissions VALUES (?,?)',level,key);
       this.audit(id,'admin.permissions',String(level),permissions.join(', ')||'All permissions cleared');
+    });
+  }
+  setAppealPermissions(id,{level,permissions}={}){
+    return this.s.tx(()=>{
+      this.permit(id,'founder');
+      const allowed=['appeals.view','appeals.review','appeals.approve','appeals.reject','appeals.request_info','appeals.notes'];
+      if(!Number.isInteger(level)||level<1||level>7||!Array.isArray(permissions)||permissions.length>allowed.length||
+        !permissions.every(key=>allowed.includes(key)))this.fail(400,'Choose an administrator level and valid appeal permissions.');
+      this.s.run('DELETE FROM v3_permissions WHERE level=? AND permission LIKE ?',level,'appeals.%');
+      for(const key of new Set(permissions))this.s.run('INSERT INTO v3_permissions VALUES (?,?)',level,key);
+      this.audit(id,'appeal.permissions',String(level),permissions.join(', ')||'All appeal permissions cleared');
     });
   }
   setStaff(id,{userId,action,level,reason=''}={}){
