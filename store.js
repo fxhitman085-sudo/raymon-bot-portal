@@ -842,6 +842,19 @@ class Store {
       return {id,caseId:notice.caseId,status:'submitted'};
     });
   }
+  respondToBanAppeal(userId,message){
+    if(typeof message!=='string'||message.trim().length<10||message.trim().length>3000)
+      throw new PortalError(400,'Write a response between 10 and 3,000 characters.');
+    return this.tx(()=>{
+      const appeal=this.get("SELECT * FROM ban_appeals WHERE user_id=? AND status='more_info' ORDER BY created DESC LIMIT 1",userId);
+      const notice=this.banNotice(userId);
+      if(!notice||!appeal)throw new PortalError(409,'There is no appeal waiting for more information.');
+      const combined=(appeal.message+'\n\nMember follow-up: '+message.trim()).slice(0,6000);
+      this.run("UPDATE ban_appeals SET message=?,status='submitted',updated=? WHERE id=?",combined,this.clock(),appeal.id);
+      this.event(userId,null,'Appeal information received','Your additional information has been added to case '+appeal.case_id+'.');
+      return {ok:true,caseId:appeal.case_id,status:'submitted'};
+    });
+  }
   listBanAppeals(actorId){
     const actor=this.v3.permit(actorId,'appeals.view'),permissions=this.v3.role(actor).permissions;
     const canReview=!!actor.is_owner||permissions.includes('appeals.review');
