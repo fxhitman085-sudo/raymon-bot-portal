@@ -360,6 +360,24 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         if(!profile)throw new PortalError(404,'This profile is unavailable.');
         return json(res,200,{profile});
       }
+      if(method==='POST'&&route==='/api/appeals/login'){
+        const data=await body(req),email=emailAddress(data?.email);
+        if(!email||typeof data?.password!=='string'||data.password.length>128)throw new PortalError(401,'Email or password is incorrect.');
+        rateLimit(req,email,'ban-appeal-login');
+        const saved=store.password(email),encoded=await passwordWork(data.password,saved?.digest.split(':')[0]||dummySalt);
+        if(!saved||!equal(encoded,saved.digest))throw new PortalError(401,'Email or password is incorrect.');
+        const member=store.user(saved.user_id),notice=member?.banned&&store.banNotice(member.id);
+        if(!notice)throw new PortalError(409,'This account does not have an active ban.');
+        return json(res,200,{notice});
+      }
+      if(method==='POST'&&route==='/api/appeals'){
+        const data=await body(req),email=emailAddress(data?.email);
+        if(!email||typeof data?.password!=='string'||data.password.length>128)throw new PortalError(401,'Email or password is incorrect.');
+        rateLimit(req,email,'ban-appeal-submit');
+        const saved=store.password(email),encoded=await passwordWork(data.password,saved?.digest.split(':')[0]||dummySalt);
+        if(!saved||!equal(encoded,saved.digest))throw new PortalError(401,'Email or password is incorrect.');
+        return json(res,201,store.submitBanAppeal(saved.user_id,data.message));
+      }
       if(!route.startsWith('/api/'))throw new PortalError(404,'Page not found.');
       const session=cookieValue(req,sessionName);
       const user=store.session(session);
@@ -770,6 +788,13 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       if(route==='/api/owner/admin-number'&&method==='POST'){
         const data=await body(req);
         store.setAdminNumberVisibility(user.id,data.userId,data.visible);
+        return json(res,200,{ok:true});
+      }
+      if(route==='/api/owner/appeals'&&method==='GET')return json(res,200,store.listBanAppeals(user.id));
+      if(route==='/api/owner/appeals'&&method==='POST'){
+        const data=await body(req);
+        if(data?.action==='permissions')store.v3.setAppealPermissions(user.id,data);
+        else return json(res,200,store.reviewBanAppeal(user.id,data));
         return json(res,200,{ok:true});
       }
       if(route==='/api/owner'&&method==='GET'){
