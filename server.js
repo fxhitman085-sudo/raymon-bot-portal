@@ -421,7 +421,8 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         if(member.banned){
           const notice=store.banNotice(member.id);
           if(notice){const token=random();banAccess.set(token,{userId:member.id,expires:Date.now()+30*60_000});res.setHeader('Set-Cookie',cookie(banAccessName,token,1800));}
-          return json(res,403,{error:BAN_MESSAGE,banned:true,noticeUrl:'/ban',redirect:'/ban'});
+          if(notice)return json(res,403,{error:BAN_MESSAGE,banned:true,noticeUrl:'/ban',redirect:'/ban'});
+          throw new PortalError(403,BAN_MESSAGE);
         }
         const credentials=store.all('SELECT credential_id,transports FROM raymon_passkeys WHERE user_id=?',member.id);
         if(!credentials.length)return json(res,404,{error:'Face Unlock is not set up for this account on a registered device.'});
