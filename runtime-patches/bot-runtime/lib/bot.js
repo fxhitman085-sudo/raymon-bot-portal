@@ -398,9 +398,10 @@ function messageSender(message,sock){
 
 function acceptSelfCommand(message,sock,config,sentIds=[],prefix=config.prefix,senderNumber){
   const ownJid=jidNormalizedUser(sock.user?.id||'');
-  if(!isOwnerJid(config,ownJid)&&!(message.key?.fromMe&&isOwnerNumber(config,senderNumber)))return false;
   const remote=jidNormalizedUser(message.key.remoteJid||'');
   const ownLid=sock.user?.lid?jidNormalizedUser(sock.user.lid):null;
+  const verifiedSelfChat=!!message.key?.fromMe&&(remote===ownJid||!!ownLid&&remote===ownLid);
+  if(!isOwnerJid(config,ownJid)&&!verifiedSelfChat&&!(message.key?.fromMe&&isOwnerNumber(config,senderNumber)))return false;
   if(!/@(s\.whatsapp\.net|lid|g\.us)$/.test(remote))return false;
   if(!message.key.id||sentIds.includes(message.key.id))return false;
   return extractText(message.message).trim().startsWith(prefix);
