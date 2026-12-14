@@ -417,7 +417,7 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
         const normalizeJid=value=>String(value||'').replace(/:\d+@/,'@');
         const selfJids=[sock.user?.id,sock.user?.lid,bot.authState?.creds?.me?.id,bot.authState?.creds?.me?.lid,phone.slice(1)+'@s.whatsapp.net']
           .filter(Boolean).map(normalizeJid);
-        const selfChat=fromMe&&selfJids.includes(normalizeJid(jid));
+        let mappedSelf=false;if(fromMe&&jid.endsWith('@lid')){try{const mapped=await sock.signalRepository?.lidMapping?.getPNForLID?.(jid);mappedSelf=String(mapped||'').replace(/:\d+@/,'@').split('@')[0]===String(phone).replace(/\D/g,'');}catch{}}const selfChat=fromMe&&(selfJids.includes(normalizeJid(jid))||mappedSelf);
         if((fromMe&&!selfChat)||!message.message||!bot.canProcessMessages?.())continue;
         if(!jid||jid==='status@broadcast')continue;
         const text=extractV2Text(message.message);
