@@ -958,6 +958,7 @@ function authMode(register){
   $('auth-password').minLength=register?12:1;
   $('auth-submit').textContent=register?'Create account':'Sign in';
   $('show-recovery').hidden=register;
+  $('auth-face-unlock').hidden=register;
   for(const [id,active] of [['auth-login',!register],['auth-register',register]]){
     $(id).classList.toggle('selected',active);
     $(id).setAttribute('aria-pressed',String(active));
@@ -1029,6 +1030,56 @@ $('reset-form').addEventListener('submit',event=>{
     $('auth-email').focus();
   });
 });
+function base64urlToBuffer(value){
+  const base64=String(value).replace(/-/g,'+').replace(/_/g,'/');
+  const binary=atob(base64+'='.repeat((4-base64.length%4)%4));
+  return Uint8Array.from(binary,char=>char.charCodeAt(0)).buffer;
+}
+function bufferToBase64url(value){
+  const bytes=new Uint8Array(value);let binary='';
+  for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+  return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function webauthnOptions(options){
+  const publicKey={...options,challenge:base64urlToBuffer(options.challenge)};
+  if(options.user)publicKey.user={...options.user,id:base64urlToBuffer(options.user.id)};
+  for(const key of ['allowCredentials','excludeCredentials'])if(options[key])
+    publicKey[key]=options[key].map(item=>({...item,id:base64urlToBuffer(item.id)}));
+  return publicKey;
+}
+function serializePasskey(credential){
+  const response=credential.response;
+  const output={id:credential.id,rawId:bufferToBase64url(credential.rawId),type:credential.type,
+    response:{clientDataJSON:bufferToBase64url(response.clientDataJSON)}};
+  if(response.attestationObject)output.response.attestationObject=bufferToBase64url(response.attestationObject);
+  if(response.authenticatorData)output.response.authenticatorData=bufferToBase64url(response.authenticatorData);
+  if(response.signature)output.response.signature=bufferToBase64url(response.signature);
+  if(response.userHandle)output.response.userHandle=bufferToBase64url(response.userHandle);
+  if(typeof response.getTransports==='function')output.response.transports=response.getTransports();
+  return output;
+}
+async function updateFaceUnlockVisibility(){
+  const button=$('auth-face-unlock');
+  if(!button||registering||!$('auth-email').value.includes('@')||!window.PublicKeyCredential||!navigator.credentials){if(button)button.hidden=true;return;}
+  try{
+    const platform=await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+    if(!platform){button.hidden=true;return;}
+    const result=await request('/api/auth/passkey/availability',{email:$('auth-email').value.trim()});
+    button.hidden=!result.available;
+  }catch{button.hidden=true;}
+}
+$('auth-email').addEventListener('change',updateFaceUnlockVisibility);
+$('auth-email').addEventListener('blur',updateFaceUnlockVisibility);
+$('auth-face-unlock').addEventListener('click',()=>action($('auth-face-unlock'),async()=>{
+  if(!window.PublicKeyCredential||!navigator.credentials)throw new Error('This browser does not support device passkeys.');
+  const email=$('auth-email').value.trim();
+  if(!email.includes('@'))throw new Error('Enter your registered Gmail address first.');
+  const pending=await request('/api/auth/passkey/login/options',{email});
+  const credential=await navigator.credentials.get({publicKey:webauthnOptions(pending.options)});
+  if(!credential)throw new Error('Face Unlock was cancelled.');
+  const view=await request('/api/auth/passkey/login/verify',{token:pending.token,response:serializePasskey(credential)});
+  $('auth-form').reset();closeDrawer();workspaceView='home';draw(view);window.scrollTo(0,0);
+}));
 $('auth-form').addEventListener('submit',event=>{
   event.preventDefault();
   action(event.submitter,async()=>{
@@ -1156,6 +1207,7 @@ for(const button of document.querySelectorAll('.copy-referral'))button.addEventL
   note('Referral link copied.');
 }));
 function profileTab(name){
+  if(name==='security')void loadPasskeys();
   for(const button of document.querySelectorAll('[data-profile-tab]')){
     const key=button.dataset.profileTab;
     button.setAttribute('aria-pressed',String(key===name));
@@ -1163,6 +1215,43 @@ function profileTab(name){
   }
 }
 for(const button of document.querySelectorAll('[data-profile-tab]'))button.addEventListener('click',()=>profileTab(button.dataset.profileTab));
+
+async function loadPasskeys(){
+  const list=$('passkey-device-list');if(!list)return;
+  try{
+    const result=await request('/api/auth/passkeys');
+    list.replaceChildren();
+    if(!result.passkeys.length){list.append(element('li','No devices registered yet.','muted'));return;}
+    for(const device of result.passkeys){
+      const item=element('li',undefined,'passkey-device');
+      const details=element('span',undefined);
+      details.append(element('strong',device.deviceName),element('small','Added '+formatDate(device.created)+(device.lastUsed?' · Last used '+formatDate(device.lastUsed):'')));
+      const remove=element('button','Remove','button subtle');
+      remove.type='button';
+      remove.addEventListener('click',()=>action(remove,async()=>{
+        const password=$('passkey-action-password').value;
+        if(!password)throw new Error('Enter your password below to remove a device.');
+        await request('/api/auth/passkey/remove',{id:device.id,password});
+        $('passkey-action-password').value='';await loadPasskeys();note('Passkey removed from this account.');
+      }));
+      item.append(details,remove);list.append(item);
+    }
+  }catch(error){list.replaceChildren(element('li',error.message,'muted'));}
+}
+$('passkey-enroll').addEventListener('click',()=>action($('passkey-enroll'),async()=>{
+  const password=$('passkey-enroll-password').value;
+  if(!password)throw new Error('Enter your current password to register this device.');
+  if(!window.PublicKeyCredential||!navigator.credentials)throw new Error('This browser does not support device passkeys.');
+  const deviceName=$('passkey-device-name').value.trim()||'This device';
+  const pending=await request('/api/auth/passkey/register/options',{password});
+  const credential=await navigator.credentials.create({publicKey:webauthnOptions(pending.options)});
+  if(!credential)throw new Error('Device registration was cancelled.');
+  await request('/api/auth/passkey/register/verify',{token:pending.token,response:serializePasskey(credential),deviceName});
+  $('passkey-enroll-password').value='';
+  $('passkey-status').textContent='This device is now registered for RAYMON Face Unlock.';
+  await loadPasskeys();note('Face Unlock enabled on this device.');
+}));
+
 profileTab('information');
 $('avatar-form').addEventListener('submit',event=>{
   event.preventDefault();
