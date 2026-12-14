@@ -24,6 +24,8 @@ jobs:
         run: npm install --package-lock-only --ignore-scripts
       - name: Install locked dependencies
         run: npm ci
+      - name: Build bundled bot runtimes
+        run: npm run build
       - name: Run portal tests
         run: npm test
       - name: Commit synchronized lockfile
