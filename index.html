@@ -82,7 +82,7 @@
           <button id="auth-submit" class="button primary" type="submit">Sign in</button>
           <button id="auth-face-unlock" class="button subtle face-unlock-button" type="button" hidden>
             <svg class="face-unlock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/><path d="M9 10h.01M15 10h.01M9 16c1.8 1.4 4.2 1.4 6 0"/></svg>
-            <span>Unlock with Face Unlock</span>
+            <span>Unlock with fingerprint</span>
           </button>
           <button id="show-recovery" class="button subtle" type="button" hidden>Forgot password?</button>
         </form>
@@ -426,7 +426,7 @@
           <label for="password-confirm">Confirm New Password</label><input id="password-confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
           <button class="button primary" type="submit">Change Password</button></form>
           <div id="passkey-security" class="passkey-security">
-            <h3>RAYMON Face Unlock</h3>
+            <h3>RAYMON Fingerprint Unlock</h3>
             <p class="muted">Use your device's built-in biometric security or screen lock to sign in. RAYMON never receives or stores your face or fingerprint data.</p>
             <label for="passkey-device-name">Device name</label><input id="passkey-device-name" maxlength="48" value="My device" autocomplete="off">
             <label for="passkey-enroll-password">Confirm your password to add a device</label><input id="passkey-enroll-password" type="password" autocomplete="current-password" maxlength="128">

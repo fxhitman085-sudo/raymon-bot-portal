@@ -1077,7 +1077,7 @@ $('auth-face-unlock').addEventListener('click',()=>action($('auth-face-unlock'),
   if(!email.includes('@'))throw new Error('Enter your registered Gmail address first.');
   const pending=await request('/api/auth/passkey/login/options',{email});
   const credential=await navigator.credentials.get({publicKey:webauthnOptions(pending.options)});
-  if(!credential)throw new Error('Face Unlock was cancelled.');
+  if(!credential)throw new Error('Fingerprint unlock was cancelled.');
   const view=await request('/api/auth/passkey/login/verify',{token:pending.token,response:serializePasskey(credential)});
   const faceButton=$('auth-face-unlock');
   faceButton.classList.add('success');
@@ -1255,8 +1255,8 @@ $('passkey-enroll').addEventListener('click',()=>action($('passkey-enroll'),asyn
   if(!credential)throw new Error('Device registration was cancelled.');
   await request('/api/auth/passkey/register/verify',{token:pending.token,response:serializePasskey(credential),deviceName});
   $('passkey-enroll-password').value='';
-  $('passkey-status').textContent='This device is now registered for RAYMON Face Unlock.';
-  await loadPasskeys();note('Face Unlock enabled on this device.');
+  $('passkey-status').textContent='This device is now registered for RAYMON Fingerprint Unlock.';
+  await loadPasskeys();note('Fingerprint unlock enabled on this device.');
 }));
 
 profileTab('information');
