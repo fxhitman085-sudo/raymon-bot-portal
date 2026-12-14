@@ -80,6 +80,10 @@
           <p id="auth-password-hint" class="small" hidden>Use at least 12 characters.</p>
 
           <button id="auth-submit" class="button primary" type="submit">Sign in</button>
+          <button id="auth-face-unlock" class="button subtle face-unlock-button" type="button" hidden>
+            <svg class="face-unlock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/><path d="M9 10h.01M15 10h.01M9 16c1.8 1.4 4.2 1.4 6 0"/></svg>
+            <span>Unlock with Face Unlock</span>
+          </button>
           <button id="show-recovery" class="button subtle" type="button" hidden>Forgot password?</button>
         </form>
         <form id="recovery-form" hidden>
@@ -420,7 +424,17 @@
           <form id="password-change-form"><label for="password-current">Current Password</label><input id="password-current" type="password" autocomplete="current-password" required maxlength="128">
           <label for="password-new">New Password</label><input id="password-new" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
           <label for="password-confirm">Confirm New Password</label><input id="password-confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
-          <button class="button primary" type="submit">Change Password</button></form></article>
+          <button class="button primary" type="submit">Change Password</button></form>
+          <div class="passkey-security">
+            <h3>RAYMON Face Unlock</h3>
+            <p class="muted">Use your device's built-in biometric security or screen lock to sign in. RAYMON never receives or stores your face or fingerprint data.</p>
+            <label for="passkey-device-name">Device name</label><input id="passkey-device-name" maxlength="48" value="My device" autocomplete="off">
+            <label for="passkey-enroll-password">Confirm your password to add a device</label><input id="passkey-enroll-password" type="password" autocomplete="current-password" maxlength="128">
+            <button id="passkey-enroll" class="button subtle" type="button">Add this device</button>
+            <p id="passkey-status" class="small" role="status"></p>
+            <h3>Registered devices</h3><ul id="passkey-device-list" class="passkey-device-list"><li class="muted">Loading registered devices…</li></ul>
+            <label for="passkey-action-password">Confirm password to remove a device</label><input id="passkey-action-password" type="password" autocomplete="current-password" maxlength="128">
+          </div></article>
         <article id="profile-appearance" class="panel profile-panel" hidden><h2>Appearance</h2>
           <form id="appearance-form"><label for="theme-select">Color theme</label><select id="theme-select"><option value="dark">Dark Mode</option><option value="light">Light Mode</option><option value="midnight">VIP Midnight</option><option value="silver">VIP Silver</option><option value="gold">VIP Gold</option><option value="ocean">VIP Ocean</option><option value="royal">VIP Royal</option><option value="diamond">VIP Diamond</option><option value="graphite">VIP Graphite</option></select><button type="submit" class="button primary">Save Appearance</button></form></article>
         <article id="identity-studio-panel" class="panel profile-panel"><h2>RAYMON Identity Studio</h2><p class="muted">Personalise your public profile with built-in designs and saved appearances.</p></article>
