@@ -5,6 +5,7 @@ const {randomBytes,scrypt,timingSafeEqual}=require('node:crypto');
 const {promisify}=require('node:util');
 const {isIP}=require('node:net');
 const sharp=require('sharp');
+const {generateRegistrationOptions,verifyRegistrationResponse,generateAuthenticationOptions,verifyAuthenticationResponse}=require('@simplewebauthn/server');
 const {Store,PortalError,OWNER_EMAIL,BAN_MESSAGE}=require('./store');
 const {startWorker}=require('./worker');
 const derive=promisify(scrypt);
@@ -231,6 +232,12 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
   const recoveryName=secure?'__Host-raymon-recovery':'raymon-recovery';
   const banAccessName=secure?'__Host-raymon-ban':'raymon-ban';
   const banAccess=new Map();
+  const passkeyChallenges=new Map();
+  store.db.exec(`CREATE TABLE IF NOT EXISTS raymon_passkeys (
+    credential_id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    public_key TEXT NOT NULL, counter INTEGER NOT NULL DEFAULT 0, transports TEXT NOT NULL DEFAULT '[]',
+    device_name TEXT NOT NULL, created INTEGER NOT NULL, last_used INTEGER
+  ); CREATE INDEX IF NOT EXISTS raymon_passkeys_user ON raymon_passkeys(user_id,created)`);
   const banMember=req=>{const token=cookieValue(req,banAccessName),entry=token&&banAccess.get(token);if(!entry||entry.expires<=Date.now()){if(token)banAccess.delete(token);return null;}const member=store.user(entry.userId);return member?.banned?member:null;};
   const cookie=(name,value,age)=>`${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure?'; Secure':''}`;
   const attempts=new Map();
@@ -397,6 +404,97 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       if(method==='GET'&&route==='/api/community')return json(res,200,{
         announcements:store.announcements(),community:publicUrl(links.community),support:'https://wa.me/message/264FM6MC5QN3G1'});
       if(method==='POST'&&req.headers.origin!==origin)throw new PortalError(403,'Request origin not allowed.');
+      if(method==='POST'&&route==='/api/auth/passkey/availability'){
+        const data=await body(req),email=emailAddress(data?.email);
+        if(!email)return json(res,200,{available:false});
+        rateLimit(req,email,'passkey-availability');
+        const saved=store.password(email),member=saved&&store.user(saved.user_id);
+        if(!member||member.banned||member.closed_at)return json(res,200,{available:false});
+        return json(res,200,{available:!!store.get('SELECT 1 FROM raymon_passkeys WHERE user_id=? LIMIT 1',member.id)});
+      }
+      if(method==='POST'&&route==='/api/auth/passkey/login/options'){
+        const data=await body(req),email=emailAddress(data?.email);
+        if(!email)throw new PortalError(400,'Enter your registered Gmail address.');
+        rateLimit(req,email,'passkey-login');
+        const saved=store.password(email),member=saved&&store.user(saved.user_id);
+        if(!member||member.closed_at)throw new PortalError(401,'Email or passkey is incorrect.');
+        if(member.banned){
+          const notice=store.banNotice(member.id);
+          if(notice){const token=random();banAccess.set(token,{userId:member.id,expires:Date.now()+30*60_000});res.setHeader('Set-Cookie',cookie(banAccessName,token,1800));}
+          if(notice)return json(res,403,{error:BAN_MESSAGE,banned:true,noticeUrl:'/ban',redirect:'/ban'});
+          throw new PortalError(403,BAN_MESSAGE);
+        }
+        const credentials=store.all('SELECT credential_id,transports FROM raymon_passkeys WHERE user_id=?',member.id);
+        if(!credentials.length)return json(res,404,{error:'Face Unlock is not set up for this account on a registered device.'});
+        const options=await generateAuthenticationOptions({
+          rpID:base.hostname,userVerification:'required',
+          allowCredentials:credentials.map(row=>({id:row.credential_id,transports:JSON.parse(row.transports||'[]')}))
+        });
+        const token=random();
+        if(passkeyChallenges.size>5000)for(const [key,value] of passkeyChallenges)if(value.expires<=Date.now())passkeyChallenges.delete(key);
+        passkeyChallenges.set(token,{challenge:options.challenge,userId:member.id,kind:'login',expires:Date.now()+180_000});
+        return json(res,200,{options,token});
+      }
+      if(method==='POST'&&route==='/api/auth/passkey/login/verify'){
+        const data=await body(req),pending=passkeyChallenges.get(data?.token);
+        passkeyChallenges.delete(data?.token);
+        if(!pending||pending.kind!=='login'||pending.expires<=Date.now())throw new PortalError(400,'This Face Unlock request expired. Try again.');
+        const member=store.user(pending.userId);
+        if(!member||member.banned||member.closed_at)throw new PortalError(403,member?.banned?BAN_MESSAGE:'This account is unavailable.');
+        const credential=store.get('SELECT * FROM raymon_passkeys WHERE credential_id=? AND user_id=?',data?.response?.id,pending.userId);
+        if(!credential)throw new PortalError(401,'This passkey is not registered to this account.');
+        const verification=await verifyAuthenticationResponse({
+          response:data.response,expectedChallenge:pending.challenge,expectedOrigin:origin,expectedRPID:base.hostname,
+          requireUserVerification:true,
+          credential:{id:credential.credential_id,publicKey:Buffer.from(credential.public_key,'base64url'),counter:credential.counter,
+            transports:JSON.parse(credential.transports||'[]')}
+        });
+        if(!verification.verified)throw new PortalError(401,'Face Unlock could not verify this device.');
+        store.run('UPDATE raymon_passkeys SET counter=?,last_used=? WHERE credential_id=?',
+          verification.authenticationInfo.newCounter,Date.now(),credential.credential_id);
+        return finishAuth(res,session,member,200,true);
+      }
+      if(route==='/api/auth/passkeys'&&method==='GET'){
+        if(!user)throw new PortalError(401,'Sign in to continue.');
+        return json(res,200,{passkeys:store.all('SELECT credential_id AS id,device_name AS deviceName,created,last_used AS lastUsed FROM raymon_passkeys WHERE user_id=? ORDER BY created DESC',user.id)});
+      }
+      if(method==='POST'&&route==='/api/auth/passkey/register/options'){
+        if(!user)throw new PortalError(401,'Sign in to continue.');
+        const data=await body(req);rateLimit(req,user.id,'passkey-enroll');
+        await reauthenticate(req,user,data?.password,'passkey-enroll');
+        const existing=store.all('SELECT credential_id,transports FROM raymon_passkeys WHERE user_id=?',user.id);
+        const options=await generateRegistrationOptions({
+          rpName:'RAYMON',rpID:base.hostname,userID:new TextEncoder().encode(user.id),
+          userName:user.email,userDisplayName:user.name,attestationType:'none',
+          authenticatorSelection:{residentKey:'required',userVerification:'required'},
+          excludeCredentials:existing.map(row=>({id:row.credential_id,transports:JSON.parse(row.transports||'[]')}))
+        });
+        const token=random();passkeyChallenges.set(token,{challenge:options.challenge,userId:user.id,kind:'register',expires:Date.now()+180_000});
+        return json(res,200,{options,token});
+      }
+      if(method==='POST'&&route==='/api/auth/passkey/register/verify'){
+        if(!user)throw new PortalError(401,'Sign in to continue.');
+        const data=await body(req),pending=passkeyChallenges.get(data?.token);
+        passkeyChallenges.delete(data?.token);
+        if(!pending||pending.kind!=='register'||pending.userId!==user.id||pending.expires<=Date.now())throw new PortalError(400,'This device setup expired. Try again.');
+        const verification=await verifyRegistrationResponse({
+          response:data.response,expectedChallenge:pending.challenge,expectedOrigin:origin,expectedRPID:base.hostname,requireUserVerification:true
+        });
+        if(!verification.verified||!verification.registrationInfo)throw new PortalError(400,'This device could not be securely registered.');
+        const credential=verification.registrationInfo.credential;
+        const deviceName=typeof data.deviceName==='string'?data.deviceName.trim().replace(/[<>]/g,'').slice(0,48):'This device';
+        store.run('INSERT INTO raymon_passkeys(credential_id,user_id,public_key,counter,transports,device_name,created) VALUES(?,?,?,?,?,?,?)',
+          credential.id,user.id,Buffer.from(credential.publicKey).toString('base64url'),credential.counter,
+          JSON.stringify(credential.transports||[]),deviceName||'This device',Date.now());
+        return json(res,201,{ok:true});
+      }
+      if(method==='POST'&&route==='/api/auth/passkey/remove'){
+        if(!user)throw new PortalError(401,'Sign in to continue.');
+        const data=await body(req);rateLimit(req,user.id,'passkey-remove');
+        await reauthenticate(req,user,data?.password,'passkey-remove');
+        const removed=store.run('DELETE FROM raymon_passkeys WHERE credential_id=? AND user_id=?',data?.id,user.id);
+        return json(res,200,{ok:true,removed:!!removed.changes});
+      }
       if(method==='POST'&&route==='/api/auth/forgot-password'){
         const data=await body(req), email=emailAddress(data?.email);
         if(!email)throw new PortalError(400,'Enter a valid email address.');

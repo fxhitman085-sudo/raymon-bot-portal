@@ -1,0 +1,40 @@
+name: RAYMON passkey checks
+on:
+  push:
+    branches:
+      - feat/raymon-face-unlock-passkeys
+  pull_request:
+    branches:
+      - main
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Resolve and synchronize lockfile
+        run: npm install --package-lock-only --ignore-scripts
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build bundled bot runtimes
+        run: npm run build
+      - name: Run portal tests
+        run: npm test
+      - name: Commit synchronized lockfile
+        if: github.event_name == 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: sync passkey dependency lockfile"
+            git push
+          fi
