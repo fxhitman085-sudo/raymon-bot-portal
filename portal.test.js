@@ -694,10 +694,18 @@ test('a portal ban signs out the user and blocks sign-in until unbanned',async t
   assert.equal((await api('/api/auth/login',{...account,password:'wrong'})).status,401);
   const blocked=await api('/api/auth/login',account);
   assert.equal(blocked.status,403);
-  assert.equal(blocked.headers.get('set-cookie'),null);
+  const banCookie=blocked.headers.get('set-cookie');
+  assert.match(banCookie,/raymon-ban=/);
+  assert.match(banCookie,/HttpOnly/);
   const blockedBody=await blocked.json();
-  assert.equal(blockedBody.error,'Your account is restricted.');
+  assert.equal(blockedBody.error,'Your account is banned.');
   assert.equal(blockedBody.redirect,'/ban');
+  const notice=await api('/api/ban/notice',null,banCookie.split(';')[0]);
+  assert.equal(notice.status,200);
+  assert.equal((await notice.json()).notice.reason,'Access control test');
+  const appeal=await api('/api/appeals',{message:'I believe this ban was applied by mistake.'},banCookie.split(';')[0]);
+  assert.equal(appeal.status,201);
+  assert.equal((await appeal.json()).status,'submitted');
 
   change('unban');
   assert.equal((await (await api('/api/me',null,oldCookie)).json()).user,null);
@@ -1797,8 +1805,8 @@ test('Ban Notice route returns a complete uncached HTML document and static asse
   assert.equal(page.headers.get('x-raymon-ban-page'),'served');
   assert.equal(Number(page.headers.get('content-length')),Buffer.byteLength(html));
   assert.match(html,/Access restricted\./);
-  assert.match(html,/<form id="login-form">/);
-  for(const [route,type,marker] of [['/ban.css','text\/css','body'],['/ban.js','javascript','login-form']]){
+  assert.doesNotMatch(html,/<form id="login-form">|id="email"|id="password"/);
+  for(const [route,type,marker] of [['/ban.css','text\/css','body'],['/ban.js','javascript','/api/ban/notice']]){
     const asset=await fetch(root+route);
     const body=await asset.text();
     assert.equal(asset.status,200);
