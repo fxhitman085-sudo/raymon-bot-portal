@@ -1382,3 +1382,18 @@ button[aria-busy="true"]::after {
 @media (max-width: 520px) {
   .nav .brand img { width: 132px; max-height: 36px; }
 }
+
+
+/* RAYMON Face Unlock */
+.face-unlock-button{width:100%;min-height:48px;justify-content:center;gap:11px;margin-top:10px;border-color:#29477d;background:linear-gradient(135deg,#101b30,#0b1220);color:#eaf1ff}
+.face-unlock-button:hover{border-color:#4778d5;background:linear-gradient(135deg,#14264a,#101b30)}
+.face-unlock-icon{width:22px;height:22px;flex:none;transition:transform .22s ease,color .22s ease}
+.face-unlock-button.success .face-unlock-icon{color:#79e2a9;transform:scale(1.08)}
+.passkey-security{display:grid;gap:10px;margin-top:24px;padding-top:22px;border-top:1px solid var(--line)}
+.passkey-security h3{margin-top:4px}
+.passkey-security>p{max-width:680px}
+.passkey-device-list{display:grid;gap:10px;padding:0;margin:0;list-style:none}
+.passkey-device{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--raised)}
+.passkey-device>span{display:grid;gap:3px;min-width:0}
+.passkey-device small{color:var(--muted);font-size:.78rem}
+@media(max-width:560px){.passkey-device{align-items:flex-start;flex-direction:column}.passkey-device .button{width:100%}}
