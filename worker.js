@@ -412,14 +412,20 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
       try{await originalMessages(batch,sock);}catch(error){bot.log?.warn?.({event:'v2_base_handler_failed'},'Base command handler failed; V2 AI processing will continue.');}
       if(batch?.type!=='notify'||!bot.canProcessMessages?.())return;
       for(const message of batch.messages||[]){
-        if(message.key?.fromMe||!message.message||!bot.canProcessMessages?.())continue;
-        const jid=message.key.remoteJid||'';
+        const fromMe=!!message.key?.fromMe;
+        const jid=message.key?.remoteJid||'';
+        const normalizeJid=value=>String(value||'').replace(/:\d+@/,'@');
+        const selfJids=[sock.user?.id,sock.user?.lid,bot.authState?.creds?.me?.id,phone.slice(1)+'@s.whatsapp.net']
+          .filter(Boolean).map(normalizeJid);
+        const selfChat=fromMe&&selfJids.includes(normalizeJid(jid));
+        if((fromMe&&!selfChat)||!message.message||!bot.canProcessMessages?.())continue;
         if(!jid||jid==='status@broadcast')continue;
         const text=extractV2Text(message.message);
         if(!text)continue;
+        if(fromMe&&(bot.v2ReplyEchoes?.has(text)||!bot.ai.detect(text)))continue;
         const source=[message.key.participant,message.key.participantAlt,message.key.remoteJidAlt,message.key.remoteJid]
           .find(value=>typeof value==='string'&&value.endsWith('@s.whatsapp.net'))||'';
-        const sender=source.split('@')[0].split(':')[0];
+        const sender=fromMe?String(phone).replace(/\D/g,''):source.split('@')[0].split(':')[0];
         if(!/^\d{7,15}$/.test(sender))continue;
         if(jid.endsWith('@g.us')&&/(?:https?:\/\/|www\.)[^\s<>()]+/i.test(text)){
           try{
@@ -448,7 +454,14 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
         const quoted=!!quote?.quotedMessage&&(!jid.endsWith('@g.us')||String(quote.participant||'').replace(/:\d+@/,'@')===own);
         try{
           const reply=await bot.ai.answer(sender,text,{quoted,displayName:message.pushName||'User'});
-          if(reply&&bot.canProcessMessages?.())await sock.sendMessage(jid,{text:reply},{quoted:message});
+          if(reply&&bot.canProcessMessages?.()){
+            if(fromMe){
+              bot.v2ReplyEchoes??=new Set();
+              bot.v2ReplyEchoes.add(reply);
+              if(bot.v2ReplyEchoes.size>100)bot.v2ReplyEchoes.delete(bot.v2ReplyEchoes.values().next().value);
+            }
+            await sock.sendMessage(jid,{text:reply},{quoted:message});
+          }
         }catch(error){
           if(bot.canProcessMessages?.())await sock.sendMessage(jid,{text:/not enough coins/i.test(String(error.message||''))?String(error.message):'AI is temporarily unavailable. Please try again shortly.'},{quoted:message}).catch(()=>{});
           bot.log?.warn?.({event:'v2_groq_request_failed'},'V2 Groq request failed.');
