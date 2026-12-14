@@ -398,7 +398,7 @@ function messageSender(message,sock){
 
 function acceptSelfCommand(message,sock,config,sentIds=[],prefix=config.prefix,senderNumber){
   const ownJid=jidNormalizedUser(sock.user?.id||'');
-  if(!isOwnerJid(config,ownJid)&&!(ownJid.endsWith('@lid')&&isOwnerNumber(config,senderNumber)))return false;
+  if(!isOwnerJid(config,ownJid)&&!(message.key?.fromMe&&isOwnerNumber(config,senderNumber)))return false;
   const remote=jidNormalizedUser(message.key.remoteJid||'');
   const ownLid=sock.user?.lid?jidNormalizedUser(sock.user.lid):null;
   if(!/@(s\.whatsapp\.net|lid|g\.us)$/.test(remote))return false;
