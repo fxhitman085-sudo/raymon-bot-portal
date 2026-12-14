@@ -257,7 +257,7 @@ class RaymonBot {
     this.games??=new TurnGames(this.config,this.db);
     for(const message of messages||[]){if(!message?.message||!message.key?.remoteJid)continue;
       if(this.sessionPaused?.())return;
-      const identity=messageSender(message,sock);
+      const identity=messageSender(message,sock);if(message.key?.fromMe&&!identity.senderNumber)identity.senderNumber=String(this.config.ownerNumber||'');
       if(!identity.senderNumber&&identity.sender.endsWith('@lid')){
         try{
           const phone=await sock.signalRepository?.lidMapping?.getPNForLID?.(jidNormalizedUser(identity.sender));
