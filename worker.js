@@ -415,7 +415,7 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
         const fromMe=!!message.key?.fromMe;
         const jid=message.key?.remoteJid||'';
         const normalizeJid=value=>String(value||'').replace(/:\d+@/,'@');
-        const selfJids=[sock.user?.id,sock.user?.lid,bot.authState?.creds?.me?.id,phone.slice(1)+'@s.whatsapp.net']
+        const selfJids=[sock.user?.id,sock.user?.lid,bot.authState?.creds?.me?.id,bot.authState?.creds?.me?.lid,phone.slice(1)+'@s.whatsapp.net']
           .filter(Boolean).map(normalizeJid);
         const selfChat=fromMe&&selfJids.includes(normalizeJid(jid));
         if((fromMe&&!selfChat)||!message.message||!bot.canProcessMessages?.())continue;
