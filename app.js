@@ -1078,6 +1078,11 @@ $('auth-face-unlock').addEventListener('click',()=>action($('auth-face-unlock'),
   const credential=await navigator.credentials.get({publicKey:webauthnOptions(pending.options)});
   if(!credential)throw new Error('Face Unlock was cancelled.');
   const view=await request('/api/auth/passkey/login/verify',{token:pending.token,response:serializePasskey(credential)});
+  const faceButton=$('auth-face-unlock');
+  faceButton.classList.add('success');
+  faceButton.querySelector('svg').innerHTML='<path d="m5 12 4 4 10-10"/>';
+  faceButton.querySelector('span').textContent='Unlocked';
+  await new Promise(resolve=>setTimeout(resolve,420));
   $('auth-form').reset();closeDrawer();workspaceView='home';draw(view);window.scrollTo(0,0);
 }));
 $('auth-form').addEventListener('submit',event=>{
@@ -1199,6 +1204,7 @@ function renderProfile(user){
   $('close-account-form').hidden=user.isOwner||user.banned||user.needsPassword;
   if(user.isOwner)setValue('close-account-info','The designated portal owner account is protected.');
   $('password-change-form').hidden=user.needsPassword||user.banned;
+  $('passkey-security').hidden=user.needsPassword||user.banned;
 }
 for(const button of document.querySelectorAll('.copy-referral'))button.addEventListener('click',()=>action(button,async()=>{
   const link=referralUrl(current?.user?.referralCode);
