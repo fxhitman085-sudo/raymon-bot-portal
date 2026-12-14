@@ -229,6 +229,9 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
   if(!workerToken||workerToken.length<32)throw new Error('Set WORKER_TOKEN to a strong shared secret of at least 32 characters.');
   const sessionName=secure?'__Host-raymon':'raymon';
   const recoveryName=secure?'__Host-raymon-recovery':'raymon-recovery';
+  const banAccessName=secure?'__Host-raymon-ban':'raymon-ban';
+  const banAccess=new Map();
+  const banMember=req=>{const token=cookieValue(req,banAccessName),entry=token&&banAccess.get(token);if(!entry||entry.expires<=Date.now()){if(token)banAccess.delete(token);return null;}const member=store.user(entry.userId);return member?.banned?member:null;};
   const cookie=(name,value,age)=>`${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure?'; Secure':''}`;
   const attempts=new Map();
   let running=0,nextSweep=0;
@@ -306,6 +309,11 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         res.end(asset);
         return;
       }
+      if(method==='GET'&&route==='/api/ban/notice'){
+        const member=banMember(req);if(!member)throw new PortalError(401,'Sign in again to view this ban notice.');
+        const notice=store.banNotice(member.id);if(!notice)throw new PortalError(404,'There is no active ban on this account.');
+        return json(res,200,{notice});
+      }
       if(method==='GET'&&route==='/health')return json(res,200,{ok:true});
       if(method==='GET'&&route==='/version'){
         const {repository,commit}=require('./bot-runtime-version.json');
@@ -374,34 +382,12 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         if(!profile)throw new PortalError(404,'This profile is unavailable.');
         return json(res,200,{profile});
       }
-      if(method==='POST'&&route==='/api/appeals/login'){
+      if(method==='POST'&&['/api/appeals/respond','/api/appeals'].includes(route)){
         if(req.headers.origin!==origin)throw new PortalError(403,'Request origin not allowed.');
-        const data=await body(req),email=emailAddress(data?.email);
-        if(!email||typeof data?.password!=='string'||data.password.length>128)throw new PortalError(401,'Email or password is incorrect.');
-        rateLimit(req,email,'ban-appeal-login');
-        const saved=store.password(email),encoded=await passwordWork(data.password,saved?.digest.split(':')[0]||dummySalt);
-        if(!saved||!equal(encoded,saved.digest))throw new PortalError(401,'Email or password is incorrect.');
-        const member=store.user(saved.user_id),notice=member?.banned&&store.banNotice(member.id);
-        if(!notice)throw new PortalError(409,'This account does not have an active ban.');
-        return json(res,200,{notice});
-      }
-      if(method==='POST'&&route==='/api/appeals/respond'){
-        if(req.headers.origin!==origin)throw new PortalError(403,'Request origin not allowed.');
-        const data=await body(req),email=emailAddress(data?.email);
-        if(!email||typeof data?.password!=='string'||data.password.length>128)throw new PortalError(401,'Email or password is incorrect.');
-        rateLimit(req,email,'ban-appeal-response');
-        const saved=store.password(email),encoded=await passwordWork(data.password,saved?.digest.split(':')[0]||dummySalt);
-        if(!saved||!equal(encoded,saved.digest))throw new PortalError(401,'Email or password is incorrect.');
-        return json(res,200,store.respondToBanAppeal(saved.user_id,data.message));
-      }
-      if(method==='POST'&&route==='/api/appeals'){
-        if(req.headers.origin!==origin)throw new PortalError(403,'Request origin not allowed.');
-        const data=await body(req),email=emailAddress(data?.email);
-        if(!email||typeof data?.password!=='string'||data.password.length>128)throw new PortalError(401,'Email or password is incorrect.');
-        rateLimit(req,email,'ban-appeal-submit');
-        const saved=store.password(email),encoded=await passwordWork(data.password,saved?.digest.split(':')[0]||dummySalt);
-        if(!saved||!equal(encoded,saved.digest))throw new PortalError(401,'Email or password is incorrect.');
-        return json(res,201,store.submitBanAppeal(saved.user_id,data.message));
+        const member=banMember(req);if(!member)throw new PortalError(401,'Your ban notice session expired. Sign in again.');
+        const data=await body(req);rateLimit(req,member.id,route.endsWith('/respond')?'ban-appeal-response':'ban-appeal-submit');
+        if(route.endsWith('/respond'))return json(res,200,store.respondToBanAppeal(member.id,data?.message));
+        return json(res,201,store.submitBanAppeal(member.id,data?.message));
       }
       if(!route.startsWith('/api/'))throw new PortalError(404,'Page not found.');
       const session=cookieValue(req,sessionName);
@@ -460,7 +446,11 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         if(!member||member.closed_at)throw new PortalError(401,'Email or password is incorrect.');
         if(member.banned){
           const notice=store.banNotice(member.id);
-          if(notice)return json(res,403,{error:'Your account is restricted.',banned:true,noticeUrl:'/ban',redirect:'/ban'});
+          if(notice){
+            const token=random();banAccess.set(token,{userId:member.id,expires:Date.now()+30*60_000});
+            res.setHeader('Set-Cookie',cookie(banAccessName,token,1800));
+            return json(res,403,{error:'Your account is banned.',banned:true,noticeUrl:'/ban',redirect:'/ban'});
+          }
           member=store.user(member.id);
         }
         return finishAuth(res,session,member,200,data.remember!==false);
