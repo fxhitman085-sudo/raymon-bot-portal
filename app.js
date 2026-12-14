@@ -958,12 +958,13 @@ function authMode(register){
   $('auth-password').minLength=register?12:1;
   $('auth-submit').textContent=register?'Create account':'Sign in';
   $('show-recovery').hidden=register;
-  $('auth-face-unlock').hidden=register;
+  $('auth-face-unlock').hidden=true;
   for(const [id,active] of [['auth-login',!register],['auth-register',register]]){
     $(id).classList.toggle('selected',active);
     $(id).setAttribute('aria-pressed',String(active));
   }
   note('');
+  if(!register)void updateFaceUnlockVisibility();
 }
 function authView(){
   $('auth-form').hidden=recovering||!!resetToken;
