@@ -1804,7 +1804,7 @@ test('Ban Notice route returns a complete uncached HTML document and static asse
   assert.match(page.headers.get('content-type'),/text\/html/i);
   assert.equal(page.headers.get('x-raymon-ban-page'),'served');
   assert.equal(Number(page.headers.get('content-length')),Buffer.byteLength(html));
-  assert.match(html,/Access restricted\./);
+  assert.match(html,/ACCOUNT BANNED/);
   assert.doesNotMatch(html,/<form id="login-form">|id="email"|id="password"/);
   for(const [route,type,marker] of [['/ban.css','text\/css','body'],['/ban.js','javascript','/api/ban/notice']]){
     const asset=await fetch(root+route);
