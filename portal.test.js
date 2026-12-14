@@ -1781,3 +1781,29 @@ test('appeal permissions survive normal permission edits and remain Founder-cont
   assert.equal(permissions.includes('appeals.notes'),true);
   assert.throws(()=>store.v3.setAppealPermissions(admin,{level:4,permissions:[]}),{status:403});
 });
+
+
+test('Ban Notice route returns a complete uncached HTML document and static assets',async t=>{
+  const {store}=fixture(t);
+  const origin='http://localhost:3000';
+  const server=createServer({store,origin,workerToken:'w'.repeat(40)});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const root='http://127.0.0.1:'+server.address().port;
+  const page=await fetch(root+'/ban');
+  const html=await page.text();
+  assert.equal(page.status,200);
+  assert.match(page.headers.get('content-type'),/text\/html/i);
+  assert.equal(page.headers.get('x-raymon-ban-page'),'served');
+  assert.equal(Number(page.headers.get('content-length')),Buffer.byteLength(html));
+  assert.match(html,/Access restricted\./);
+  assert.match(html,/<form id="login-form">/);
+  for(const [route,type,marker] of [['/ban.css','text\/css','body'],['/ban.js','javascript','login-form']]){
+    const asset=await fetch(root+route);
+    const body=await asset.text();
+    assert.equal(asset.status,200);
+    assert.match(asset.headers.get('content-type'),new RegExp(type,'i'));
+    assert.ok(body.includes(marker),route+' should contain its expected content');
+    assert.equal(Number(asset.headers.get('content-length')),Buffer.byteLength(body));
+  }
+});
