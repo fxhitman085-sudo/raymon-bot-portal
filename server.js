@@ -285,11 +285,25 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
     try{
       const url=new URL(req.url,origin);
       const method=req.method, route=url.pathname;
+      if(method==='GET'&&route==='/ban'){
+        const pagePath=path.join(__dirname,'ban.html');
+        const page=fs.readFileSync(pagePath);
+        const html=page.length?page:Buffer.from('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RAYMON · Access restricted</title><body><main><h1>RAYMON access restricted</h1><p>The Ban Notice page is temporarily unavailable. Please refresh later.</p></main></body></html>');
+        res.writeHead(200,{
+          'Content-Type':'text/html; charset=utf-8',
+          'Content-Length':String(html.length),
+          'Cache-Control':'no-store, no-cache, must-revalidate',
+          'X-RAYMON-Ban-Page':'served',
+        });
+        res.end(html);
+        return;
+      }
       if(method==='GET'&&staticFiles.has(route)){
         const [file,type]=staticFiles.get(route);
+        const asset=fs.readFileSync(path.join(__dirname,file));
         if(file.endsWith('.jpg'))res.setHeader('Cache-Control','public, max-age=86400');
-        res.writeHead(200,{'Content-Type':type});
-        res.end(fs.readFileSync(path.join(__dirname,file)));
+        res.writeHead(200,{'Content-Type':type,'Content-Length':String(asset.length)});
+        res.end(asset);
         return;
       }
       if(method==='GET'&&route==='/health')return json(res,200,{ok:true});
