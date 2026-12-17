@@ -954,7 +954,7 @@ function clearRetiredSessions(root, database) {
   const {DatabaseSync} = require('node:sqlite');
   const db = new DatabaseSync(database, {readOnly: true});
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  let removed = 0, temporaryBytes = 0, retiredBytes = 0, orphaned = 0;
+  let removed = 0, temporaryBytes = 0, retiredBytes = 0, orphaned = 0, preV7BackupsRemoved = 0, preV7BackupAllocatedBytes = 0;
   function discardFile(file, age = 0){
     const st=fs.lstatSync(file,{throwIfNoEntry:false});
     if(st?.isFile() && Date.now()-st.mtimeMs>=age){
@@ -980,8 +980,19 @@ function clearRetiredSessions(root, database) {
     fs.rmSync(dir,{recursive:true,force:true});
     return bytes;
   }
+  function directoryAllocatedBytes(dir){
+    let total=0;
+    for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+      const target=path.join(dir,entry.name);
+      const st=fs.lstatSync(target,{throwIfNoEntry:false});
+      if(!st||st.isSymbolicLink())continue;
+      if(st.isFile())total+=Number(st.blocks||0)*512;
+      else if(st.isDirectory())total+=directoryAllocatedBytes(target);
+    }
+    return total;
+  }
   try {
-    const rows = db.prepare('SELECT id, generation, state FROM deployments').all();
+    const rows = db.prepare('SELECT id, generation, state, phone, linked, intent FROM deployments').all();
     const known = new Set(rows.filter(row=>uuid.test(row.id)).map(row=>row.id));
     // A cancelled deployment is explicitly retired. Remove only its own
     // UUID-named directory; active deployment folders are never traversed here.
@@ -1012,6 +1023,25 @@ function clearRetiredSessions(root, database) {
       if(fs.lstatSync(auth,{throwIfNoEntry:false})?.isDirectory()){
         discardFile(path.join(auth,'.outgoing-retry.json.tmp'));
         discardFile(path.join(auth,'.outgoing-retry.json'),15*60000);
+        // A .pre-v7 directory is a rollback copy, never the live auth path.
+        // Retire it only when this deployment is online, linked, running, and
+        // its current credentials identify the same WhatsApp number.
+        if(state==='online'&&row.linked===1&&row.intent==='run'){
+          try{
+            const creds=JSON.parse(fs.readFileSync(path.join(auth,'creds.json'),'utf8'));
+            const currentPhone=String(creds.me?.id||'').split('@')[0].split(':')[0].replace(/\\D/g,'');
+            const expectedPhone=String(row.phone||'').replace(/\\D/g,'');
+            const backup=path.join(dir,'auth-'+generation+'.pre-v7');
+            const backupStat=fs.lstatSync(backup,{throwIfNoEntry:false});
+            if(creds.registered===true&&currentPhone&&currentPhone===expectedPhone&&backupStat?.isDirectory()&&!backupStat.isSymbolicLink()){
+              preV7BackupAllocatedBytes+=directoryAllocatedBytes(backup);
+              fs.rmSync(backup,{recursive:true,force:true});
+              preV7BackupsRemoved++;
+            }
+          }catch(error){
+            console.warn('Preserved pre-v7 auth backup; current credentials could not be verified:',error.code||error.name);
+          }
+        }
       }
       for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
         if (!entry.isDirectory() || !entry.name.startsWith('auth-')) continue;
@@ -1021,59 +1051,13 @@ function clearRetiredSessions(root, database) {
         removed++;
       }
     }
-    function directoryAllocatedBytes(dir){
-      let total=0;
-      for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
-        const target=path.join(dir,entry.name);
-        const st=fs.lstatSync(target,{throwIfNoEntry:false});
-        if(!st||st.isSymbolicLink())continue;
-        if(st.isFile())total+=Number(st.blocks||0)*512;
-        else if(st.isDirectory())total+=directoryAllocatedBytes(target);
-      }
-      return total;
-    }
-    const dataRoot=path.dirname(database);
-    const volumeTopLevel=fs.readdirSync(dataRoot,{withFileTypes:true}).map(entry=>{
-      const target=path.join(dataRoot,entry.name);
-      const st=fs.lstatSync(target,{throwIfNoEntry:false});
-      if(!st||st.isSymbolicLink())return null;
-      const bytes=st.isDirectory()?directoryBytes(target):st.isFile()?st.size:0;
-      const allocatedBytes=st.isDirectory()?directoryAllocatedBytes(target):st.isFile()?Number(st.blocks||0)*512:0;
-      return {name:entry.name,bytes,allocatedBytes};
-    }).filter(Boolean).sort((a,b)=>b.allocatedBytes-a.allocatedBytes).slice(0,40);
-    const workerTopLevel=fs.readdirSync(root,{withFileTypes:true}).map(entry=>{
-      const target=path.join(root,entry.name);
-      const st=fs.lstatSync(target,{throwIfNoEntry:false});
-      if(!st||st.isSymbolicLink())return null;
-      return {name:entry.name,bytes:st.isDirectory()?directoryBytes(target):st.isFile()?st.size:0,
-        allocatedBytes:st.isDirectory()?directoryAllocatedBytes(target):st.isFile()?Number(st.blocks||0)*512:0};
-    }).filter(Boolean).sort((a,b)=>b.allocatedBytes-a.allocatedBytes).slice(0,40);
-    const workerFiles=[];
-    function collectWorkerFiles(dir){
-      for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
-        const target=path.join(dir,entry.name);
-        const st=fs.lstatSync(target,{throwIfNoEntry:false});
-        if(!st||st.isSymbolicLink())continue;
-        if(st.isDirectory())collectWorkerFiles(target);
-        else if(st.isFile())workerFiles.push({path:path.relative(root,target),bytes:st.size,
-          allocatedBytes:Number(st.blocks||0)*512,links:st.nlink});
-      }
-    }
-    collectWorkerFiles(root);
-    workerFiles.sort((a,b)=>b.allocatedBytes-a.allocatedBytes);
-    const workerDirectoryStats=new Map();
-    for(const file of workerFiles){
-      const parts=file.path.split(path.sep);
-      const key=parts.slice(0,Math.min(3,parts.length-1)).join('/');
-      const current=workerDirectoryStats.get(key)||{path:key,files:0,bytes:0,allocatedBytes:0};
-      current.files++;current.bytes+=file.bytes;current.allocatedBytes+=file.allocatedBytes;
-      workerDirectoryStats.set(key,current);
-    }
-    const portalDatabaseFiles=[database,database+'-wal',database+'-shm'].map(file=>{
-      const st=fs.lstatSync(file,{throwIfNoEntry:false});
-      return {name:path.basename(file),bytes:st?.isFile()?st.size:0,allocatedBytes:st?.isFile()?Number(st.blocks||0)*512:0};
-    });
     const disk = fs.statfsSync(root);
+    console.log('Worker storage cleanup:', JSON.stringify({
+      retiredDirectories:removed, orphanedDirectories:orphaned,
+      retiredBytes, temporaryBytes, preV7BackupsRemoved, preV7BackupAllocatedBytes,
+      freeMiB:Math.floor(disk.bavail*disk.bsize/1048576),
+      totalBlocksMiB:Math.floor(disk.blocks*disk.bsize/1048576)
+    }));
     console.log('Worker storage cleanup:', JSON.stringify({
       retiredDirectories:removed, orphanedDirectories:orphaned,
       retiredBytes, temporaryBytes,
