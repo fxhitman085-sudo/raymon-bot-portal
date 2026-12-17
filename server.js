@@ -1005,7 +1005,7 @@ function clearRetiredSessions(root, database) {
       const temp = path.join(dir,'tmp');
       if(fs.lstatSync(temp,{throwIfNoEntry:false})?.isDirectory()){
         for(const name of fs.readdirSync(temp)){
-          if(/^raymon-\\d+-\\d+-[a-f0-9]+\\.[a-z0-9]+$/i.test(name))discardFile(path.join(temp,name));
+          if(/^raymon-\d+-\d+-[a-f0-9]+\\.[a-z0-9]+$/i.test(name))discardFile(path.join(temp,name));
         }
       }
       const auth=path.join(dir,'auth-'+generation);
@@ -1015,7 +1015,7 @@ function clearRetiredSessions(root, database) {
       }
       for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
         if (!entry.isDirectory() || !entry.name.startsWith('auth-')) continue;
-        const old = entry.name.slice(5).replace(/\\.pre-v7$/, '');
+        const old = entry.name.slice(5).replace(/\.pre-v7$/, '');
         if (!uuid.test(old) || old === generation) continue;
         fs.rmSync(path.join(dir, entry.name), {recursive: true, force: true});
         removed++;
