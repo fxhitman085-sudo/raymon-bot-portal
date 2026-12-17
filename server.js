@@ -1021,11 +1021,23 @@ function clearRetiredSessions(root, database) {
         removed++;
       }
     }
+    const workerTopLevel=fs.readdirSync(root,{withFileTypes:true}).map(entry=>{
+      const target=path.join(root,entry.name);
+      const st=fs.lstatSync(target,{throwIfNoEntry:false});
+      if(!st||st.isSymbolicLink())return null;
+      const bytes=st.isDirectory()?directoryBytes(target):st.isFile()?st.size:0;
+      return {name:entry.name,bytes};
+    }).filter(Boolean).sort((a,b)=>b.bytes-a.bytes).slice(0,30);
+    const portalDatabaseFiles=[database,database+'-wal',database+'-shm'].map(file=>{
+      const st=fs.lstatSync(file,{throwIfNoEntry:false});
+      return {name:path.basename(file),bytes:st?.isFile()?st.size:0};
+    });
     const disk = fs.statfsSync(root);
     console.log('Worker storage cleanup:', JSON.stringify({
       retiredDirectories:removed, orphanedDirectories:orphaned,
       retiredBytes, temporaryBytes,
-      freeMiB:Math.floor(disk.bavail*disk.bsize/1048576)
+      freeMiB:Math.floor(disk.bavail*disk.bsize/1048576),
+      workerTopLevel,portalDatabaseFiles
     }));
   } finally {
     db.close();
