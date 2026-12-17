@@ -1,0 +1,35 @@
+name: Refresh Baileys lockfile
+on:
+  push:
+    branches:
+      - fix/baileys-702-stanza-ack
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Regenerate npm lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Verify patched dependency set
+        run: |
+          node - <<'NODE'
+          const lock = require('./package-lock.json');
+          const baileys = lock.packages['node_modules/@whiskeysockets/baileys'];
+          const signal = lock.packages['node_modules/libsignal'];
+          if (baileys?.version !== '7.0.2') throw new Error('Baileys lockfile is not 7.0.2');
+          if (signal?.version !== '6.0.1') throw new Error('libsignal lockfile is not 6.0.1');
+          NODE
+      - name: Commit refreshed lockfile
+        run: |
+          git config user.name 'Raymon Dependency Bot'
+          git config user.email 'actions@users.noreply.github.com'
+          if ! git diff --quiet -- package-lock.json; then
+            git add package-lock.json
+            git commit -m "Refresh lockfile for Baileys 7.0.2"
+            git push
+          fi
