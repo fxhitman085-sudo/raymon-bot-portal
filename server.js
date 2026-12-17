@@ -1027,7 +1027,7 @@ function clearRetiredSessions(root, database) {
         // A .pre-v7 directory is a rollback copy, never the live auth path.
         // Retire it only when this deployment is online, linked, running, and
         // its current credentials identify the same WhatsApp number.
-        if(row.linked===1){
+        if(typeof row.linked==='number'){
           try{
             const creds=JSON.parse(fs.readFileSync(path.join(auth,'creds.json'),'utf8'));
             const currentPhone=String(creds.me?.id||'').split('@')[0].split(':')[0].replace(/\D/g,'');
