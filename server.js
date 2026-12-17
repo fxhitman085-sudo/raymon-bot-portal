@@ -1021,23 +1021,37 @@ function clearRetiredSessions(root, database) {
         removed++;
       }
     }
+    function directoryAllocatedBytes(dir){
+      let total=0;
+      for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+        const target=path.join(dir,entry.name);
+        const st=fs.lstatSync(target,{throwIfNoEntry:false});
+        if(!st||st.isSymbolicLink())continue;
+        if(st.isFile())total+=Number(st.blocks||0)*512;
+        else if(st.isDirectory())total+=directoryAllocatedBytes(target);
+      }
+      return total;
+    }
     const dataRoot=path.dirname(database);
     const volumeTopLevel=fs.readdirSync(dataRoot,{withFileTypes:true}).map(entry=>{
       const target=path.join(dataRoot,entry.name);
       const st=fs.lstatSync(target,{throwIfNoEntry:false});
       if(!st||st.isSymbolicLink())return null;
       const bytes=st.isDirectory()?directoryBytes(target):st.isFile()?st.size:0;
-      return {name:entry.name,bytes};
-    }).filter(Boolean).sort((a,b)=>b.bytes-a.bytes).slice(0,40);
+      const allocatedBytes=st.isDirectory()?directoryAllocatedBytes(target):st.isFile()?Number(st.blocks||0)*512:0;
+      return {name:entry.name,bytes,allocatedBytes};
+    }).filter(Boolean).sort((a,b)=>b.allocatedBytes-a.allocatedBytes).slice(0,40);
     const portalDatabaseFiles=[database,database+'-wal',database+'-shm'].map(file=>{
       const st=fs.lstatSync(file,{throwIfNoEntry:false});
-      return {name:path.basename(file),bytes:st?.isFile()?st.size:0};
+      return {name:path.basename(file),bytes:st?.isFile()?st.size:0,allocatedBytes:st?.isFile()?Number(st.blocks||0)*512:0};
     });
     const disk = fs.statfsSync(root);
     console.log('Worker storage cleanup:', JSON.stringify({
       retiredDirectories:removed, orphanedDirectories:orphaned,
       retiredBytes, temporaryBytes,
       freeMiB:Math.floor(disk.bavail*disk.bsize/1048576),
+      freeBlocksMiB:Math.floor(disk.bfree*disk.bsize/1048576),
+      totalBlocksMiB:Math.floor(disk.blocks*disk.bsize/1048576),
       volumeTopLevel,portalDatabaseFiles
     }));
   } finally {
