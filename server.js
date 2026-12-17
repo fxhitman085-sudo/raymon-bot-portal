@@ -1029,8 +1029,8 @@ function clearRetiredSessions(root, database) {
         if(state==='online'&&row.linked===1&&row.intent==='run'){
           try{
             const creds=JSON.parse(fs.readFileSync(path.join(auth,'creds.json'),'utf8'));
-            const currentPhone=String(creds.me?.id||'').split('@')[0].split(':')[0].replace(/\\D/g,'');
-            const expectedPhone=String(row.phone||'').replace(/\\D/g,'');
+            const currentPhone=String(creds.me?.id||'').split('@')[0].split(':')[0].replace(/\D/g,'');
+            const expectedPhone=String(row.phone||'').replace(/\D/g,'');
             const backup=path.join(dir,'auth-'+generation+'.pre-v7');
             const backupStat=fs.lstatSync(backup,{throwIfNoEntry:false});
             if(creds.registered===true&&currentPhone&&currentPhone===expectedPhone&&backupStat?.isDirectory()&&!backupStat.isSymbolicLink()){
