@@ -1009,7 +1009,8 @@ function clearRetiredSessions(root, database) {
       const bytes=removeDeploymentDirectory(path.join(root,entry.name));
       if(bytes){retiredBytes+=bytes;orphaned++;}
     }
-    for (const {id, generation, state} of rows) {
+    for (const row of rows) {
+      const {id,generation,state}=row;
       if (!uuid.test(id) || !uuid.test(generation) || state==='cancelled') continue;
       const dir = path.join(root, id);
       if (!fs.lstatSync(dir, {throwIfNoEntry: false})?.isDirectory()) continue;
