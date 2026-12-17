@@ -1,9 +1,7 @@
 # Vendored libsignal dependency
 
-`libsignal-6.0.0.tgz` contains the unmodified runtime source of WhiskeySockets/libsignal-node version 6.0.0, from commit `bcea72df9ec34d9d9140ab30619cf479c7c144c7`, previously resolved by this project’s lockfile.
+`libsignal-6.0.0.tgz` is a historical vendored copy of WhiskeySockets/libsignal-node 6.0.0. It is retained for compatibility with older rollback snapshots, but it is no longer part of the active dependency tree.
 
-Upstream: https://github.com/WhiskeySockets/libsignal-node
+The portal now pins Baileys 7.0.2, which resolves the patched `libsignal@6.0.1` package from the npm registry. The lockfile is regenerated and checked in CI whenever this runtime version is changed.
 
-The archive includes the upstream GPL-3.0 LICENSE, README, JavaScript sources and type declarations. It was produced with `npm pack ./node_modules/libsignal --ignore-scripts`. No cryptographic code was changed. npm registry dependencies remain in package-lock.json.
-
-The package.json override uses this local archive because the hosting environment disables Git dependencies. Keep this directory when deploying. Updating Baileys/libsignal requires reviewing and refreshing this archive and lockfile together.
+Do not restore the old local tarball as the active dependency. If the Baileys version changes again, update the package manifest and lockfile together and verify the resolved libsignal version.

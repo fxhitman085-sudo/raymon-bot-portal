@@ -19,6 +19,9 @@ if(fs.existsSync(label)&&JSON.parse(fs.readFileSync(label)).commit===commit){
 const runtimePackage=JSON.parse(git('show',commit+':package.json'));
 const portalPackage=JSON.parse(fs.readFileSync(path.join(portal,'package.json')));
 for(const [name,version] of Object.entries(runtimePackage.dependencies||{})){
+  // The portal deliberately pins the shared Baileys runtime independently so
+  // protocol fixes can ship without rewriting the upstream bot source package.
+  if(name==='@whiskeysockets/baileys')continue;
   if(portalPackage.dependencies[name]!==version){
     throw Error('Update the portal dependency and lockfile for '+name+' before importing '+commit);
   }
