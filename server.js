@@ -1082,7 +1082,7 @@ if(require.main===module){
   const port=Number(process.env.PORT||3000);
   if (workerPersistent) {
     try { clearRetiredSessions(worker, path.join(dir, 'portal.sqlite')); }
-    catch (error) { console.warn('Retired session cleanup failed:', error.code || error.name); }
+    catch (error) { console.warn('Retired session cleanup failed:', error.stack || error.code || error.name); }
   }
   const store=new Store(path.join(dir,'portal.sqlite'),Date.now,Math.max(1,Math.min(30,Number(process.env.MAX_BOTS)||8)));
   const origin=process.env.PUBLIC_ORIGIN||'http://localhost:3000';
