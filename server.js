@@ -1061,6 +1061,14 @@ function clearRetiredSessions(root, database) {
     }
     collectWorkerFiles(root);
     workerFiles.sort((a,b)=>b.allocatedBytes-a.allocatedBytes);
+    const workerDirectoryStats=new Map();
+    for(const file of workerFiles){
+      const parts=file.path.split(path.sep);
+      const key=parts.slice(0,Math.min(3,parts.length-1)).join('/');
+      const current=workerDirectoryStats.get(key)||{path:key,files:0,bytes:0,allocatedBytes:0};
+      current.files++;current.bytes+=file.bytes;current.allocatedBytes+=file.allocatedBytes;
+      workerDirectoryStats.set(key,current);
+    }
     const portalDatabaseFiles=[database,database+'-wal',database+'-shm'].map(file=>{
       const st=fs.lstatSync(file,{throwIfNoEntry:false});
       return {name:path.basename(file),bytes:st?.isFile()?st.size:0,allocatedBytes:st?.isFile()?Number(st.blocks||0)*512:0};
@@ -1072,7 +1080,7 @@ function clearRetiredSessions(root, database) {
       freeMiB:Math.floor(disk.bavail*disk.bsize/1048576),
       freeBlocksMiB:Math.floor(disk.bfree*disk.bsize/1048576),
       totalBlocksMiB:Math.floor(disk.blocks*disk.bsize/1048576),
-      volumeTopLevel,workerTopLevel,workerFileCount:workerFiles.length,workerLargestFiles:workerFiles.slice(0,30),portalDatabaseFiles
+      volumeTopLevel,workerTopLevel,workerFileCount:workerFiles.length,workerDirectoryStats:[...workerDirectoryStats.values()].sort((a,b)=>b.allocatedBytes-a.allocatedBytes).slice(0,60),workerLargestFiles:workerFiles.slice(0,20),portalDatabaseFiles
     }));
   } finally {
     db.close();
