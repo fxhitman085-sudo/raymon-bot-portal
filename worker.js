@@ -369,6 +369,9 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
     const {Storage}=require('./bot-runtime-v2/lib/storage');
     const warningStore=await new Storage(path.join(dir,'v2-group-state')).open();
     bot.config.name='RAYMON V2';
+    // The number paired to this deployment is its owner identity. The shared
+    // runtime's global OWNER_NUMBER must not override the per-deployment owner.
+    bot.config.ownerNumber=String(phone).replace(/\D/g,'');
     bot.config.maxMediaBytes=50*1024*1024;
     bot.db.set('mode','private');
     const savedPrefix=bot.db.get('prefix');
@@ -409,7 +412,20 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
     };
     const originalMessages=bot.onMessages.bind(bot);
     bot.onMessages=async(batch,sock)=>{
-      try{await originalMessages(batch,sock);}catch(error){bot.log?.warn?.({event:'v2_base_handler_failed'},'Base command handler failed; V2 AI processing will continue.');}
+      if(batch?.type==='notify'){
+        // Isolate messages so one failing command cannot discard the rest of a batch.
+        for(const incoming of batch.messages||[]){
+          try{await originalMessages({...batch,messages:[incoming]},sock);}
+          catch(error){
+            bot.log?.error?.({event:'v2_base_handler_failed',...safeWhatsAppError(error)},'RAYMON V2 command processing failed; the error was safely recorded.');
+            const incomingText=extractV2Text(incoming.message);
+            const prefix=bot.db.get('prefix')||bot.config.prefix||'.';
+            if(incomingText.startsWith(prefix)&&incoming.key?.remoteJid){
+              await sock.sendMessage(incoming.key.remoteJid,{text:'I received your command, but could not complete it. Please try again.'},{quoted:incoming}).catch(()=>{});
+            }
+          }
+        }
+      }else await originalMessages(batch,sock);
       if(batch?.type!=='notify'||!bot.canProcessMessages?.())return;
       for(const message of batch.messages||[]){
         const fromMe=!!message.key?.fromMe;
