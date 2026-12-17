@@ -1059,14 +1059,6 @@ function clearRetiredSessions(root, database) {
       freeMiB:Math.floor(disk.bavail*disk.bsize/1048576),
       totalBlocksMiB:Math.floor(disk.blocks*disk.bsize/1048576)
     }));
-    console.log('Worker storage cleanup:', JSON.stringify({
-      retiredDirectories:removed, orphanedDirectories:orphaned,
-      retiredBytes, temporaryBytes,
-      freeMiB:Math.floor(disk.bavail*disk.bsize/1048576),
-      freeBlocksMiB:Math.floor(disk.bfree*disk.bsize/1048576),
-      totalBlocksMiB:Math.floor(disk.blocks*disk.bsize/1048576),
-      volumeTopLevel,workerTopLevel,workerFileCount:workerFiles.length,workerDirectoryStats:[...workerDirectoryStats.values()].sort((a,b)=>b.allocatedBytes-a.allocatedBytes).slice(0,60),workerLargestFiles:workerFiles.slice(0,20),portalDatabaseFiles
-    }));
   } finally {
     db.close();
   }
