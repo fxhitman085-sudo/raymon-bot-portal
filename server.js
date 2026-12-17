@@ -1005,7 +1005,7 @@ function clearRetiredSessions(root, database) {
       const temp = path.join(dir,'tmp');
       if(fs.lstatSync(temp,{throwIfNoEntry:false})?.isDirectory()){
         for(const name of fs.readdirSync(temp)){
-          if(/^raymon-\d+-\d+-[a-f0-9]+\\.[a-z0-9]+$/i.test(name))discardFile(path.join(temp,name));
+          if(/^raymon-\d+-\d+-[a-f0-9]+\.[a-z0-9]+$/i.test(name))discardFile(path.join(temp,name));
         }
       }
       const auth=path.join(dir,'auth-'+generation);
