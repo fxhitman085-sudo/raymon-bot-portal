@@ -1041,6 +1041,13 @@ function clearRetiredSessions(root, database) {
       const allocatedBytes=st.isDirectory()?directoryAllocatedBytes(target):st.isFile()?Number(st.blocks||0)*512:0;
       return {name:entry.name,bytes,allocatedBytes};
     }).filter(Boolean).sort((a,b)=>b.allocatedBytes-a.allocatedBytes).slice(0,40);
+    const workerTopLevel=fs.readdirSync(root,{withFileTypes:true}).map(entry=>{
+      const target=path.join(root,entry.name);
+      const st=fs.lstatSync(target,{throwIfNoEntry:false});
+      if(!st||st.isSymbolicLink())return null;
+      return {name:entry.name,bytes:st.isDirectory()?directoryBytes(target):st.isFile()?st.size:0,
+        allocatedBytes:st.isDirectory()?directoryAllocatedBytes(target):st.isFile()?Number(st.blocks||0)*512:0};
+    }).filter(Boolean).sort((a,b)=>b.allocatedBytes-a.allocatedBytes).slice(0,40);
     const portalDatabaseFiles=[database,database+'-wal',database+'-shm'].map(file=>{
       const st=fs.lstatSync(file,{throwIfNoEntry:false});
       return {name:path.basename(file),bytes:st?.isFile()?st.size:0,allocatedBytes:st?.isFile()?Number(st.blocks||0)*512:0};
@@ -1052,7 +1059,7 @@ function clearRetiredSessions(root, database) {
       freeMiB:Math.floor(disk.bavail*disk.bsize/1048576),
       freeBlocksMiB:Math.floor(disk.bfree*disk.bsize/1048576),
       totalBlocksMiB:Math.floor(disk.blocks*disk.bsize/1048576),
-      volumeTopLevel,portalDatabaseFiles
+      volumeTopLevel,workerTopLevel,portalDatabaseFiles
     }));
   } finally {
     db.close();
