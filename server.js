@@ -954,7 +954,7 @@ function clearRetiredSessions(root, database) {
   const {DatabaseSync} = require('node:sqlite');
   const db = new DatabaseSync(database, {readOnly: true});
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  let removed = 0, temporaryBytes = 0;
+  let removed = 0, temporaryBytes = 0, retiredBytes = 0, orphaned = 0;
   function discardFile(file, age = 0){
     const st=fs.lstatSync(file,{throwIfNoEntry:false});
     if(st?.isFile() && Date.now()-st.mtimeMs>=age){
@@ -962,16 +962,50 @@ function clearRetiredSessions(root, database) {
       temporaryBytes+=st.size;
     }
   }
+  function directoryBytes(dir){
+    let total=0;
+    for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+      const target=path.join(dir,entry.name);
+      const st=fs.lstatSync(target,{throwIfNoEntry:false});
+      if(!st)continue;
+      if(st.isFile())total+=st.size;
+      else if(st.isDirectory())total+=directoryBytes(target);
+    }
+    return total;
+  }
+  function removeDeploymentDirectory(dir){
+    const st=fs.lstatSync(dir,{throwIfNoEntry:false});
+    if(!st?.isDirectory()||st.isSymbolicLink())return 0;
+    const bytes=directoryBytes(dir);
+    fs.rmSync(dir,{recursive:true,force:true});
+    return bytes;
+  }
   try {
     const rows = db.prepare('SELECT id, generation, state FROM deployments').all();
+    const known = new Set(rows.filter(row=>uuid.test(row.id)).map(row=>row.id));
+    // A cancelled deployment is explicitly retired. Remove only its own
+    // UUID-named directory; active deployment folders are never traversed here.
+    for(const row of rows){
+      if(!uuid.test(row.id)||row.state!=='cancelled')continue;
+      const dir=path.join(root,row.id);
+      const bytes=removeDeploymentDirectory(dir);
+      if(bytes){retiredBytes+=bytes;removed++;}
+    }
+    // Recover storage left behind after a deployment row was removed. Only
+    // direct child directories with a UUID name and no database row qualify.
+    for(const entry of fs.readdirSync(root,{withFileTypes:true})){
+      if(!entry.isDirectory()||!uuid.test(entry.name)||known.has(entry.name))continue;
+      const bytes=removeDeploymentDirectory(path.join(root,entry.name));
+      if(bytes){retiredBytes+=bytes;orphaned++;}
+    }
     for (const {id, generation, state} of rows) {
-      if (!uuid.test(id) || !uuid.test(generation)) continue;
+      if (!uuid.test(id) || !uuid.test(generation) || state==='cancelled') continue;
       const dir = path.join(root, id);
       if (!fs.lstatSync(dir, {throwIfNoEntry: false})?.isDirectory()) continue;
       const temp = path.join(dir,'tmp');
       if(fs.lstatSync(temp,{throwIfNoEntry:false})?.isDirectory()){
         for(const name of fs.readdirSync(temp)){
-          if(/^raymon-\d+-\d+-[a-f0-9]+\.[a-z0-9]+$/i.test(name))discardFile(path.join(temp,name));
+          if(/^raymon-\\d+-\\d+-[a-f0-9]+\\.[a-z0-9]+$/i.test(name))discardFile(path.join(temp,name));
         }
       }
       const auth=path.join(dir,'auth-'+generation);
@@ -981,19 +1015,22 @@ function clearRetiredSessions(root, database) {
       }
       for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
         if (!entry.isDirectory() || !entry.name.startsWith('auth-')) continue;
-        const old = entry.name.slice(5).replace(/\.pre-v7$/, '');
-        if (!uuid.test(old) || (old === generation && state !== 'cancelled')) continue;
+        const old = entry.name.slice(5).replace(/\\.pre-v7$/, '');
+        if (!uuid.test(old) || old === generation) continue;
         fs.rmSync(path.join(dir, entry.name), {recursive: true, force: true});
         removed++;
       }
     }
     const disk = fs.statfsSync(root);
-    console.log('Retired session directories removed:', removed, 'Temporary bytes removed:', temporaryBytes, 'Free MiB:', Math.floor(disk.bavail * disk.bsize / 1048576));
+    console.log('Worker storage cleanup:', JSON.stringify({
+      retiredDirectories:removed, orphanedDirectories:orphaned,
+      retiredBytes, temporaryBytes,
+      freeMiB:Math.floor(disk.bavail*disk.bsize/1048576)
+    }));
   } finally {
     db.close();
   }
 }
-
 if(require.main===module){
   const {dir,worker,legacy,portalPersistent,workerPersistent}=portalPaths(process.env);
   if(!process.env.PORTAL_DATA_DIR&&dir!==legacy&&fs.existsSync(path.join(legacy,'portal.sqlite')))
