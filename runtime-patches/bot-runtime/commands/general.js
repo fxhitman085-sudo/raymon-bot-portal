@@ -25,7 +25,7 @@ module.exports = [
     if(!setPrefix(ctx.db,ctx.sender,ctx.senderNumber,args[0]))return {ok:false,message:'I could not identify your WhatsApp account. Try again in a direct chat.'};
     return {ok:true,message:`Your prefix is now “${args[0]}”. Try ${args[0]}menu. To restore the default, use ${args[0]}prefix .`};
   },{allowPrivate:true,prefixOnly:true}),
-  cmd('ping','Check bot responsiveness','.ping', async () => ({ ok:true, message:'🏓 Pong! RAYMON BOT is responding.' })),
+  cmd('ping','Check bot responsiveness','.ping', async ctx => ({ ok:true, message:'🏓 Pong! '+(ctx.config?.name||'RAYMON BOT')+' is responding.' }),{allowPrivate:true}),
   cmd('uptime','Show bot uptime','.uptime', async ctx => ({ ok:true, message:`⏱️ Uptime: ${formatDuration(process.uptime())}\nMemory: ${Math.round(process.memoryUsage().rss/1024/1024)} MB RSS` })),
   cmd('botinfo','Show bot name, mode and runtime info','.botinfo', async ctx => ({ ok:true, message:`🤖 *${ctx.config.name}*\nWhatsApp connection: ${ctx.connected?'online':'starting'}\nMode: ${ctx.db.get('mode','private').toUpperCase()}\nGemini: ${ctx.ai?.available?'configured':'not configured'}\nNode.js: ${process.version}\nCommands: ${ctx.commandCount}` })),
   cmd('groups','List groups this account has loaded','.groups', async ctx => {
