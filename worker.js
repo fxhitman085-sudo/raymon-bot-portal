@@ -410,11 +410,98 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
       ];
       return candidates.find(value=>typeof value==='string'&&value.trim())?.trim()||'';
     };
+    // V2-only status viewer command. WhatsApp receipts are recorded only when
+    // the linked device actually receives them; this does not bypass read receipts.
+    const v2StatusFile=path.join(dir,'v2-status-views.json');
+    const v2StatusViews=new Map();
+    const v2StatusTtl=24*60*60*1000;
+    const saveV2StatusViews=async()=>{
+      const cutoff=Date.now()-v2StatusTtl;
+      const rows=[...v2StatusViews.values()].filter(row=>row.timestamp>=cutoff)
+        .sort((a,b)=>b.timestamp-a.timestamp).slice(0,100);
+      v2StatusViews.clear();for(const row of rows)v2StatusViews.set(row.id,row);
+      const temp=v2StatusFile+'.tmp';
+      await fs.writeFile(temp,JSON.stringify(rows),{encoding:'utf8',mode:0o600});
+      await fs.rename(temp,v2StatusFile);
+    };
+    try{
+      const saved=JSON.parse(await fs.readFile(v2StatusFile,'utf8'));
+      for(const row of Array.isArray(saved)?saved:[]){
+        if(row?.id&&Number(row.timestamp)>=Date.now()-v2StatusTtl)
+          v2StatusViews.set(row.id,{...row,viewers:Array.isArray(row.viewers)?row.viewers:[]});
+      }
+    }catch(error){if(error.code!=='ENOENT')console.warn('V2 status-view cache could not be loaded.');}
+    const attachV2StatusListeners=sock=>{
+      if(!sock?.ev||bot.v2StatusListenerSocket===sock)return;
+      bot.v2StatusListenerSocket=sock;
+      sock.ev.on('messages.upsert',event=>{
+        for(const message of event?.messages||[]){
+          const key=message?.key||{};
+          if(key.remoteJid!=='status@broadcast'||!key.fromMe||!key.id)continue;
+          const timestamp=Number(message.messageTimestamp||Math.floor(Date.now()/1000))*1000;
+          v2StatusViews.set(key.id,{id:key.id,timestamp,viewers:[]});
+          void saveV2StatusViews().catch(()=>console.warn('V2 status-view cache could not be saved.'));
+        }
+      });
+      sock.ev.on('message-receipt.update',updates=>{
+        let changed=false;
+        for(const item of updates||[]){
+          const key=item?.key||{};
+          if(key.remoteJid!=='status@broadcast'||!key.id)continue;
+          const row=v2StatusViews.get(key.id);
+          if(!row||row.timestamp<Date.now()-v2StatusTtl)continue;
+          const receipt=item.receipt||item.update||{};
+          const user=receipt.userJid||receipt.participant||key.participant||item.participant;
+          const number=String(user||'').split('@')[0].split(':')[0].replace(/\\D/g,'');
+          if(!number)continue;
+          const viewedAt=Number(receipt.readTimestamp||receipt.receiptTimestamp||receipt.timestamp||0);
+          const old=row.viewers.find(viewer=>viewer.number===number);
+          if(old){if(viewedAt)old.viewedAt=viewedAt;}
+          else row.viewers.push({number,viewedAt});
+          changed=true;
+        }
+        if(changed)void saveV2StatusViews().catch(()=>console.warn('V2 status-view cache could not be saved.'));
+      });
+    };
+    const originalStart=bot.start.bind(bot);
+    bot.start=async(...args)=>{const result=await originalStart(...args);attachV2StatusListeners(bot.sock);return result;};
+    const v2MessageText=message=>{
+      const content=message?.message||{};
+      return [content.conversation,content.extendedTextMessage?.text,content.imageMessage?.caption,
+        content.videoMessage?.caption,content.documentMessage?.caption].find(value=>typeof value==='string'&&value.trim())?.trim()||'';
+    };
     const originalMessages=bot.onMessages.bind(bot);
     bot.onMessages=async(batch,sock)=>{
+      attachV2StatusListeners(sock);
       if(batch?.type==='notify'){
-        // Isolate messages so one failing command cannot discard the rest of a batch.
+        // Intercept .ssview before the shared Raymon handler can reject it.
+        const remaining=[];
         for(const incoming of batch.messages||[]){
+          const incomingText=v2MessageText(incoming);
+          const prefix=bot.db.get('prefix')||bot.config.prefix||'.';
+          if(incomingText.toLowerCase()===prefix.toLowerCase()+'ssview'){
+            const rows=[...v2StatusViews.values()].filter(row=>row.timestamp>=Date.now()-v2StatusTtl)
+              .sort((a,b)=>b.timestamp-a.timestamp).slice(0,10);
+            const lines=['👁️ *RAYMON V2 — STATUS VIEWERS*',''];
+            if(!rows.length)lines.push('No recent status-view receipts are available.');
+            let total=0;
+            for(const row of rows){
+              lines.push('*Status • '+new Date(row.timestamp).toLocaleString()+'*');
+              if(!row.viewers.length)lines.push('  No viewer details received yet.');
+              for(const viewer of row.viewers.slice(0,50)){
+                total++;lines.push('  • +'+viewer.number+(viewer.viewedAt?' — '+new Date(viewer.viewedAt*1000).toLocaleString():''));
+              }
+              lines.push('');
+            }
+            if(rows.length)lines.push('Recorded viewer entries: *'+total+'*');
+            lines.push('_Only viewer information WhatsApp sends to this device is shown. Read-receipt settings may limit what appears._');
+            await sock.sendMessage(incoming.key.remoteJid,{text:lines.join('\\n')},{quoted:incoming});
+            continue;
+          }
+          remaining.push(incoming);
+        }
+        // Isolate messages so one failing command cannot discard the rest of a batch.
+        for(const incoming of remaining){
           try{await originalMessages({...batch,messages:[incoming]},sock);}
           catch(error){
             bot.log?.error?.({event:'v2_base_handler_failed',...safeWhatsAppError(error)},'RAYMON V2 command processing failed; the error was safely recorded.');
