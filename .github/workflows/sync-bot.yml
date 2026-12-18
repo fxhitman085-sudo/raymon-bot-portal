@@ -1,5 +1,6 @@
 name: Sync RAYMON BOT
-# Immediate sync on portal pushes; manual reruns also package the latest upstream bot source. Restore the original command menu when interactive WhatsApp buttons are unavailable.
+# Package each upstream bot independently. A failure to read the normal bot
+# must never block a V2-only runtime update.
 on:
   push:
     branches: [main]
@@ -22,18 +23,24 @@ jobs:
           BOT_READ_TOKEN: ${{ secrets.BOT_READ_TOKEN }}
           PORTAL_SYNC_TOKEN: ${{ secrets.PORTAL_SYNC_TOKEN }}
         run: |
-          if [[ -z "$BOT_READ_TOKEN" || -z "$PORTAL_SYNC_TOKEN" ]]; then
-            echo "::notice::Add BOT_READ_TOKEN and PORTAL_SYNC_TOKEN to enable automatic runtime updates."
+          if [[ -z "$PORTAL_SYNC_TOKEN" ]]; then
+            echo "::notice::Add PORTAL_SYNC_TOKEN to enable automatic runtime updates."
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ -n "$BOT_READ_TOKEN" ]]; then
+            echo "bot_ready=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/checkout@v4
         if: steps.access.outputs.ready == 'true'
         with:
           ref: main
           persist-credentials: false
-      - uses: actions/checkout@v4
-        if: steps.access.outputs.ready == 'true'
+      - name: Checkout RAYMON BOT source (optional)
+        id: botcheckout
+        if: steps.access.outputs.bot_ready == 'true'
+        continue-on-error: true
+        uses: actions/checkout@v4
         with:
           repository: variefx-alt/raymon-whatsapp-bot
           ref: main
@@ -49,10 +56,12 @@ jobs:
           if [[ -n "$V2_READ_TOKEN" && -n "$PORTAL_SYNC_TOKEN" ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::Add V2_READ_TOKEN with read access to variefx-alt/raymon-v2-bot to package RAYMON V2."
+            echo "::notice::Add V2_READ_TOKEN with read access to variefx-alt/raymon-v2-bot and PORTAL_SYNC_TOKEN to package RAYMON V2."
           fi
-      - uses: actions/checkout@v4
+      - name: Checkout RAYMON V2 source
+        id: v2checkout
         if: steps.v2access.outputs.ready == 'true'
+        uses: actions/checkout@v4
         with:
           repository: variefx-alt/raymon-v2-bot
           ref: main
@@ -60,18 +69,18 @@ jobs:
           token: ${{ secrets.V2_READ_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-node@v4
-        if: steps.access.outputs.ready == 'true' || steps.v2access.outputs.ready == 'true'
+        if: steps.botcheckout.outcome == 'success' || steps.v2checkout.outcome == 'success'
         with:
           node-version: '24'
-      - name: Package bot source
+      - name: Package available bot sources
         id: bundle
-        if: steps.access.outputs.ready == 'true' || steps.v2access.outputs.ready == 'true'
+        if: steps.botcheckout.outcome == 'success' || steps.v2checkout.outcome == 'success'
         env:
           BOT_READ_TOKEN: ${{ secrets.BOT_READ_TOKEN }}
           V2_READ_TOKEN: ${{ secrets.V2_READ_TOKEN }}
         run: |
-          if [[ -n "$BOT_READ_TOKEN" ]]; then node scripts/package-bot-runtime.js upstream-bot; fi
-          if [[ -n "$V2_READ_TOKEN" ]]; then node scripts/package-v2-runtime.js upstream-v2; fi
+          if [[ -d upstream-bot ]]; then node scripts/package-bot-runtime.js upstream-bot; fi
+          if [[ -d upstream-v2 ]]; then node scripts/package-v2-runtime.js upstream-v2; fi
           if ! git diff --quiet -- bot-runtime.tar.gz bot-runtime-v2.tar.gz || [[ -n "$(git status --porcelain -- bot-runtime-version.json bot-runtime-v2-version.json)" ]]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
@@ -88,11 +97,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PORTAL_SYNC_TOKEN }}
         run: |
-          source_sha="$(node -p "require('./bot-runtime-version.json').commit")"
+          source_sha="$(node -e "const fs=require('fs'); const files=['bot-runtime-v2-version.json','bot-runtime-version.json']; const found=files.filter(fs.existsSync).map(f=>require('./'+f).commit); console.log(found.join(','));")"
           gh auth setup-git
           git config user.name 'RAYMON BOT Runtime Sync'
           git config user.email 'actions@users.noreply.github.com'
-          git add -- bot-runtime.tar.gz bot-runtime-version.json
-          if [[ -f bot-runtime-v2.tar.gz ]]; then git add -- bot-runtime-v2.tar.gz bot-runtime-v2-version.json; fi
+          if [[ -f bot-runtime.tar.gz && -f bot-runtime-version.json ]]; then git add -- bot-runtime.tar.gz bot-runtime-version.json; fi
+          if [[ -f bot-runtime-v2.tar.gz && -f bot-runtime-v2-version.json ]]; then git add -- bot-runtime-v2.tar.gz bot-runtime-v2-version.json; fi
           git commit -m "Sync bot runtime to ${source_sha:0:12}"
           git push origin HEAD:refs/heads/main
