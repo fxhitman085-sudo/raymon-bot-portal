@@ -21,6 +21,7 @@ function renderV3Access(user){
     previousRole=roleKey;
   }
   $('founder-payments-panel').hidden=$('founder-packages-panel').hidden=!user.isOwner;
+  $('founder-raymon-pricing-panel').hidden=!user.isOwner;
   $('founder-v2-pricing-panel').hidden=!user.isOwner;
   $('founder-ai-support-panel').hidden=!user.isOwner;
   $('founder-ai-admin-panel').hidden=!user.isOwner;
@@ -95,6 +96,22 @@ function bindPanel(panel,load){
     if($(panel).open)load().catch(error=>note(error.message,true));
   });
 }
+async function loadRaymonPricing(){
+  const {pricing}=await request('/api/owner/raymon-pricing');
+  const host=$('founder-raymon-pricing'),form=element('form',undefined,'v3-form');
+  const field=v3Field(form,'Daily deployment / 24-hour renewal',v3Input('number',{
+    min:0,max:100000,step:1,value:pricing.dailyRate,required:true,inputMode:'numeric'
+  }));
+  v3Submit(form,'Save RAYMON BOT price',async()=>{
+    if(!field.reportValidity())return;
+    await request('/api/owner/raymon-pricing',{dailyRate:Number(field.value)});
+    note('RAYMON BOT coin pricing saved.');
+    await loadRaymonPricing();
+  });
+  host.replaceChildren(form);
+}
+bindPanel('founder-raymon-pricing-panel',loadRaymonPricing);
+
 const v2PriceFields=[
   ['dailyRate','Daily deployment / 24-hour renewal'],
   ['aiPlatform','AI message · platform Groq key'],
