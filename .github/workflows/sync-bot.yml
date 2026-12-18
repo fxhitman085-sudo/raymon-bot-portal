@@ -50,7 +50,7 @@ jobs:
       - name: Check V2 repository access
         id: v2access
         env:
-          V2_READ_TOKEN: ${{ secrets.V2_READ_TOKEN }}
+          V2_READ_TOKEN: ${{ secrets.V2_READ_TOKEN || secrets.PORTAL_SYNC_TOKEN }}
           PORTAL_SYNC_TOKEN: ${{ secrets.PORTAL_SYNC_TOKEN }}
         run: |
           if [[ -n "$V2_READ_TOKEN" && -n "$PORTAL_SYNC_TOKEN" ]]; then
@@ -66,7 +66,7 @@ jobs:
           repository: variefx-alt/raymon-v2-bot
           ref: main
           path: upstream-v2
-          token: ${{ secrets.V2_READ_TOKEN }}
+          token: ${{ secrets.V2_READ_TOKEN || secrets.PORTAL_SYNC_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         if: steps.access.outputs.ready == 'true' && (steps.botcheckout.outcome == 'success' || steps.v2checkout.outcome == 'success')
