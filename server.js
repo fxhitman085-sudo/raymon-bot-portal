@@ -745,6 +745,15 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         const data=await body(req);
         return json(res,200,store.aiSupport.founder(user.id,data?.action,data));
       }
+      if(route==='/api/owner/raymon-pricing'&&method==='GET'){
+        if(!user.is_owner)throw new PortalError(403,'Founder access required.');
+        return json(res,200,{pricing:store.raymonPricing()});
+      }
+      if(route==='/api/owner/raymon-pricing'&&method==='POST'){
+        rateLimit(req,user.id,'raymon-pricing-founder');
+        const data=await body(req);
+        return json(res,200,{pricing:store.updateRaymonPricing(user.id,data)});
+      }
       if(route==='/api/owner/v2-pricing'&&method==='GET'){
         if(!user.is_owner)throw new PortalError(403,'Founder access required.');
         return json(res,200,{pricing:store.v2Pricing()});
