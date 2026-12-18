@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
       - name: Checkout RAYMON BOT source (optional)
         id: botcheckout
-        if: steps.access.outputs.bot_ready == 'true'
+        if: steps.access.outputs.bot_ready == 'true' && (github.event_name == 'workflow_dispatch' || github.event.action == 'raymon-bot-updated')
         continue-on-error: true
         uses: actions/checkout@v4
         with:
