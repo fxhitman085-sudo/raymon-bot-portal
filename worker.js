@@ -482,18 +482,31 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
           if(incomingText.toLowerCase()===prefix.toLowerCase()+'ssview'){
             const rows=[...v2StatusViews.values()].filter(row=>row.timestamp>=Date.now()-v2StatusTtl)
               .sort((a,b)=>b.timestamp-a.timestamp).slice(0,10);
-            const lines=['👁️ *RAYMON V2 — STATUS VIEWERS*',''];
-            if(!rows.length)lines.push('No recent status-view receipts are available.');
-            let total=0;
-            for(const row of rows){
-              lines.push('*Status • '+new Date(row.timestamp).toLocaleString()+'*');
-              if(!row.viewers.length)lines.push('  No viewer details received yet.');
-              for(const viewer of row.viewers.slice(0,50)){
-                total++;lines.push('  • +'+viewer.number+(viewer.viewedAt?' — '+new Date(viewer.viewedAt*1000).toLocaleString():''));
-              }
-              lines.push('');
+            const lines=['👁️ *RAYMON V2 — STATUS VIEWERS*','_Recent status activity • Last 24 hours_',''];
+            if(!rows.length){
+              lines.push('No recent status-view records are available.');
             }
-            if(rows.length)lines.push('Recorded viewer entries: *'+total+'*');
+            let total=0;
+            rows.forEach((row,index)=>{
+              const postedAt=new Date(row.timestamp);
+              lines.push('*'+(index+1)+'. STATUS UPDATE*');
+              lines.push('🗓️ '+postedAt.toLocaleDateString()+' • '+postedAt.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}));
+              if(!row.viewers.length){
+                lines.push('   _No viewer details received for this status._');
+              }else{
+                lines.push('👀 *'+row.viewers.length+' '+(row.viewers.length===1?'viewer':'viewers')+'*');
+                row.viewers.slice(0,50).forEach((viewer,viewerIndex)=>{
+                  total++;
+                  const viewedAt=Number(viewer.viewedAt);
+                  const viewedTime=viewedAt?new Date(viewedAt*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Time unavailable';
+                  lines.push((viewerIndex+1)+'.  +'+viewer.number);
+                  lines.push('    🕒 '+viewedTime);
+                });
+              }
+              lines.push('────────────────');
+            });
+            lines.push('*TOTAL VIEWER ENTRIES: '+total+'*');
+            lines.push('');
             lines.push('_Only viewer information WhatsApp sends to this device is shown. Read-receipt settings may limit what appears._');
             await sock.sendMessage(incoming.key.remoteJid,{text:lines.join('\\n')},{quoted:incoming});
             continue;
