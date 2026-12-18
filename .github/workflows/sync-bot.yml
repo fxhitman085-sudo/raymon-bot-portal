@@ -69,12 +69,12 @@ jobs:
           token: ${{ secrets.V2_READ_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-node@v4
-        if: steps.botcheckout.outcome == 'success' || steps.v2checkout.outcome == 'success'
+        if: steps.access.outputs.ready == 'true' && (steps.botcheckout.outcome == 'success' || steps.v2checkout.outcome == 'success')
         with:
           node-version: '24'
       - name: Package available bot sources
         id: bundle
-        if: steps.botcheckout.outcome == 'success' || steps.v2checkout.outcome == 'success'
+        if: steps.access.outputs.ready == 'true' && (steps.botcheckout.outcome == 'success' || steps.v2checkout.outcome == 'success')
         env:
           BOT_READ_TOKEN: ${{ secrets.BOT_READ_TOKEN }}
           V2_READ_TOKEN: ${{ secrets.V2_READ_TOKEN }}
