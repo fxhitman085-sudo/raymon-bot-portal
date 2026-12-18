@@ -508,7 +508,7 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
             lines.push('*TOTAL VIEWER ENTRIES: '+total+'*');
             lines.push('');
             lines.push('_Only viewer information WhatsApp sends to this device is shown. Read-receipt settings may limit what appears._');
-            await sock.sendMessage(incoming.key.remoteJid,{text:lines.join('\\n')},{quoted:incoming});
+            await sock.sendMessage(incoming.key.remoteJid,{text:lines.join('\n')},{quoted:incoming});
             continue;
           }
           remaining.push(incoming);
