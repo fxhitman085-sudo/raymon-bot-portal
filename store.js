@@ -253,6 +253,11 @@ class Store {
       media_processing INTEGER NOT NULL DEFAULT 1
     );
     INSERT OR IGNORE INTO v2_pricing (singleton) VALUES (1);
+    CREATE TABLE IF NOT EXISTS raymon_pricing (
+      singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+      daily_rate INTEGER NOT NULL DEFAULT 10 CHECK(daily_rate BETWEEN 0 AND 100000)
+    );
+    INSERT OR IGNORE INTO raymon_pricing (singleton) VALUES (1);
     INSERT OR IGNORE INTO portal_rewards (singleton,daily_enabled,daily_amount,referral_enabled,inviter_amount,invitee_amount,referral_trigger) VALUES (1,1,2,1,5,5,'online');
     CREATE TABLE IF NOT EXISTS portal_referral_rewards (
       invitee TEXT PRIMARY KEY REFERENCES users(id), inviter TEXT NOT NULL REFERENCES users(id),
@@ -394,6 +399,19 @@ class Store {
     return this.get(`SELECT daily_enabled AS dailyEnabled,daily_amount AS dailyAmount,
       referral_enabled AS referralEnabled,inviter_amount AS inviterAmount,invitee_amount AS inviteeAmount,
       referral_trigger AS referralTrigger,starter_amount AS starterAmount FROM portal_rewards WHERE singleton=1`);
+  }
+  raymonPricing(){
+    return this.get('SELECT daily_rate AS dailyRate FROM raymon_pricing WHERE singleton=1');
+  }
+  updateRaymonPricing(actor,input){
+    return this.tx(()=>{
+      if(!this.requireActive(actor).is_owner)throw new PortalError(403,'Founder access required.');
+      if(!input||!Number.isSafeInteger(input.dailyRate)||input.dailyRate<0||input.dailyRate>100000)
+        throw new PortalError(400,'Enter a whole coin amount from 0 to 100,000 for the RAYMON BOT daily deployment price.');
+      this.run('UPDATE raymon_pricing SET daily_rate=? WHERE singleton=1',input.dailyRate);
+      this.v3.audit(actor,'raymon.pricing','RAYMON BOT','Updated RAYMON BOT daily deployment pricing');
+      return this.raymonPricing();
+    });
   }
   v2Pricing(){
     return this.get(`SELECT daily_rate AS dailyRate,ai_platform AS aiPlatform,ai_byok AS aiByok,
