@@ -495,7 +495,7 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
                 const picture=await sock.profilePictureUrl(targetJid,'image');
                 if(!picture)throw new Error('unavailable');
                 const number=String(targetJid).split('@')[0].split(':')[0];
-                await sock.sendMessage(chatJid,{image:{url:picture},caption:'🖼️ *PROFILE PICTURE*\\n'+(isGroup?'Member: @'+number:'Contact: '+number)+'\\n_RAYMON V2_',...(isGroup?{mentions:[targetJid]}:{})},{quoted:incoming});
+                await sock.sendMessage(chatJid,{image:{url:picture},caption:'🖼️ *PROFILE PICTURE*\n'+(isGroup?'Member: @'+number:'Contact: '+number)+'\n_RAYMON V2_',...(isGroup?{mentions:[targetJid]}:{})},{quoted:incoming});
               }catch{
                 await sock.sendMessage(chatJid,{text:'I could not access that profile picture. It may be private or unavailable.'},{quoted:incoming});
               }
