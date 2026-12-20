@@ -256,7 +256,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
     }
     const forwarded=String(req.headers['x-real-ip']||'').trim();
     const ip=railwayProxy&&isIP(forwarded)?forwarded:req.socket.remoteAddress;
-    const buckets=action==='recruitment-staff' ? [[action+':'+email,600]] : [['ip:'+ip,30],[action+':'+email,action==='forgot-password'?4:8]];
+    const buckets=action==='recruitment-staff' ? [[action+':'+email,600]] : action==='homepage-media-upload' ? [['ip:'+ip,30],[action+':'+email,60]] : [['ip:'+ip,30],[action+':'+email,action==='forgot-password'?4:8]];
     for(const [key,limit] of buckets){
       let entry=attempts.get(key);
       if(!entry||entry.until<=now){
