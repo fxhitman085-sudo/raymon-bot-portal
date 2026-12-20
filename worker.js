@@ -479,6 +479,44 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
         for(const incoming of batch.messages||[]){
           const incomingText=v2MessageText(incoming);
           const prefix=bot.db.get('prefix')||bot.config.prefix||'.';
+          const normalizedPrefix=String(prefix).toLowerCase();
+          const commandText=incomingText.trim();
+          const getDpCommand=normalizedPrefix+'getdp';
+          const getGdpCommand=normalizedPrefix+'getgdp';
+          if(commandText.toLowerCase()===getDpCommand||commandText.toLowerCase().startsWith(getDpCommand+' ')){
+            const chatJid=incoming.key?.remoteJid||'';
+            const isGroup=chatJid.endsWith('@g.us');
+            const mentions=incoming.message?.extendedTextMessage?.contextInfo?.mentionedJid||[];
+            const targetJid=isGroup?mentions[0]:chatJid;
+            if(!targetJid){
+              await sock.sendMessage(chatJid,{text:isGroup?'Use .getdp @mention to get a group member profile picture.':'I could not identify this chat contact.'},{quoted:incoming});
+            }else{
+              try{
+                const picture=await sock.profilePictureUrl(targetJid,'image');
+                if(!picture)throw new Error('unavailable');
+                const number=String(targetJid).split('@')[0].split(':')[0];
+                await sock.sendMessage(chatJid,{image:{url:picture},caption:'🖼️ *PROFILE PICTURE*\\n'+(isGroup?'Member: @'+number:'Contact: '+number)+'\\n_RAYMON V2_',...(isGroup?{mentions:[targetJid]}:{})},{quoted:incoming});
+              }catch{
+                await sock.sendMessage(chatJid,{text:'I could not access that profile picture. It may be private or unavailable.'},{quoted:incoming});
+              }
+            }
+            continue;
+          }
+          if(commandText.toLowerCase()===getGdpCommand){
+            const chatJid=incoming.key?.remoteJid||'';
+            if(!chatJid.endsWith('@g.us')){
+              await sock.sendMessage(chatJid,{text:'.getgdp can only be used inside a group chat.'},{quoted:incoming});
+            }else{
+              try{
+                const picture=await sock.profilePictureUrl(chatJid,'image');
+                if(!picture)throw new Error('unavailable');
+                await sock.sendMessage(chatJid,{image:{url:picture},caption:'🖼️ *GROUP PROFILE PICTURE*\\n_RAYMON V2_'},{quoted:incoming});
+              }catch{
+                await sock.sendMessage(chatJid,{text:'I could not access this group picture. It may be private or unavailable.'},{quoted:incoming});
+              }
+            }
+            continue;
+          }
           if(incomingText.toLowerCase()===prefix.toLowerCase()+'ssview'){
             const rows=[...v2StatusViews.values()].filter(row=>row.timestamp>=Date.now()-v2StatusTtl)
               .sort((a,b)=>b.timestamp-a.timestamp).slice(0,10);
