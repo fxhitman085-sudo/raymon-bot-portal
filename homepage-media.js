@@ -73,7 +73,7 @@
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
  async function publicMedia(){
   const section=$('public-homepage-media'),stage=$('raymon-featured-stage'),overlay=$('raymon-featured-overlays'),soundButton=$('raymon-media-enable-sound');if(!section||!stage)return;
-  try{const {campaign}=await call('/api/homepage-media');if(!campaign||!campaign.items?.length)return;section.hidden=false;call('/api/homepage-media/view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({campaignId:campaign.id})}).catch(()=>{});
+  try{const {campaign}=await call('/api/homepage-media');if(!campaign||!campaign.items?.length)return;section.hidden=false;const landingView=$('landing');if('IntersectionObserver'in window){const viewObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){call('/api/homepage-media/view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({campaignId:campaign.id})}).catch(()=>{});viewObserver.disconnect();}},{threshold:.15});viewObserver.observe(section);}else if(!landingView?.hidden){call('/api/homepage-media/view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({campaignId:campaign.id})}).catch(()=>{});}
    let index=0,timer=null,activeVideo=null,layerTimer=null;
    const show=async()=>{const item=campaign.items[index];if(!item)return;stage.replaceChildren();overlay.replaceChildren();if(activeVideo){activeVideo.pause();activeVideo=null;}clearInterval(layerTimer);
     const media=el(item.type==='video'?'video':'img',{class:'raymon-media-layer','data-transition':campaign.settings.transition||item.transition||'fade',src:item.url});
