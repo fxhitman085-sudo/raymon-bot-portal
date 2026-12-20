@@ -500,6 +500,13 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         const limit=mime.startsWith('video/')?80*1024*1024:12*1024*1024;
         const bytes=await readBody(req,limit);
         if(!bytes.length)throw new PortalError(400,'The selected file is empty.');
+        if(mime.startsWith('image/')){
+          try{const meta=await sharp(bytes,{limitInputPixels:40_000_000,animated:true}).metadata();
+            const expected=mime==='image/jpeg'?'jpeg':mime.split('/')[1];
+            if(meta.format!==expected||!meta.width||!meta.height)throw Error('Image format mismatch');
+          }catch{throw new PortalError(400,'That image could not be verified. Choose a valid image file.');}
+        }else if(mime==='video/mp4'&&(bytes.length<12||bytes.toString('ascii',4,8)!=='ftyp'))throw new PortalError(400,'That MP4 video could not be verified.');
+        else if(mime==='video/webm'&&(bytes.length<4||bytes.readUInt32BE(0)!==0x1A45DFA3))throw new PortalError(400,'That WebM video could not be verified.');
         const id=randomBytes(16).toString('hex'),filename=id+ext,target=path.join(mediaDir,filename);
         fs.writeFileSync(target,bytes,{flag:'wx',mode:0o600});
         const rawName=decodeURIComponent(String(req.headers['x-file-name']||'media').slice(0,240)).replace(/[\\/\\\\<>:"|?*\\x00-\\x1f]/g,' ').trim();
@@ -1041,7 +1048,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       else res.end();
     }
   });
-  server.requestTimeout=20_000;
+  server.requestTimeout=120_000;
   return server;
 }
 
