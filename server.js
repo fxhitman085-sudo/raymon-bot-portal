@@ -13,7 +13,7 @@ const kdf={N:32768,r:8,p:3,maxmem:40*1024*1024};
 const dummySalt=randomBytes(16).toString('hex');
 
 const random=()=>randomBytes(32).toString('base64url');
-const staticFiles=new Map([['/ban',['ban.html','text/html; charset=utf-8']],['/ban.css',['ban.css','text/css; charset=utf-8']],['/ban.js',['ban.js','text/javascript; charset=utf-8']],['/overdrive.css',['overdrive.css','text/css; charset=utf-8']],['/overdrive.js',['overdrive.js','text/javascript; charset=utf-8']],['/',['index.html','text/html; charset=utf-8']],['/recruitment-ui.js',['recruitment-ui.js','text/javascript; charset=utf-8']],['/identity-ui.js',['identity-ui.js','text/javascript; charset=utf-8']],['/ai-support-ui.js',['ai-support-ui.js','text/javascript; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/catalogue-ui.js',['catalogue-ui.js','text/javascript; charset=utf-8']],['/portal-v3-ui.js',['portal-v3-ui.js','text/javascript; charset=utf-8']],['/vip-ui.js',['vip-ui.js','text/javascript; charset=utf-8']],['/cc4.js',['cc4.js','text/javascript; charset=utf-8']],['/community-v5-ui.js',['community-v5-ui.js','text/javascript; charset=utf-8']],['/vip-silver.svg',['vip-silver.svg','image/svg+xml']],['/vip-gold.svg',['vip-gold.svg','image/svg+xml']],['/vip-diamond.svg',['vip-diamond.svg','image/svg+xml']],['/raymon-logo.svg',['raymon-logo.svg','image/svg+xml']],['/raymon-icon.svg',['raymon-icon.svg','image/svg+xml']],['/manifest.webmanifest',['manifest.webmanifest','application/manifest+json; charset=utf-8']],['/service-worker.js',['service-worker.js','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']],['/portal-hero.jpg',['portal-hero.jpg','image/jpeg']],['/raymon-brand.jpg',['bot-runtime/assets/announcements.jpg','image/jpeg']]]);
+const staticFiles=new Map([['/ban',['ban.html','text/html; charset=utf-8']],['/ban.css',['ban.css','text/css; charset=utf-8']],['/ban.js',['ban.js','text/javascript; charset=utf-8']],['/overdrive.css',['overdrive.css','text/css; charset=utf-8']],['/overdrive.js',['overdrive.js','text/javascript; charset=utf-8']],['/homepage-media.js',['homepage-media.js','text/javascript; charset=utf-8']],['/homepage-media.css',['homepage-media.css','text/css; charset=utf-8']],['/',['index.html','text/html; charset=utf-8']],['/recruitment-ui.js',['recruitment-ui.js','text/javascript; charset=utf-8']],['/identity-ui.js',['identity-ui.js','text/javascript; charset=utf-8']],['/ai-support-ui.js',['ai-support-ui.js','text/javascript; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/catalogue-ui.js',['catalogue-ui.js','text/javascript; charset=utf-8']],['/portal-v3-ui.js',['portal-v3-ui.js','text/javascript; charset=utf-8']],['/vip-ui.js',['vip-ui.js','text/javascript; charset=utf-8']],['/cc4.js',['cc4.js','text/javascript; charset=utf-8']],['/community-v5-ui.js',['community-v5-ui.js','text/javascript; charset=utf-8']],['/vip-silver.svg',['vip-silver.svg','image/svg+xml']],['/vip-gold.svg',['vip-gold.svg','image/svg+xml']],['/vip-diamond.svg',['vip-diamond.svg','image/svg+xml']],['/raymon-logo.svg',['raymon-logo.svg','image/svg+xml']],['/raymon-icon.svg',['raymon-icon.svg','image/svg+xml']],['/manifest.webmanifest',['manifest.webmanifest','application/manifest+json; charset=utf-8']],['/service-worker.js',['service-worker.js','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']],['/portal-hero.jpg',['portal-hero.jpg','image/jpeg']],['/raymon-brand.jpg',['bot-runtime/assets/announcements.jpg','image/jpeg']]]);
 const equal=(left,right)=>typeof left==='string'&&typeof right==='string'&&Buffer.byteLength(left)===Buffer.byteLength(right)&&timingSafeEqual(Buffer.from(left),Buffer.from(right));
 const cookieValue=(req,name)=>req.headers.cookie?.split(';').map(part=>part.trim()).find(part=>part.startsWith(name+'='))?.slice(name.length+1);
 const json=(res,code,body)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(body));};
@@ -223,7 +223,13 @@ async function v3Route({store,req,res,url,user,fresh,rateLimit}){
   return true;
 }
 
-function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null,links={}}){
+function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null,links={},mediaDir=path.join(process.cwd(),'data/homepage-media')}){
+  fs.mkdirSync(mediaDir,{recursive:true,mode:0o700});
+  const mediaManifest=path.join(mediaDir,'campaigns.json');
+  const readMediaManifest=()=>{try{const value=JSON.parse(fs.readFileSync(mediaManifest,'utf8'));return {campaigns:Array.isArray(value.campaigns)?value.campaigns:[],library:Array.isArray(value.library)?value.library:[]};}catch{return {campaigns:[],library:[]};}};
+  const writeMediaManifest=value=>{const temp=mediaManifest+'.tmp';fs.writeFileSync(temp,JSON.stringify(value),{mode:0o600});fs.renameSync(temp,mediaManifest);};
+  const safeMediaName=name=>typeof name==='string'&&/^[a-f0-9-]{36}\\.(?:jpg|png|webp|gif|mp4|webm)$/.test(name)?name:null;
+  const mediaTypes={'.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.gif':'image/gif','.mp4':'video/mp4','.webm':'video/webm'};
   const base=new URL(origin), secure=base.protocol==='https:';
   if(!secure&&!['localhost','127.0.0.1'].includes(base.hostname))throw new Error('PUBLIC_ORIGIN must use HTTPS.');
   if(base.origin!==origin)throw new Error('PUBLIC_ORIGIN must be an origin without a trailing slash.');
@@ -315,6 +321,28 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         res.writeHead(200,{'Content-Type':type,'Content-Length':String(asset.length)});
         res.end(asset);
         return;
+      }
+      if(method==='GET'&&route==='/api/homepage-media'){
+        const now=Date.now(),data=readMediaManifest();
+        const campaign=data.campaigns.filter(item=>item.status==='published'&&(!item.startsAt||Date.parse(item.startsAt)<=now)&&(!item.endsAt||Date.parse(item.endsAt)>now)).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];
+        if(!campaign)return json(res,200,{campaign:null});
+        const items=(campaign.items||[]).map(item=>{const file=data.library.find(media=>media.id===item.mediaId);return file?{...item,url:'/media/homepage/'+file.filename,type:file.type,name:file.name}:null;}).filter(Boolean);
+        return json(res,200,{campaign:{id:campaign.id,name:campaign.name,settings:campaign.settings||{},items}});
+      }
+      if(method==='GET'&&route.startsWith('/media/homepage/')){
+        const filename=safeMediaName(route.slice('/media/homepage/'.length));
+        if(!filename)throw new PortalError(404,'Media not found.');
+        const target=path.join(mediaDir,filename);
+        if(!fs.existsSync(target))throw new PortalError(404,'Media not found.');
+        const type=mediaTypes[path.extname(filename)]||'application/octet-stream';
+        res.writeHead(200,{'Content-Type':type,'Cache-Control':'public, max-age=31536000, immutable','X-Content-Type-Options':'nosniff'});
+        return res.end(fs.readFileSync(target));
+      }
+      if(method==='POST'&&route==='/api/homepage-media/view'){
+        if(req.headers.origin!==origin)throw new PortalError(403,'Request origin not allowed.');
+        const data=await body(req,4096),manifest=readMediaManifest(),campaign=manifest.campaigns.find(item=>item.id===data?.campaignId&&item.status==='published');
+        if(campaign){campaign.views=Math.min(2_000_000_000,(Number(campaign.views)||0)+1);writeMediaManifest(manifest);}
+        return json(res,200,{ok:true});
       }
       if(method==='GET'&&route==='/api/ban/notice'){
         const member=banMember(req);if(!member)throw new PortalError(401,'Sign in again to view this ban notice.');
@@ -456,6 +484,72 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       }
       if(route==='/api/auth/passkeys'&&method==='GET'){
         if(!user)throw new PortalError(401,'Sign in to continue.');
+      if(route==='/api/owner/homepage-media'&&method==='GET'){
+        if(!user.is_owner)throw new PortalError(403,'Founder access required.');
+        const data=readMediaManifest();
+        return json(res,200,{campaigns:data.campaigns.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)),library:data.library.map(item=>({...item,url:'/media/homepage/'+item.filename}))});
+      }
+      if(route==='/api/owner/homepage-media/upload'&&method==='POST'){
+        if(!user.is_owner)throw new PortalError(403,'Founder access required.');
+        rateLimit(req,user.id,'homepage-media-upload');
+        const mime=String(req.headers['content-type']||'').split(';')[0].trim().toLowerCase();
+        const extensions={'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','image/gif':'.gif','video/mp4':'.mp4','video/webm':'.webm'};
+        const ext=extensions[mime];
+        if(!ext)throw new PortalError(415,'Upload JPG, PNG, WebP, GIF, MP4 or WebM files.');
+        const limit=mime.startsWith('video/')?80*1024*1024:12*1024*1024;
+        const bytes=await readBody(req,limit);
+        if(!bytes.length)throw new PortalError(400,'The selected file is empty.');
+        const id=randomBytes(16).toString('hex'),filename=id+ext,target=path.join(mediaDir,filename);
+        fs.writeFileSync(target,bytes,{flag:'wx',mode:0o600});
+        const rawName=decodeURIComponent(String(req.headers['x-file-name']||'media').slice(0,240)).replace(/[\\/\\\\<>:"|?*\\x00-\\x1f]/g,' ').trim();
+        const item={id,filename,name:rawName||'Uploaded media',type:mime.startsWith('video/')?'video':'image',mime,size:bytes.length,createdAt:Date.now()};
+        const manifest=readMediaManifest();manifest.library.push(item);writeMediaManifest(manifest);
+        return json(res,201,{item:{...item,url:'/media/homepage/'+filename}});
+      }
+      if(route==='/api/owner/homepage-media'&&method==='POST'){
+        if(!user.is_owner)throw new PortalError(403,'Founder access required.');
+        rateLimit(req,user.id,'homepage-media-manage');
+        const data=await body(req,2_900_000),manifest=readMediaManifest(),now=Date.now();
+        const cleanText=(value,max)=>typeof value==='string'?value.replace(/[<>]/g,'').trim().slice(0,max):'';
+        if(data?.action==='delete'){
+          const index=manifest.campaigns.findIndex(item=>item.id===data.campaignId);
+          if(index<0)throw new PortalError(404,'Campaign not found.');
+          manifest.campaigns.splice(index,1);writeMediaManifest(manifest);return json(res,200,{ok:true});
+        }
+        if(data?.action==='remove-media'){
+          const media=manifest.library.find(item=>item.id===data.mediaId);
+          if(!media)throw new PortalError(404,'Media not found.');
+          if(manifest.campaigns.some(campaign=>(campaign.items||[]).some(item=>item.mediaId===media.id)))throw new PortalError(409,'Remove this media from every campaign before deleting it.');
+          manifest.library=manifest.library.filter(item=>item.id!==media.id);
+          const filename=safeMediaName(media.filename);if(filename)fs.rmSync(path.join(mediaDir,filename),{force:true});
+          writeMediaManifest(manifest);return json(res,200,{ok:true});
+        }
+        const input=data?.campaign;
+        if(!input||typeof input!=='object'||!Array.isArray(input.items)||input.items.length>40)throw new PortalError(400,'Check the campaign and its media sequence.');
+        const id=typeof input.id==='string'&&/^[a-f0-9-]{36}$/.test(input.id)?input.id:randomBytes(16).toString('hex');
+        const items=input.items.map(item=>{
+          const media=manifest.library.find(file=>file.id===item.mediaId);
+          if(!media)throw new PortalError(400,'A campaign item refers to missing media.');
+          const overlays=Array.isArray(item.overlays)?item.overlays.slice(0,12).map(layer=>({
+            id:cleanText(layer.id,64)||randomBytes(6).toString('hex'),text:cleanText(layer.text,180),
+            font:['system','serif','mono','display','rounded'].includes(layer.font)?layer.font:'system',
+            animation:['none','fade-up','slide-left','zoom-in','typewriter','blur-in','bounce'].includes(layer.animation)?layer.animation:'fade-up',
+            color:/^#[0-9a-f]{6}$/i.test(layer.color)?layer.color:'#ffffff',
+            position:['top','center','bottom'].includes(layer.position)?layer.position:'bottom',
+            start:Math.max(0,Math.min(3600,Number(layer.start)||0)),end:Math.max(0,Math.min(3600,Number(layer.end)||3600))
+          })).filter(layer=>layer.text):[];
+          return {mediaId:media.id,duration:Math.max(2,Math.min(300,Number(item.duration)||12)),transition:['fade','slide','zoom','dissolve'].includes(item.transition)?item.transition:'fade',overlays};
+        });
+        const settings=input.settings||{},startsAt=input.startsAt?new Date(input.startsAt).toISOString():null,endsAt=input.endsAt?new Date(input.endsAt).toISOString():null;
+        if(startsAt&&endsAt&&Date.parse(endsAt)<=Date.parse(startsAt))throw new PortalError(400,'Campaign end must be after its start.');
+        const prior=manifest.campaigns.find(item=>item.id===id);
+        const campaign={id,name:cleanText(input.name,80)||'Untitled campaign',status:data.action==='publish'?'published':'draft',
+          startsAt,endsAt,settings:{sound:!!settings.sound,loop:settings.loop!==false,transition:['fade','slide','zoom','dissolve'].includes(settings.transition)?settings.transition:'fade',interval:Math.max(2,Math.min(60,Number(settings.interval)||8))},
+          items,views:prior?.views||0,createdAt:prior?.createdAt||now,updatedAt:now};
+        const existing=manifest.campaigns.findIndex(item=>item.id===id);
+        if(existing>=0)manifest.campaigns[existing]=campaign;else manifest.campaigns.unshift(campaign);
+        writeMediaManifest(manifest);return json(res,200,{campaign});
+      }
         return json(res,200,{passkeys:store.all('SELECT credential_id AS id,device_name AS deviceName,created,last_used AS lastUsed FROM raymon_passkeys WHERE user_id=? ORDER BY created DESC',user.id)});
       }
       if(method==='POST'&&route==='/api/auth/passkey/register/options'){
@@ -1088,7 +1182,7 @@ if(require.main===module){
   const store=new Store(path.join(dir,'portal.sqlite'),Date.now,Math.max(1,Math.min(30,Number(process.env.MAX_BOTS)||8)));
   const origin=process.env.PUBLIC_ORIGIN||'http://localhost:3000';
   const sendMail=createMailer(process.env.RESEND_API_KEY,process.env.PORTAL_EMAIL_FROM);
-  const server=createServer({store,origin,sendMail,
+  const server=createServer({store,origin,sendMail,mediaDir:path.join(dir,'homepage-media'),
     workerToken:process.env.WORKER_TOKEN,railwayProxy:!!process.env.RAILWAY_SERVICE_ID,
     links:{community:process.env.PORTAL_COMMUNITY_URL,support:process.env.PORTAL_SUPPORT_URL}});
   const runWorker=process.env.PORTAL_RUN_WORKER==='1'||
