@@ -226,7 +226,7 @@ async function v3Route({store,req,res,url,user,fresh,rateLimit}){
 function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null,links={},mediaDir=path.join(process.cwd(),'data/homepage-media')}){
   fs.mkdirSync(mediaDir,{recursive:true,mode:0o700});
   const mediaManifest=path.join(mediaDir,'campaigns.json');
-  const readMediaManifest=()=>{try{const value=JSON.parse(fs.readFileSync(mediaManifest,'utf8'));return {campaigns:Array.isArray(value.campaigns)?value.campaigns:[],library:Array.isArray(value.library)?value.library:[]};}catch{return {campaigns:[],library:[]};}};
+  const readMediaManifest=()=>{try{const value=JSON.parse(fs.readFileSync(mediaManifest,'utf8'));return {campaigns:Array.isArray(value.campaigns)?value.campaigns:[],library:Array.isArray(value.library)?value.library:[],templates:Array.isArray(value.templates)?value.templates:[]};}catch{return {campaigns:[],library:[]};}};
   const writeMediaManifest=value=>{const temp=mediaManifest+'.tmp';fs.writeFileSync(temp,JSON.stringify(value),{mode:0o600});fs.renameSync(temp,mediaManifest);};
   const safeMediaName=name=>typeof name==='string'&&/^[a-f0-9]{32}\.(?:jpg|png|webp|gif|mp4|webm)$/.test(name)?name:null;
   const mediaTypes={'.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.gif':'image/gif','.mp4':'video/mp4','.webm':'video/webm'};
@@ -487,7 +487,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       if(route==='/api/owner/homepage-media'&&method==='GET'){
         if(!user.is_owner)throw new PortalError(403,'Founder access required.');
         const data=readMediaManifest();
-        return json(res,200,{campaigns:data.campaigns.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)),library:data.library.map(item=>({...item,url:'/media/homepage/'+item.filename}))});
+        return json(res,200,{campaigns:data.campaigns.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)),library:data.library.map(item=>({...item,url:'/media/homepage/'+item.filename})),templates:data.templates});
       }
       if(route==='/api/owner/homepage-media/upload'&&method==='POST'){
         if(!user.is_owner)throw new PortalError(403,'Founder access required.');
@@ -533,6 +533,20 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
           const filename=safeMediaName(media.filename);if(filename)fs.rmSync(path.join(mediaDir,filename),{force:true});
           writeMediaManifest(manifest);return json(res,200,{ok:true});
         }
+        if(data?.action==='save-template'){
+          const input=data.template||{},name=typeof input.name==='string'?input.name.replace(/[<>]/g,'').trim().slice(0,48):'';
+          if(!name)throw new PortalError(400,'Enter a name for this text style.');
+          const template={id:randomBytes(16).toString('hex'),name,font:['system','serif','mono','display','rounded'].includes(input.font)?input.font:'system',
+            animation:['none','fade-up','slide-left','zoom-in','typewriter','blur-in','bounce'].includes(input.animation)?input.animation:'fade-up',
+            color:/^#[0-9a-f]{6}$/i.test(input.color)?input.color:'#ffffff',
+            position:['top','center','bottom'].includes(input.position)?input.position:'bottom',
+            size:Math.max(14,Math.min(96,Number(input.size)||44))};
+          manifest.templates.unshift(template);manifest.templates=manifest.templates.slice(0,30);writeMediaManifest(manifest);
+          return json(res,201,{template});
+        }
+        if(data?.action==='delete-template'){
+          manifest.templates=manifest.templates.filter(item=>item.id!==data.templateId);writeMediaManifest(manifest);return json(res,200,{ok:true});
+        }
         const input=data?.campaign;
         if(!input||typeof input!=='object'||!Array.isArray(input.items)||input.items.length>40)throw new PortalError(400,'Check the campaign and its media sequence.');
         const id=typeof input.id==='string'&&/^[a-f0-9-]{36}$/.test(input.id)?input.id:randomBytes(16).toString('hex');
@@ -544,7 +558,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
             font:['system','serif','mono','display','rounded'].includes(layer.font)?layer.font:'system',
             animation:['none','fade-up','slide-left','zoom-in','typewriter','blur-in','bounce'].includes(layer.animation)?layer.animation:'fade-up',
             color:/^#[0-9a-f]{6}$/i.test(layer.color)?layer.color:'#ffffff',
-            position:['top','center','bottom'].includes(layer.position)?layer.position:'bottom',
+            position:['top','center','bottom'].includes(layer.position)?layer.position:'bottom',size:Math.max(14,Math.min(96,Number(layer.size)||44)),
             start:Math.max(0,Math.min(3600,Number(layer.start)||0)),end:Math.max(0,Math.min(3600,Number(layer.end)||3600))
           })).filter(layer=>layer.text):[];
           return {mediaId:media.id,duration:Math.max(2,Math.min(300,Number(item.duration)||12)),transition:['fade','slide','zoom','dissolve'].includes(item.transition)?item.transition:'fade',overlays};
