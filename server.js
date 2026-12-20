@@ -552,7 +552,7 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         const settings=input.settings||{},startsAt=input.startsAt?new Date(input.startsAt).toISOString():null,endsAt=input.endsAt?new Date(input.endsAt).toISOString():null;
         if(startsAt&&endsAt&&Date.parse(endsAt)<=Date.parse(startsAt))throw new PortalError(400,'Campaign end must be after its start.');
         const prior=manifest.campaigns.find(item=>item.id===id);
-        const campaign={id,name:cleanText(input.name,80)||'Untitled campaign',status:data.action==='publish'?'published':'draft',
+        const campaign={id,name:cleanText(input.name,80)||'Untitled campaign',status:data.action==='publish'?'published':data.action==='autosave'?(prior?.status||'draft'):'draft',
           startsAt,endsAt,settings:{sound:!!settings.sound,loop:settings.loop!==false,transition:['fade','slide','zoom','dissolve'].includes(settings.transition)?settings.transition:'fade',interval:Math.max(2,Math.min(60,Number(settings.interval)||8))},
           items,views:prior?.views||0,createdAt:prior?.createdAt||now,updatedAt:now};
         const existing=manifest.campaigns.findIndex(item=>item.id===id);
