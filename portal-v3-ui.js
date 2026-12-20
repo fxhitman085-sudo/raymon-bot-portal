@@ -15,12 +15,13 @@ function renderV3Access(user){
     selectedUser=null;
     for(const id of ['staff-inbox','staff-recovery','staff-promos','staff-referrals','founder-staff','founder-audit','founder-payments','founder-packages','payment-history','users','selected-bots','selected-history','selected-audit'])
       $(id).replaceChildren();
-    for(const id of ['staff-inbox-panel','staff-recovery-panel','staff-promos-panel','staff-referrals-panel','founder-staff-panel','founder-audit-panel','founder-payments-panel','founder-packages-panel'])
+    for(const id of ['staff-inbox-panel','staff-recovery-panel','staff-promos-panel','staff-referrals-panel','founder-staff-panel','founder-audit-panel','founder-payments-panel','founder-packages-panel','founder-homepage-media-panel'])
       $(id).open=false;
     $('admin-detail').hidden=true;
     previousRole=roleKey;
   }
   $('founder-payments-panel').hidden=$('founder-packages-panel').hidden=!user.isOwner;
+  $('founder-homepage-media-panel').hidden=!user.isOwner;
   $('founder-raymon-pricing-panel').hidden=!user.isOwner;
   $('founder-v2-pricing-panel').hidden=!user.isOwner;
   $('founder-ai-support-panel').hidden=!user.isOwner;
