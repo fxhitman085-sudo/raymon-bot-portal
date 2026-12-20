@@ -78,6 +78,23 @@ small,.small { font-size:.85rem; }
 #auth-form details input { margin-top:7px; }
 #recovery-form h2,#reset-form h2 { margin-bottom:14px; }
 #show-recovery { justify-self:start; }
+/* RAYMON homepage featured media */
+.raymon-featured-media{width:min(1120px,calc(100% - 40px));margin:clamp(12px,2.8vw,34px) auto clamp(48px,7vw,92px);position:relative;z-index:1}
+.raymon-featured-frame{position:relative;overflow:hidden;isolation:isolate;aspect-ratio:16/7;min-height:190px;border:1px solid #ffffff22;border-radius:18px;background:#070b12;box-shadow:0 22px 75px #0008}
+#raymon-featured-stage,.raymon-media-layer{position:absolute;inset:0;width:100%;height:100%}
+.raymon-media-layer{object-fit:cover;display:block;opacity:0;transition:opacity .8s ease,transform 1.2s cubic-bezier(.2,.7,.2,1);transform:scale(1.035)}
+.raymon-media-layer.is-active{opacity:1;transform:scale(1)}
+.raymon-media-layer[data-transition=slide]{transform:translateX(5%)}.raymon-media-layer[data-transition=slide].is-active{transform:translateX(0)}
+.raymon-media-layer[data-transition=zoom]{transform:scale(1.12)}.raymon-media-layer[data-transition=zoom].is-active{transform:scale(1)}
+#raymon-featured-overlays{position:absolute;inset:0;pointer-events:none;display:grid;padding:clamp(18px,5vw,64px)}
+.raymon-media-text{position:absolute;max-width:min(88%,850px);font-weight:850;line-height:1.08;letter-spacing:-.035em;text-wrap:balance;text-shadow:0 3px 20px #000b;white-space:pre-wrap}
+.raymon-media-text[data-position=top]{top:9%;left:7%}.raymon-media-text[data-position=center]{top:50%;left:50%;transform:translate(-50%,-50%);text-align:center}.raymon-media-text[data-position=bottom]{bottom:10%;left:7%}
+.raymon-media-text[data-font=serif]{font-family:Georgia,serif}.raymon-media-text[data-font=mono]{font-family:ui-monospace,monospace;letter-spacing:.02em}.raymon-media-text[data-font=display]{font-family:Impact,Haettenschweiler,'Arial Narrow Bold',sans-serif;letter-spacing:-.02em}.raymon-media-text[data-font=rounded]{font-family:ui-rounded,system-ui,sans-serif}
+.raymon-media-text[data-animation=fade-up]{animation:raymonTextUp .8s both}.raymon-media-text[data-animation=slide-left]{animation:raymonTextSlide .8s both}.raymon-media-text[data-animation=zoom-in]{animation:raymonTextZoom .8s both}.raymon-media-text[data-animation=blur-in]{animation:raymonTextBlur .9s both}.raymon-media-text[data-animation=bounce]{animation:raymonTextBounce .9s both}.raymon-media-text[data-animation=typewriter]{overflow:hidden;white-space:nowrap;border-right:2px solid currentColor;animation:raymonType 2s steps(30,end) both}
+@keyframes raymonTextUp{from{opacity:0;translate:0 24px}to{opacity:1;translate:0 0}}@keyframes raymonTextSlide{from{opacity:0;translate:45px 0}to{opacity:1;translate:0 0}}@keyframes raymonTextZoom{from{opacity:0;scale:.72}to{opacity:1;scale:1}}@keyframes raymonTextBlur{from{opacity:0;filter:blur(16px)}to{opacity:1;filter:blur(0)}}@keyframes raymonTextBounce{0%{opacity:0;translate:0 -28px}65%{opacity:1;translate:0 7px}100%{translate:0 0}}@keyframes raymonType{from{width:0}to{width:100%}}
+#raymon-media-enable-sound{position:absolute;right:14px;bottom:14px;z-index:4;border:1px solid #ffffff55;border-radius:30px;background:#05080dcc;color:white;padding:9px 14px;font:700 .78rem system-ui;backdrop-filter:blur(12px)}
+@media(max-width:700px){.raymon-featured-media{width:calc(100% - 28px);margin:14px auto 52px}.raymon-featured-frame{aspect-ratio:4/3;min-height:180px;border-radius:13px}}
+@media(prefers-reduced-motion:reduce){.raymon-media-layer,.raymon-media-text{transition:none!important;animation:none!important}}
 #site-footer { padding:24px 0; border-top:1px solid var(--line); color:var(--text); font-size:.8rem; font-weight:750; }
 #site-footer span { color:var(--muted); margin-left:10px; font-weight:400; }
 
