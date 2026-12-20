@@ -484,6 +484,8 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
       }
       if(route==='/api/auth/passkeys'&&method==='GET'){
         if(!user)throw new PortalError(401,'Sign in to continue.');
+        return json(res,200,{passkeys:store.all('SELECT credential_id AS id,device_name AS deviceName,created,last_used AS lastUsed FROM raymon_passkeys WHERE user_id=? ORDER BY created DESC',user.id)});
+      }
       if(route==='/api/owner/homepage-media'&&method==='GET'){
         if(!user.is_owner)throw new PortalError(403,'Founder access required.');
         const data=readMediaManifest();
@@ -572,8 +574,6 @@ function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null
         const existing=manifest.campaigns.findIndex(item=>item.id===id);
         if(existing>=0)manifest.campaigns[existing]=campaign;else manifest.campaigns.unshift(campaign);
         writeMediaManifest(manifest);return json(res,200,{campaign});
-      }
-        return json(res,200,{passkeys:store.all('SELECT credential_id AS id,device_name AS deviceName,created,last_used AS lastUsed FROM raymon_passkeys WHERE user_id=? ORDER BY created DESC',user.id)});
       }
       if(method==='POST'&&route==='/api/auth/passkey/register/options'){
         if(!user)throw new PortalError(401,'Sign in to continue.');
