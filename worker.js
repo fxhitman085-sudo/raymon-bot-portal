@@ -481,9 +481,11 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
           const prefix=bot.db.get('prefix')||bot.config.prefix||'.';
           const normalizedPrefix=String(prefix).toLowerCase();
           const commandText=incomingText.trim();
-          const getDpCommand=normalizedPrefix+'getdp';
-          const getGdpCommand=normalizedPrefix+'getgdp';
-          if(commandText.toLowerCase()===getDpCommand||commandText.toLowerCase().startsWith(getDpCommand+' ')){
+          // Accept the active V2 prefix and the legacy comma prefix while old paired sessions roll forward.
+          const commandBody=commandText.replace(/^[.,]/,'').trimStart().toLowerCase();
+          const getDpCommand='getdp';
+          const getGdpCommand='getgdp';
+          if((commandText.startsWith(normalizedPrefix)||/^[.,]/.test(commandText))&&(commandBody===getDpCommand||commandBody.startsWith(getDpCommand+' '))){
             const chatJid=incoming.key?.remoteJid||'';
             const isGroup=chatJid.endsWith('@g.us');
             const mentions=incoming.message?.extendedTextMessage?.contextInfo?.mentionedJid||[];
@@ -502,7 +504,7 @@ async function createRuntimeBot({dir,authDir,phone,id,botType='raymon',task={},u
             }
             continue;
           }
-          if(commandText.toLowerCase()===getGdpCommand){
+          if((commandText.startsWith(normalizedPrefix)||/^[.,]/.test(commandText))&&commandBody===getGdpCommand){
             const chatJid=incoming.key?.remoteJid||'';
             if(!chatJid.endsWith('@g.us')){
               await sock.sendMessage(chatJid,{text:'.getgdp can only be used inside a group chat.'},{quoted:incoming});
