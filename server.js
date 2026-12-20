@@ -226,7 +226,7 @@ async function v3Route({store,req,res,url,user,fresh,rateLimit}){
 function createServer({store,origin,workerToken,railwayProxy=false,sendMail=null,links={},mediaDir=path.join(process.cwd(),'data/homepage-media')}){
   fs.mkdirSync(mediaDir,{recursive:true,mode:0o700});
   const mediaManifest=path.join(mediaDir,'campaigns.json');
-  const readMediaManifest=()=>{try{const value=JSON.parse(fs.readFileSync(mediaManifest,'utf8'));return {campaigns:Array.isArray(value.campaigns)?value.campaigns:[],library:Array.isArray(value.library)?value.library:[],templates:Array.isArray(value.templates)?value.templates:[]};}catch{return {campaigns:[],library:[]};}};
+  const readMediaManifest=()=>{try{const value=JSON.parse(fs.readFileSync(mediaManifest,'utf8'));return {campaigns:Array.isArray(value.campaigns)?value.campaigns:[],library:Array.isArray(value.library)?value.library:[],templates:Array.isArray(value.templates)?value.templates:[]};}catch{return {campaigns:[],library:[],templates:[]};}};
   const writeMediaManifest=value=>{const temp=mediaManifest+'.tmp';fs.writeFileSync(temp,JSON.stringify(value),{mode:0o600});fs.renameSync(temp,mediaManifest);};
   const safeMediaName=name=>typeof name==='string'&&/^[a-f0-9]{32}\.(?:jpg|png|webp|gif|mp4|webm)$/.test(name)?name:null;
   const mediaTypes={'.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.gif':'image/gif','.mp4':'video/mp4','.webm':'video/webm'};
