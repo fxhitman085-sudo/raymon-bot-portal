@@ -82,6 +82,7 @@
     if(item.type==='video'){try{await media.play();soundButton.hidden=true;}catch{media.muted=true;await media.play().catch(()=>{});if(campaign.settings.sound){soundButton.hidden=false;soundButton.onclick=()=>{media.muted=false;soundButton.hidden=true;media.play().catch(()=>{});};}}}
     clearTimeout(timer);timer=setTimeout(()=>{clearInterval(layerTimer);index=(index+1)%campaign.items.length;if(index===0&&!campaign.settings.loop){stage.replaceChildren();overlay.replaceChildren();return;}show();},Math.max(2,Number(item.duration)||Number(campaign.settings.interval)||8)*1000);
    };show();
+   const landing=$('landing');if(landing&&'MutationObserver'in window){const visibilityObserver=new MutationObserver(()=>{if(!activeVideo)return;if(landing.hidden)activeVideo.pause();else activeVideo.play().catch(()=>{});});visibilityObserver.observe(landing,{attributes:true,attributeFilter:['hidden']});}
   }catch{}
  }
  publicMedia();
