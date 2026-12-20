@@ -76,7 +76,7 @@
   try{const {campaign}=await call('/api/homepage-media');if(!campaign||!campaign.items?.length)return;section.hidden=false;call('/api/homepage-media/view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({campaignId:campaign.id})}).catch(()=>{});
    let index=0,timer=null,activeVideo=null,layerTimer=null;
    const show=async()=>{const item=campaign.items[index];if(!item)return;stage.replaceChildren();overlay.replaceChildren();if(activeVideo){activeVideo.pause();activeVideo=null;}clearInterval(layerTimer);
-    const media=el(item.type==='video'?'video':'img',{class:'raymon-media-layer','data-transition':item.transition||campaign.settings.transition||'fade',src:item.url});
+    const media=el(item.type==='video'?'video':'img',{class:'raymon-media-layer','data-transition':campaign.settings.transition||item.transition||'fade',src:item.url});
     if(item.type==='video'){media.autoplay=true;media.loop=true;media.muted=!campaign.settings.sound;media.playsInline=true;media.preload='auto';activeVideo=media;}else media.alt=item.name||'RAYMON featured media';
     stage.append(media);requestAnimationFrame(()=>media.classList.add('is-active'));
     const layers=(item.overlays||[]).filter(layer=>layer.text),nodes=layers.map(layer=>{const node=el('div',{class:'raymon-media-text','data-font':layer.font,'data-animation':layer.animation,'data-position':layer.position,text:layer.text});node.style.color=layer.color;node.style.fontSize=Math.min(Number(layer.size)||44,window.innerWidth<700?48:96)+'px';overlay.append(node);return {layer,node};});
