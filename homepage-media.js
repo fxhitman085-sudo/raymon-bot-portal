@@ -70,7 +70,7 @@
   const onChange=()=>{saveModel();queueAutosave();};[name,start,end,sound,loop,transition,interval].forEach(input=>input.addEventListener('change',onChange));[name,start,end,interval].forEach(input=>input.addEventListener('input',onChange));
   grid.append(left,right);host.append(grid);
  }
- function start(){const panel=$('founder-homepage-media-panel');if(!panel)return;panel.addEventListener('toggle',()=>{if(panel.open)load().catch(e=>{const h=$('homepage-media-studio');if(h)h.textContent=e.message;});});}
+ function start(){const panel=$('founder-homepage-media-panel');if(!panel)return;const openStudio=()=>load().catch(e=>{const h=$('homepage-media-studio');if(h)h.textContent='Media Studio could not load: '+e.message;});panel.addEventListener('toggle',()=>{if(panel.open)openStudio();});if(panel.open)openStudio();}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
  async function publicMedia(){
   const section=$('public-homepage-media'),stage=$('raymon-featured-stage'),overlay=$('raymon-featured-overlays'),soundButton=$('raymon-media-enable-sound');if(!section||!stage)return;
